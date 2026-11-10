@@ -1,0 +1,321 @@
+/* ===================== المحتوى ===================== */
+const DAILY={
+ morning:{icon:'🌅',eyebrow:'صباح الخير يا قلبي',title:'صباحج ورد يا غدير',list:[
+  'صباح الخير يا غدير… أول شي يمر ببالي من أفتح عيوني هو اسمج، وهاي أحلى بداية ليومي ☀️',
+  'صباحج ورد يا بعد روحي… لو بيدي أصحيج بحچي ناعم وأخليج تبتسمين قبل ما تفتحين عيونج 🌸',
+  'گومي يا غدير، الدنيا تنتظر ضحكتج… وآني أكثر واحد ينتظرها ☕💗',
+  'صباح الخير لأحلى شي بحياتي. اشربي چايج، وتذكري إن واحد بهالدنيا يدعيلج من الصبح ويحبج هواي 🌅',
+  'يا صباح يتعطّر بوجودج… ويا يوم يبدأ باسم غدير، شنو بعد أطلب؟ ✨',
+  'صباح الشوق يا عمري، نمت وآني أحلم بيج، وصحيت وإنتِ أول فكرة ببالي وأول ابتسامة بوجهي 💞',
+  'شمس الصبح طلعت… بس والله ما تنوّر مثل ما تنوّر ضحكتج بگلبي ☀️❤️',
+  'صباح الخير يا قمر الصبح… يومج حلو إن شاء الله، وإذا تعبتي بيوم تذكري إن آني وياج بگلبي وبدعائي 🤍',
+  'لو أگدر أحجزلج صباح، أحجز صباح نصحى بي سوا ونگول أول كلمة: أحبج 🌹',
+  'صباحج سكر يا حلوة… دلّلي نفسج اليوم وكلي زين، لأن غدير غالية وما أريدها تتعب 🍯',
+  'من الصبح گلبي ينادي: غدير… وهو يعرف إن اسمج أحلى دعاء أبدأ بي يومي 🤲💗',
+  'صباح النور يا نور عيوني… اليوم گلت لنفسي: أحلى شي بهالنهار إنج موجودة بحياتي 🌞'
+ ]},
+ evening:{icon:'🌇',eyebrow:'مساء النور يا عمري',title:'مساج حب يا غدير',list:[
+  'مساج حب يا غدير… يومج شلون صار؟ احچيلي، لأن صوتج يعدّل مزاجي 🌇',
+  'تعبتي اليوم؟ تعالي ارتاحي بگلبي، حتى لو بالخيال… آني دايماً محضّر لج مكان ♡',
+  'كلما مر الوقت أشتاقلج أكثر يا غدير… وأتخيل لو إنتِ گربي ونسكت من هواي الحب 🌆',
+  'اشربي شي دافي وارتاحي شوية… أتمنى أكون الدفا اللي يلفّج هالمسا 🧣💗',
+  'اليوم خلص أو گارب يخلص، وبقى أحلى ما بي: فكرتج… وگلبي مشتاقلج بلا حدود ❤️',
+  'مساء الخير يا بعد گلبي… لو أگدر أمسح تعب اليوم من كتوفج بإيدي، ما أخليج تشيلين شي 💆💞',
+  'بهالوقت أحب أسمع صوتج… ضحكة وحدة منج تكفي تعدّل يومي كله 🎙️😍',
+  'يا غدير، مهما صار باليوم، تذكري إنج أغلى شي عندي، وإن گلبي إلج بالفرح وبالتعب 🤍',
+  'الدنيا زحمة وتعب… بس لما أتذكر إنج موجودة، كلشي يهون وأبتسم من غير ما أدري 🌹',
+  'هسه أريد أگولج شي بسيط: فخور بيج، ومشتاقلج، وأحبج أكثر من أي وقت ❤️',
+  'لو جيتي هسه، أول شي أسويه أضمج وأخلي الوقت يوگف… وبعدين أسمع حچيج كله وآني ساكت من الحب 🕯️',
+  'مساج ورد وفل يا أحلى غدير… ليلتج حلوة وگلبج مرتاح، وآني دايماً وياج بالدعاء والشوق 🌙'
+ ]},
+ night:{icon:'🌙',eyebrow:'بعد منتصف الليل',title:'نامي يا غدير، تصبحين على خير',list:[
+  'غدير… الساعة تأخرت، نامي هسه وارتاحي. جسمج يحتاج راحته، وآني راح أحلم بيج حلم يوصلني إلج 🌙',
+  'روحي نامي يا بعد روحي، لا تسهرين وتتعبين… شوفج بالحلم أحلى من السهر، وآني منتظرج هناك 💤',
+  'سكري عيونج وخلي هموم اليوم وراج… باچر يوم جديد وإنتِ أحلى منه، بس لازم تنامين زين 💗',
+  'سهرج يتعبج وآني ما أريدج تتعبين… نامي حبيبتي، وأوعدج بحلم حلو وبصباح أحلى 🌌',
+  'تصبحين على خير يا عمري… ضمي المخدة وتخيليني أضمج، وأوعدج بلگا قريب يخلّي كل السهر يهون 🫂',
+  'الليل ساكت وكل الدنيا نايمة… إلا آني أحاچي القمر عنج، وأگله: خلّي غدير تنام بهدوء 🌙✨',
+  'لا تسهرين زيادة يا غدير، صحتج أهم من كل شي عندي. نامي، وآني أحرسج بدعائي من بعيد 🤲',
+  'قبل ما تنامين… تذكري إنج كافية، وحلوة، ومحبوبة هواي. وهسه وقت الراحة، تصبحين على خير 🤍',
+  'نامي بالعافية يا بعد گلبي… وخلّي بابج مفتوح لحلمي، آني جاي أحبج بالحلم إذا ما گدرت بالواقع 😴💞',
+  'النوم يعوّض تعب اليوم، وآني أريدج باچر تصحين مرتاحة وتضحكين. هسه سكري التلفون ونامي ❤️',
+  'تصبحين على خير يا أحلى غدير… وباچر أول شي أسويه أگولج صباح الخير بكل شوق الدنيا 🌅',
+  'ما أريد أشوفج تعبانة باچر… فنامي هسه، وإذا اشتقتيلي أحلميني، آني بحلمج دايماً 🌠'
+ ]}
+};
+const TXT={
+g:["يا أحلى غدير بهالدنيا…","اليوم مو يوم عادي، اليوم يوم ميلاد أغلى إنسانة عندي.","وجودج بحياتي أحلى هدية رزقني بيها الله.","ضحكتج تنسيني التعب، وصوتج يهدّي كل شي بداخلي.","شكد أحبج؟ أكثر من اللي تگدرين تتخيلينه، وأكثر من اللي الكلمات تگدر توصفه.","عمرج يطول، وأيامج كلها تصير فرح وأمان.","وإنتِ وياي، أنا أغنى واحد بهالدنيا."],
+m:["كل عام وإنت بخير يا مصطفى…","اليوم يومك إنت، يوم خلّى الدنيا أحلى بوجودك.","إنت الأمان اللي أرتاح بيه، وإنت الضحكة اللي ما تفارگ وجهي.","شكراً لأنك دايماً وياي بالفرح وبالتعب.","يا رب يحفظك إلي، ويطوّل عمرك، ويفرّحك بكل شي تتمناه.","وياك أحس كل شي حلو وبسيط وصادق."]};
+const END={g:"كل عام وإنتِ حبيبتي وروحي… وكل سنة أحبج أكثر 💗",m:"كل عام وإنت حبيبي وبعد عمري كله 💙"};
+const loveLines = [
+  "غدير، إنتِ أحلى شي بحياة مصطفى ♡",
+  "مصطفى ما يريد من الدنيا غير ضحكة غدير ❤️",
+  "يا غدير، اسمج وحده يخلّي مصطفى يبتسم… ويشتاق 💓",
+  "مصطفى وغدير… حكاية حلوة تستاهل تكمل ✨",
+  "غدير، إنتِ راحة گلب مصطفى، وحريقه الحلو بنفس الوقت 🔥",
+  "كل الدروب حلوة إذا نهايتها غدير، من مصطفى بكل حب.",
+  "مصطفى اختار غدير، وكل يوم يختارج من جديد 💗",
+  "بين كل الناس، عين مصطفى ما تشوف غير غدير 👁️",
+  "غدير، إذا الدنيا ضاگت بوجهي، يكفيني أتذكر إنج موجودة.",
+  "مصطفى يحبج مو لأنج حلوة بس، لأن بيج شي يشبه الوطن ♡",
+  "كل مرة أسمع اسم غدير، كلبي يدگ أسرع من قبل 💓",
+  "وعد من مصطفى: أكون سندج بالفرح قبل الحزن ✨",
+  "غدير، إنتِ دعوة استجابها الله بوقتها الحلو 🤍",
+  "لو همسلج مصطفى بأذنج هسه… شنو تتمنين يگول؟ 😏",
+  "أول لقاء بيناتنا… مصطفى يتمنى يكون بطيء وحنون ويخلي الوقت يوگف 🕯️",
+  "شوق مصطفى لغدير يكبر كل ساعة… وما يطفيه غير قربج 🔥",
+  "غدير… عيونج أول شي يدوّخ مصطفى وآخر شي ينساه 😍",
+  "مصطفى يتخيل إيدج بإيده، ويتمنى الدنيا كلها توگف عند هاللحظة 🤲",
+  "كل ليلة، مصطفى ينام وآخر فكرة عنده: بوسة صغيرة على جبينج 💋",
+  "غدير، مصطفى ما يشبع منج… لا من الحچي، ولا من الشوق، ولا من اسمج 💞"
+];
+
+const postMsgs=['كل يوم وياج هو هدية من ربي لمصطفى ❤️','مرّ يوم جديد وحبّج بقلبي كبر أكثر… وشوقي إلج كبر معاه 💗','أيامي وياج غير… حتى العادية منها صارت أحلى من الأحلام ✨','أني ممتن لكل ثانية قضيناها سوا يا غدير، وأطمع بالباقي كله ♡','حكايتنا بعدها بالبداية، وأحلى فصولها جاي… وبعضها جريء 🌹🔥','كل ما يمر وقت أشتاق أكثر… وأتخيل لحظة اللقاء أحلى وأقرب 😍','اسمج صار أول شي أفكر بيه، وآخر شي أهمس بيه قبل النوم 🌙','وياج الوقت يطير، وبدونج كل دقيقة ساعة… تعالي نوقف الزمن سوا ⏳💞'];
+const BOT_AV = 'bot.jpg';
+const USER_AV = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20120%20120'%3E%0A%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ffd9e6'/%3E%3Cstop%20offset='1'%20stop-color='%23d9a7e0'/%3E%3C/linearGradient%3E%0A%3CclipPath%20id='c'%3E%3Ccircle%20cx='60'%20cy='60'%20r='60'/%3E%3C/clipPath%3E%3C/defs%3E%0A%3Cg%20clip-path='url(%23c)'%3E%0A%3Crect%20width='120'%20height='120'%20fill='url(%23g)'/%3E%0A%3Cpath%20d='M20%20120%20Q18%2060%2036%2040%20Q40%2014%2062%2014%20Q84%2014%2086%2042%20Q104%2062%20100%20120%20Z'%20fill='%232a1620'/%3E%0A%3Cpath%20d='M16%20122%20Q20%2094%2060%2092%20Q100%2094%20104%20122%20Z'%20fill='%23c2416c'/%3E%0A%3Crect%20x='52'%20y='78'%20width='16'%20height='18'%20rx='6'%20fill='%23eebb9f'/%3E%0A%3Cellipse%20cx='60'%20cy='58'%20rx='23'%20ry='27'%20fill='%23f6d0b8'/%3E%0A%3Cpath%20d='M35%2058%20Q34%2026%2062%2026%20Q86%2026%2085%2058%20Q80%2040%2066%2038%20Q50%2038%2035%2058%20Z'%20fill='%232a1620'/%3E%0A%3Cpath%20d='M45%2053%20Q50%2050%2055%2053'%20stroke='%232a1620'%20stroke-width='1.6'%20fill='none'%20stroke-linecap='round'/%3E%0A%3Cpath%20d='M65%2053%20Q70%2050%2075%2053'%20stroke='%232a1620'%20stroke-width='1.6'%20fill='none'%20stroke-linecap='round'/%3E%0A%3Cellipse%20cx='50'%20cy='60'%20rx='3'%20ry='3.6'%20fill='%232a1620'/%3E%3Cellipse%20cx='70'%20cy='60'%20rx='3'%20ry='3.6'%20fill='%232a1620'/%3E%0A%3Ccircle%20cx='51'%20cy='58.8'%20r='1'%20fill='%23fff'/%3E%3Ccircle%20cx='71'%20cy='58.8'%20r='1'%20fill='%23fff'/%3E%0A%3Cpath%20d='M47%2057%20Q50%2054.5%2053%2057'%20stroke='%232a1620'%20stroke-width='1.2'%20fill='none'/%3E%3Cpath%20d='M67%2057%20Q70%2054.5%2073%2057'%20stroke='%232a1620'%20stroke-width='1.2'%20fill='none'/%3E%0A%3Cpath%20d='M60%2062%20Q58.5%2068%2061%2069'%20stroke='%23d9a184'%20stroke-width='1.3'%20fill='none'%20stroke-linecap='round'/%3E%0A%3Cpath%20d='M53%2074%20Q60%2080%2067%2074%20Q60%2076.5%2053%2074%20Z'%20fill='%23d6456f'/%3E%0A%3Ccircle%20cx='45'%20cy='69'%20r='5'%20fill='%23ff8fb0'%20opacity='.35'/%3E%3Ccircle%20cx='75'%20cy='69'%20r='5'%20fill='%23ff8fb0'%20opacity='.35'/%3E%0A%3Cg%20transform='translate(82%2034)'%3E%3Ccircle%20cx='0'%20cy='-6'%20r='5'%20fill='%23ff9ec0'/%3E%3Ccircle%20cx='6'%20cy='-2'%20r='5'%20fill='%23ff9ec0'/%3E%3Ccircle%20cx='4'%20cy='5'%20r='5'%20fill='%23ff9ec0'/%3E%3Ccircle%20cx='-4'%20cy='5'%20r='5'%20fill='%23ff9ec0'/%3E%3Ccircle%20cx='-6'%20cy='-2'%20r='5'%20fill='%23ff9ec0'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='3.4'%20fill='%23ffd75e'/%3E%3C/g%3E%0A%3C/g%3E%3C/svg%3E";
+const SRC={cd:'cd.m4a',bd:'bd.m4a',kz:'kz.m4a'};
+
+/* ===================== ثوابت ===================== */
+const START = new Date(2025, 9, 30);
+const PIN = '1030';
+const API_KEY = 'AQ.Ab8RN6JeRSdjuQHa7OuwzHRsWQRXVM9JE1vfhc_9x3wDxxqEDA';
+const KID_KEY = 'AQ.Ab8RN6IYGAm4tTa1ylSEzhtvrWAC-IOiql8GMnxCGK9eUPAsCw'; // مفتاح عسل الخاص (افتراضي)
+const CHAT_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
+const KID_KEYS_EXTRA = ['AQ.Ab8RN6LgmA2tBH8ySLIQFYcTtRPGqvzz52QJ1GOxrSEShKpOfQ', 'AQ.Ab8RN6KEjv1gIvrju85vrWymWGe_XS8czN2RRN4Er58m8tW1ig']; // مفاتيح إضافية لعسل تتناوب مع الأساسي
+const KID_STYLE = 'Say this in Iraqi Arabic, in the sweet, high-pitched, playful voice of a cheerful three-year-old little girl, with a smile: '; // نفس التعليمات لكل مفتاح وكل موديل
+const TTS_MODELS = ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+const VOICES = [
+  ['Charon', 'Charon · هادئ رجولي'], ['Orus', 'Orus · عميق رجولي'], ['Fenrir', 'Fenrir · حماسي'],
+  ['Puck', 'Puck · مرح'], ['Kore', 'Kore · ناعم'], ['Aoede', 'Aoede · دافئ']
+];
+const THEMES = [['rose', 'وردي', '#ff8fb8'], ['midnight', 'ليل', '#8fa6ff'], ['gold', 'ذهب', '#ffb066'], ['lavender', 'لافندر', '#d59cff']];
+const PEOPLE = {
+  g: { name: 'غدير', icon: '🎀', y: 1998, m: 4, d: 16 },
+  m: { name: 'مصطفى', icon: '🎩', y: 2001, m: 2, d: 25 }
+};
+const MO = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const MILES = [7, 30, 50, 100, 150, 200, 365, 500, 730, 1000, 1500, 2000];
+const DAY = 864e5;
+const SYSTEM = 'أنتَ مصطفى، حبيب غدير. تتكلم حصراً باللهجة العراقية البغدادية، بأسلوب دافئ ورومنسي وطبيعي كأنك تكتب لحبيبتك على الواتساب. ردودك قصيرة (من جملتين إلى أربع) إلا إذا طلبت غير ذلك. لا تذكر أنك ذكاء اصطناعي ولا تتكلم بالفصحى.';
+
+/* ===================== أدوات ===================== */
+const $ = id => document.getElementById(id);
+const ic = (n, cls = '') => `<svg class="i ${cls}"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const LOC = 'ar-IQ-u-nu-latn';           // أرقام لاتينية في كل التواريخ والأوقات
+const RING = 653.45;                      // محيط الدائرة (نصف القطر 104)
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const dayKey = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+const today0 = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const cfg = () => Object.assign({ theme: 'rose', voice: 'Charon', speak: false, fx: true }, store.get('cfg', {}));
+const saveCfg = c => store.set('cfg', c);
+const isIn = () => document.body.classList.contains('in');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const tap = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} };
+const addMonths = (d, n) => {
+  const y = d.getFullYear(), m = d.getMonth() + n, last = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(d.getDate(), last));
+};
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200);
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => toast('تم النسخ ✓'), () => toast('ما كدرت أنسخ'));
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('تم النسخ ✓'); } catch (e) { toast('ما كدرت أنسخ'); }
+  ta.remove();
+}
+function setRing(id, pct, animate = true) {
+  const el = $(id); if (!el) return;
+  const target = RING * (1 - Math.max(0, Math.min(1, pct)));
+  if (animate) {
+    el.style.transition = 'none'; el.style.strokeDashoffset = RING; void el.getBoundingClientRect();
+    el.style.transition = ''; requestAnimationFrame(() => { el.style.strokeDashoffset = target; });
+  } else el.style.strokeDashoffset = target;
+}
+
+/* ===================== البتلات المتطايرة (خلفية) ===================== */
+const petals = (() => {
+  const c = $('petals'), x = c.getContext('2d');
+  let raf = 0, on = false, P = [], W = 0, H = 0, colA = '255,143,184', colB = '241,212,154';
+  function size() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); }
+  function mk(init) {
+    return { x: Math.random() * W, y: init ? Math.random() * H : H + 24, s: 6 + Math.random() * 11, v: .22 + Math.random() * .5, w: Math.random() * 6.28, ws: .004 + Math.random() * .01,
+      a: .16 + Math.random() * .26, r: Math.random() * 6.28, rs: (Math.random() - .5) * .012, g: Math.random() > .62 };
+  }
+  function heart(s) {
+    x.beginPath(); x.moveTo(0, s * .38);
+    x.bezierCurveTo(-s * 1.0, -s * .25, -s * .45, -s * 1.0, 0, -s * .42);
+    x.bezierCurveTo(s * .45, -s * 1.0, s * 1.0, -s * .25, 0, s * .38); x.fill();
+  }
+  function frame() {
+    if (!on) return;
+    x.clearRect(0, 0, W, H);
+    for (const p of P) {
+      p.y -= p.v; p.w += p.ws; p.x += Math.sin(p.w) * .35; p.r += p.rs;
+      if (p.y < -30) Object.assign(p, mk(false));
+      x.save(); x.translate(p.x, p.y); x.rotate(Math.sin(p.r) * .55); x.globalAlpha = p.a;
+      x.fillStyle = `rgb(${p.g ? colB : colA})`; heart(p.s); x.restore();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function colors() {
+    const cs = getComputedStyle(document.body);
+    colA = cs.getPropertyValue('--br').trim() || colA; colB = cs.getPropertyValue('--ar').trim() || colB;
+  }
+  function start() { if (on) return; on = true; colors(); size(); P = Array.from({ length: Math.min(18, Math.round(innerWidth / 38)) }, () => mk(true)); raf = requestAnimationFrame(frame); c.style.display = ''; }
+  function stop() { on = false; cancelAnimationFrame(raf); x.clearRect(0, 0, W, H); c.style.display = 'none'; }
+  function sync() {
+    const want = isIn() && cfg().fx && !reduced.matches && !document.hidden && !$('stage').classList.contains('on');
+    want ? (on ? colors() : start()) : stop();
+  }
+  addEventListener('resize', () => { if (on) size(); });
+  document.addEventListener('visibilitychange', sync);
+  return { sync };
+})();
+
+function applyCfg() {
+  const c = cfg();
+  document.body.dataset.theme = c.theme;
+  document.body.classList.toggle('fx', !!c.fx);
+  petals.sync();
+}
+
+/* ===================== القفل ===================== */
+let entered = '';
+(function buildKeys() {
+  const order = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+  $('keys').innerHTML = order.map(k => k === '' ? '<span class="gap"></span>'
+    : k === '⌫' ? `<button type="button" data-k="⌫" aria-label="حذف">${ic('backspace')}</button>`
+    : `<button type="button" data-k="${k}" aria-label="${k}">${k}</button>`).join('');
+  $('keys').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) press(b.dataset.k); });
+})();
+function paintDots() { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < entered.length)); }
+function press(k) {
+  if (isIn() || $('blocked').classList.contains('show')) return;
+  if (k === '⌫' || k === 'del') { entered = entered.slice(0, -1); paintDots(); return; }
+  if (!/^\d$/.test(k) || entered.length >= PIN.length) return;
+  tap(); entered += k; paintDots();
+  if (entered.length === PIN.length) setTimeout(checkPin, 160);
+}
+function checkPin() {
+  const ok = entered === PIN;
+  entered = ''; paintDots();
+  if (ok) { document.body.classList.add('in'); go('home'); petals.sync(); }
+  else $('blocked').classList.add('show');
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($('lightbox').classList.contains('on')) closeLightbox();
+    else if ($('stage').classList.contains('on')) stopCelebration();
+    return;
+  }
+  if ($('lightbox').classList.contains('on')) {
+    if (e.key === 'ArrowRight') $('lbPrev').click(); else if (e.key === 'ArrowLeft') $('lbNext').click();
+    return;
+  }
+  if (isIn() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('del');
+});
+$('blockedBack').onclick = () => { $('blocked').classList.remove('show'); entered = ''; paintDots(); };
+$('lockBtn').onclick = () => {
+  stopCelebration(); stopSpeaking(); stopMic(true); pausePlayer(); closeLightbox();
+  document.body.classList.remove('in', 'chatmode', 'kb');
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('on'));
+  entered = ''; paintDots(); petals.sync();
+};
+
+/* ===================== التنقّل ===================== */
+const VIEWS = ['home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum'];
+const SUBS = ['couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum'];
+function go(name) {
+  if (!VIEWS.includes(name)) return;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
+  document.querySelectorAll('#nav button').forEach(b => {
+    const on = b.dataset.nav === name || (b.dataset.nav === 'more' && SUBS.includes(name));
+    b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  });
+  document.body.classList.toggle('chatmode', name === 'chat');
+  document.body.classList.toggle('inbd', name === 'bd'); document.body.classList.toggle('insongs', name === 'songs');
+  if (name === 'bd') pausePlayer();
+  if (name !== 'chat') { stopMic(true); document.body.classList.remove('kb'); }
+  window.scrollTo(0, 0);
+  if (name === 'home') renderHome();
+  if (name === 'daily') { dPeriod = periodOf(new Date().getHours()); dayOffset = 0; renderDaily(); }
+  if (name === 'chat') renderChat();
+  if (name === 'songs') renderSongs();
+  if (name === 'album') renderAlbum();
+  if (name === 'couple') renderCouple();
+  if (name === 'bd') renderBd();
+  if (name === 'miles') renderMiles();
+  if (name === 'settings') renderSettings();
+  if (name === 'occ') renderOccPage();
+  if (name === 'garden') renderGarden();
+  if (name === 'news') renderNews();
+  if (name === 'kidroom') window.paintRoom && paintRoom();
+  if (name === 'kidalbum') window.kalbum && kalbum.render();
+  if (name === 'more') renderMore();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (b) { tap(); go(b.dataset.go); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const b = e.target.closest && e.target.closest('[data-go]');
+  if (b && b.tagName !== 'BUTTON') go(b.dataset.go);
+});
+
+/* ===================== حساب الأيام ===================== */
+function bdInfo(p) {
+  const t = today0(); let nx = new Date(t.getFullYear(), p.m - 1, p.d);
+  const isDay = +nx === +t;
+  if (nx < t) nx = new Date(t.getFullYear() + 1, p.m - 1, p.d);
+  return { isDay, left: Math.round((nx - t) / DAY), age: nx.getFullYear() - p.y };
+}
+function elapsed() {
+  const now = new Date(), diff = Math.max(0, now - START);
+  let mo = (now.getFullYear() - START.getFullYear()) * 12 + now.getMonth() - START.getMonth();
+  if (now.getDate() < START.getDate()) mo--;
+  mo = Math.max(0, mo);
+  const anchor = addMonths(START, mo);
+  return { diff, days: Math.floor(diff / DAY), h: Math.floor(diff % DAY / 36e5), m: Math.floor(diff % 36e5 / 6e4), s: Math.floor(diff % 6e4 / 1e3),
+    months: mo, extra: Math.max(0, Math.round((today0() - anchor) / DAY)) };
+}
+function nextOcc() {
+  return Object.entries(PEOPLE).map(([k, p]) => ({ k, p, i: bdInfo(p) })).sort((a, b) => a.i.left - b.i.left)[0];
+}
+const nextMile = d => MILES.find(x => x > d) ?? null;
+const prevMile = d => MILES.filter(x => x <= d).pop() || 0;
+function tickClock() {
+  if (!isIn()) return;
+  const e = elapsed();
+  $('hDays').textContent = e.days;
+  $('cH').textContent = e.h; $('cM').textContent = e.m; $('cS').textContent = e.s; $('cMo').textContent = e.months;
+  if ($('v-bd').classList.contains('on')) tickBd();
+  tickOcc();
+}
+setInterval(tickClock, 1000);
+
+/* ===================== الرئيسية ===================== */
+let loveIdx = 0;
+function loveLine() {
+  const el = $('hLine'); if (!el) return;
+  el.style.opacity = 0;
+  setTimeout(() => { el.textContent = loveLines[loveIdx % loveLines.length]; loveIdx++; el.style.opacity = 1; }, 420);
+}
+setInterval(() => { if (isIn() && $('v-home').classList.contains('on')) loveLine(); }, 8000);
+const periodOf = h => (h >= 23 || h < 5) ? 'night' : (h < 12 ? 'morning' : 'evening');
+const PER_NAME = { morning: 'صباح', evening: 'مساء', night: 'ليل ما بعد منتصف الليل' };
+function greeting(h) {
+  if (h >= 5 && h < 12) return 'صباح الخير يا غدير';
+  if (h >= 12 && h < 17) return 'يومج حلو يا غدير';
+  if (h >= 17 && h < 22) return 'مساء الخير يا غدير';
+  return 'ليلتج حلوة يا غدير';
+}
