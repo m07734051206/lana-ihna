@@ -3,7 +3,7 @@
    ويجلب الحالة بعد الدخول. القاعدة: الأحدث يفوز لكل مفتاح. */
 (function () {
   // مفاتيح تتزامن بين الهاتفين. غير المذكورة (الطقس المؤقت، الأخبار، مستوى الصوت، موضع المشغّل...) تبقى على الجهاز.
-  const SYNC_KEYS = new Set(['chat', 'streak', 'spOff', 'songsSaved', 'occCustom', 'kid', 'hideTease', 'favs', 'bdTry', 'wxCity', 'played', 'plant', 'nwAlbumN', 'bdWish', 'cfg']);
+  const SYNC_KEYS = new Set(['chat', 'streak', 'spOff', 'songsSaved', 'occCustom', 'kid', 'hideTease', 'favs', 'bdTry', 'wxCity', 'played', 'plant', 'nwAlbumN', 'bdWish', 'cfg', 'live']);
   const META_KEY = 'lana_sync_meta';   // وقت آخر تعديل لكل مفتاح على هذا الجهاز
   const INIT_KEY = 'lana_sync_init';   // هل تمت أول مزامنة على هذا الجهاز
   const MAX_LEN = 900000;

@@ -137,10 +137,19 @@ export default {
       /* ---------- حالة التطبيق (المرحلة 2ب) ---------- */
       if (p === '/api/state' && request.method === 'GET') {
         if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
-        const rs = await env.DB.prepare('SELECT k, v, u FROM kv').all();
+        const rs = await env.DB.prepare("SELECT k, v, u FROM kv WHERE k NOT LIKE 'rt\\_%' ESCAPE '\\'").all();
         const out = {};
         for (const r of rs.results) out[r.k] = { v: r.v, u: r.u };
         return json(out);
+      }
+
+      /* ---------- قنوات اللحظة الحيّة: سينما، لمسة، رسم (مفاتيح rt_*) ---------- */
+      if (p === '/api/rt' && request.method === 'GET') {
+        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        const keys = (url.searchParams.get('k') || '').split(',').filter(x => /^rt_[A-Za-z0-9_]{1,40}$/.test(x)).slice(0, 8);
+        const out = {};
+        for (const k of keys) { const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind(k).first(); if (r) out[k] = { v: r.v, u: r.u }; }
+        return json({ now: Date.now(), items: out });
       }
 
       /* ---------- الملفات: صور وأغاني وأصوات (المرحلة 2ج) ---------- */

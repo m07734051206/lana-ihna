@@ -457,9 +457,9 @@ const kid = (() => {
   }
   const okPos = q => q && q.y > 108 && q.y < innerHeight - 90 && q.x > 24 && q.x < innerWidth - 24;
   function choosePerch(view, avoid) {
-    const sc = view === 'garden' ? '#gScene' : view === 'kidroom' ? '#kScene' : null, out = [];
+    const sc = view === 'garden' ? '#gScene' : view === 'kidroom' ? '#kScene' : view === 'asalgarden' ? '#agScene' : null, out = [];
     if (sc) document.querySelectorAll('.view.on ' + sc).forEach(el => {
-      for (let i = 0; i < 5; i++) { const p = { el, fx: rnd(.12, .88), fy: view === 'garden' ? .84 : rnd(.7, .9), at: 'floor', name: sc }; const q = perchPos(p); if (okPos(q)) out.push(p); }
+      for (let i = 0; i < 5; i++) { const p = { el, fx: rnd(.12, .88), fy: view === 'garden' ? .84 : view === 'asalgarden' ? .86 : rnd(.7, .9), at: 'floor', name: sc }; const q = perchPos(p); if (okPos(q)) out.push(p); }
     });
     if (!out.length) { for (let i = 0; i < 5; i++) { const x = clamp(rnd(.12, .88) * innerWidth, 56, innerWidth - 56); out.push({ el: document.body, fx: 0, fy: 0, at: 'top', floor: true, fixed: { x, y: floorY(view) } }); } }
     const far = out.filter(p => { const q = perchPos(p); return q && Math.abs(q.x - K.x) > 90; });
@@ -1397,15 +1397,61 @@ const kid = (() => {
     KD.pts = (KD.pts || 0) + 1; KD.petPlays = (KD.petPlays || 0) + 1; if (KD.petPlays === 1) pushMoment('أول لعبة مع ' + n + ' 🐾'); saveK(); return alive(tk);
   }
   async function petVisit() { if (!K.vis || sleepLocked()) return; const tk = ++TOK; cancelMove(); K.emote = null; if (await petPlay(tk)) idle(tk); }
+  // ===== حديقة عسل: لعب حقيقي على الأرجوحة والزحليقة والرمل والبركة =====
+  const AGK = ['swing', 'slide', 'sand', 'pond', 'flowers', 'ball', 'plane', 'swing', 'slide'];
+  async function agDo(tk, kind) {
+    const el = id => document.getElementById(id), rc = id => { const e = el(id); return e && e.isConnected ? e.getBoundingClientRect() : null; };
+    if (!K.vis || curView() !== 'asalgarden') return false; const fl = floorY('asalgarden'); K.want.sit = 0; K.perch = null;
+    const stepOff = async x => { K.perch = null; K.want.sit = 0; return await MV(tk, clamp(x, 40, innerWidth - 40), fl, 'walk'); };
+    if (kind === 'ball' || kind === 'plane') return kind === 'ball' ? ballPlay(tk) : planePlay(tk);
+    if (kind === 'swing') {
+      const r = rc('agSeat'), sw = el('agSwing'); if (!r || !sw) return false;
+      if (!await MV(tk, r.left + r.width / 2, fl, 'walk')) return false;
+      if (!await hopTo(tk, { el: el('agSeat'), fx: .5, fy: 0, at: 'top' })) return false;
+      sw.classList.remove('fade'); sw.classList.add('on'); say(pick(['ويييي أرجوحة! 🥰', 'أطير! أطير! 🌈']), 2600); snd('giggle');
+      for (let i = 0; i < 3; i++) { if (!await W(tk, 2800)) { sw.classList.remove('on'); return false; } if (i === 1) snd('laugh'); }
+      sw.classList.remove('on'); sw.classList.add('fade'); setTimeout(() => sw.classList.remove('fade'), 1400);
+      const r2 = rc('agSeat'); return await stepOff(r2 ? r2.left + r2.width / 2 + 60 : K.x);
+    }
+    if (kind === 'slide') {
+      for (let i = 0; i < 2; i++) {
+        const lad = rc('agLad'), top = el('agTop'), end = rc('agEnd'); if (!lad || !top || !end) return false;
+        if (!await MV(tk, lad.left + lad.width / 2, fl, 'walk')) return false;
+        if (!await hopTo(tk, { el: top, fx: .5, fy: 0, at: 'top' })) return false;
+        say(pick(['هسه أنزلق! 🛝', 'شوفوني! 🛝']), 1800); await W(tk, 700); if (!alive(tk)) return false;
+        K.perch = null; K.want.sit = 0; K.squash = 1; if (!await MV(tk, end.left + end.width / 2, fl, 'run')) return false;
+        snd('yay'); fx(['💨', '✨'], 3); await emote('hop', 600);
+      }
+      return alive(tk);
+    }
+    if (kind === 'sand') {
+      const r = rc('agSand'); if (!r) return false;
+      if (!await MV(tk, r.left + r.width * .5, fl, 'walk')) return false; say('أبني قلعة رمل! 🏰', 2400); snd('giggle');
+      for (let i = 0; i < 4; i++) { await emote('reach', 600, { tx: K.x + 20 * (i % 2 ? 1 : -1), ty: fl + 20 }); if (!alive(tk)) return false; fx(['🏖️', '✨'], 2); }
+      say('خلصت قلعتي 🏰', 2000); await emote('cheer', 900); return alive(tk);
+    }
+    if (kind === 'pond') {
+      const r = rc('agPond'); if (!r) return false;
+      if (!await MV(tk, r.left + r.width * .5, fl, 'walk')) return false; say('شوفوا البطة! 🦆', 2400); snd('giggle');
+      await emote('reach', 800, { tx: K.x, ty: fl + 18 }); fx(['💦', '🦆', '💧'], 6); await W(tk, 500); await emote('hop', 600); return alive(tk);
+    }
+    if (kind === 'flowers') {
+      const r = rc('agFlowers'); if (!r) return false;
+      if (!await MV(tk, r.left + r.width * rnd(.2, .8), fl, 'walk')) return false; say('ورود حلوة! 🌸', 2200); snd('coo');
+      await emote('reach', 800, { tx: K.x, ty: fl + 10 }); fx(['🌸', '🌼', '🌷'], 6); await emote('cheer', 800); return alive(tk);
+    }
+    return false;
+  }
   async function extra(tk, v, r) {
     const back = async () => { const p = choosePerch(v, K.perch); if (p) await hopTo(tk, p, 'jump'); };
+    if (v === 'asalgarden' && !sleepLocked() && r < .88) { if (Date.now() - lastPet > 90000 && typeof kpet !== 'undefined' && kpet.on() && r < .12) { if (await petPlay(tk)) return true; } if (await agDo(tk, pick(AGK))) { await back(); return true; } }
     if (!sleepLocked()) {
       if ((v === 'garden' || v === 'kidroom') && Date.now() - lastPet > 80000 && r < .5) { if (await petPlay(tk)) return true; }
       if (Date.now() - lastJoke > 170000 && r < .45) { if (await joke(tk)) return true; }
       if (Date.now() - lastGig > 110000 && r < .35) { if (await gigFit(tk)) return true; }
       if ((KD.stage || 0) >= 1 && Date.now() - lastEcho > 200000 && r < .3) { const ec = echoes(); if (ec.length) { lastEcho = Date.now(); const w = lastWords(pick(ec)); if (w) { snd('coo'); say('🗣️ ' + baby(w), 2800); emote('hop', 900); return true; } } }
     }
-    if ((v === 'kidroom' || v === 'garden') && r < .4 && Date.now() - lastPhys > 45000) { if (await physPlay(tk)) { await back(); return true; } }
+    if ((v === 'kidroom' || v === 'garden' || v === 'asalgarden') && r < .4 && Date.now() - lastPhys > 45000) { if (await physPlay(tk)) { await back(); return true; } }
     if (v === 'kidroom' && r < .75) { const els = [...document.querySelectorAll('#v-kidroom .toy')]; if (els.length) { await playToy(tk, pick(els)); return true; } }
     if (v === 'garden' && r < .45 && await plantPick(tk)) { await back(); return true; }
     if (typeof AUD !== 'undefined' && !AUD.paused && KD.naughty && Date.now() - lastNg > 35000 && r < .5) { lastNg = Date.now(); if (await naughty(tk)) { await back(); return true; } }
@@ -2046,7 +2092,7 @@ const kid = (() => {
     if (Date.now() - visSince > 60000 && Date.now() > KD.reqNext && h >= 8 && h < 22) { KD.reqNext = Date.now() + rnd(25, 90) * 6e4 * (1 + clamp(((KD.songRef || 0) - (KD.songAllow || 0)) / 6, 0, 1)); saveK(); askRandom(); }
   }, 25000);
   /* ===== طلبات عسل بإذن + مهمات (تروح لصفحة وتسوي شي) + لوحة الأوامر ===== */
-  const PLACES = [['home', 'الرئيسية 🏠'], ['chat', 'الرسائل 💬'], ['garden', 'الحديقة 🌱'], ['kidroom', 'غرفتها 🧸'], ['album', 'الألبوم 📸'], ['songs', 'الأغاني 🎵']];
+  const PLACES = [['home', 'الرئيسية 🏠'], ['chat', 'الرسائل 💬'], ['garden', 'الحديقة 🌱'], ['asalgarden', 'حديقتها 🛝'], ['kidroom', 'غرفتها 🧸'], ['album', 'الألبوم 📸'], ['songs', 'الأغاني 🎵']];
   const placeN = id => (PLACES.find(p => p[0] === id) || [id, id])[1];
   let askEl = null, noteEl = null, noteT = 0;
   function paintAsk() {
@@ -2230,5 +2276,5 @@ const kid = (() => {
   })();
   requestAnimationFrame(frame);
   loadReal();
-  return { physTest: async k => { const tk = ++TOK; cancelMove(); K.emote = null; return k === 'plane' ? planePlay(tk) : k === 'pet' ? petPlay(tk) : ballPlay(tk); }, MK, OUT, HAIR, ACC, HCOL, get MIS() { return MIS; }, get PEND() { return PEND; }, hiddenNow, ask, startMission, runCmd, K, say, snd, arrive, openSheet, fx, emote, KD, moveTo, cancelMove, choosePerch, floorY, pushMoment, saveK, SVG, look, requestSong, allowSong, refuseSong, trait, petVisit, feed, sleepNow, need, dueMeal, dueNap, wakeUp, joke, hear, kSpeak, KV, startSleep, MEALS, NAPS, sleepLocked };
+  return { agPlay: async k => { const tk = ++TOK; cancelMove(); K.emote = null; try { return await agDo(tk, k); } finally { if (alive(tk)) idle(tk); } }, physTest: async k => { const tk = ++TOK; cancelMove(); K.emote = null; return k === 'plane' ? planePlay(tk) : k === 'pet' ? petPlay(tk) : ballPlay(tk); }, MK, OUT, HAIR, ACC, HCOL, get MIS() { return MIS; }, get PEND() { return PEND; }, hiddenNow, ask, startMission, runCmd, K, say, snd, arrive, openSheet, fx, emote, KD, moveTo, cancelMove, choosePerch, floorY, pushMoment, saveK, SVG, look, requestSong, allowSong, refuseSong, trait, petVisit, feed, sleepNow, need, dueMeal, dueNap, wakeUp, joke, hear, kSpeak, KV, startSleep, MEALS, NAPS, sleepLocked };
 })();

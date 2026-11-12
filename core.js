@@ -265,8 +265,8 @@ $('lockBtn').onclick = () => {
 };
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum'];
-const SUBS = ['couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum'];
+const VIEWS = ['home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const SUBS = ['couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 function go(name) {
   if (!VIEWS.includes(name)) return;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
@@ -294,6 +294,10 @@ function go(name) {
   if (name === 'kidroom') window.paintRoom && paintRoom();
   if (name === 'kidalbum') window.kalbum && kalbum.render();
   if (name === 'more') renderMore();
+  if (name === 'cinema' && window.liveCinema) liveCinema.open();
+  if (name === 'draw' && window.liveDraw) liveDraw.open();
+  if (name === 'asalgarden' && window.asalGarden) asalGarden.open();
+  if (window.liveOnGo) liveOnGo(name);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]');
