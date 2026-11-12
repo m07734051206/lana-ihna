@@ -768,6 +768,7 @@ const kid = (() => {
     <div class="row"><div><b>كلامها من الذكاء</b><small>تتعلم جمل جديدة وتحفظها</small></div><button type="button" class="sw ${KD.ai !== false ? 'on' : ''}" id="ksAI" aria-label="كلام الذكاء"></button></div>
     <div class="row"><div><b>صوت واقعي لعسل</b><small>صوت طفلة حقيقي (يحتاج إنترنت)</small></div><button type="button" class="sw ${KD.voice !== false ? 'on' : ''}" id="ksVoice" aria-label="صوت واقعي"></button></div>
     <div class="row"><div><b>تبكي لما تجوع وتنعس</b></div><button type="button" class="sw ${KD.cry ? 'on' : ''}" id="ksCry" aria-label="بكاء"></button></div>
+    <div class="row"><div><b>🤖 تنفّذ طلباتها تلقائياً</b><small>بدون ما تنتظر موافقتكم</small></div><button type="button" class="sw ${KD.autoAll ? 'on' : ''}" id="ksAuto" aria-label="تلقائي"></button></div>
     <div class="row"><div><b>تطلب أغنية</b><small>تسأل وتنتظر موافقتكم</small></div><button type="button" class="sw ${KD.req ? 'on' : ''}" id="ksReq" aria-label="طلب الأغاني"></button></div>
     <div class="row"><div><b>مشغّل الأغاني</b><small>إذا شلتيه بـ ✕ ارجعيه من هنا</small></div><button type="button" class="btn sm ghost" id="ksTease">إظهار</button></div>
     <div class="row" style="display:block"><b>جرّبي صوتها</b><div class="btns"><button type="button" class="btn sm ghost" data-ks="giggle">ضحكة</button><button type="button" class="btn sm ghost" data-ks="coo">آآ</button><button type="button" class="btn sm ghost" data-ks="yay">ياي</button><button type="button" class="btn sm ghost" data-ks="kiss">قبلة</button><button type="button" class="btn sm ghost" data-ks="hum">دندنة</button></div></div>
@@ -800,6 +801,7 @@ const kid = (() => {
     }
     else if (t.id === 'ksAI') { KD.ai = KD.ai === false; t.classList.toggle('on', KD.ai !== false); saveK(); }
     else if (t.id === 'ksVoice') { KD.voice = KD.voice === false; t.classList.toggle('on', KD.voice !== false); saveK(); if (KD.voice !== false) say('هلا ماما! 🥰'); }
+    else if (t.id === 'ksAuto') { KD.autoAll = !KD.autoAll; t.classList.toggle('on', !!KD.autoAll); saveK(); }
     else if (t.id === 'ksReq') { KD.req = !KD.req; t.classList.toggle('on', KD.req); saveK(); if (!KD.req) closeReq(); }
     else if (t.id === 'ksTease') { document.body.classList.remove('hidetease'); store.set('hideTease', 0); miniGone = false; paint(); toast('رجع المشغّل 🎵'); }
     else if (t.id === 'ksUp') $('ksFile').click();
@@ -984,11 +986,6 @@ const kid = (() => {
       two('suit6', '🟤', 'بدلة بنية أنيقة', 'suit', ['#d4a878', '#a87a48', '#6a4624'], '#3a2414', '#ffd978', '#a87a48', TOPB + LAPEL('#6a4624', '#fff2d8') + D.bow('#d92f3a') + PANT('#8a6034'), X.cap('#a87a48', '#6a4624')),
       two('suit7', '🌿', 'بدلة خضراء', 'suit', ['#a8e0b8', '#3fa862', '#1f6e3a'], '#fff', '#ffd978', '#3fa862', TOPB + LAPEL('#1f6e3a', '#fff') + D.bow('#ffd978') + PANT('#2f8a50'), X.band('#ffd978')),
       two('suit8', '🧑‍🍳', 'زي الطباخة', 'suit', ['#ffffff', '#f6f6fb', '#e0e0ee'], '#fff', '#fff', '#fff', TOPB + D.btn('#9aa') + '<path d="M44 97 L76 97 L84 122 Q60 128 36 122Z" fill="#fff"/>' + '<path d="M44 97 L76 97 L77 101 L43 101Z" fill="#d92f3a"/>', X.chef('#fff')),
-      // ——— ملابس داخلية (تلبس فوقها أو تبقى فيها)
-      two('inn1', '🩱', 'داخلية وردي', 'inner', ['#ffd0e2', '#ffa6c8', '#ff86b4'], '#ffb7d0', '#ff86b4', SKINC, TOPS + '<path d="M47.5 80 L72.5 80 L73.6 90 Q60 94 46.4 90Z" fill="url(#kGn)"/><path d="M50 80 L49.4 76 M70 80 L70.6 76" stroke="#ff86b4" stroke-width="1.6"/>' + heart(60, 85, 1.1, '#fff') + '<path d="M46 98 L74 98 L75 107 Q67 110 60 107 Q53 110 45 107Z" fill="url(#kGn)"/>', ''),
-      two('inn2', '🤍', 'داخلية بيضاء', 'inner', ['#ffffff', '#f6f4ff', '#e2dcf5'], '#fff', '#fff', SKINC, TOPS + '<path d="M47.5 80 L72.5 80 L73.6 90 Q60 94 46.4 90Z" fill="url(#kGn)"/><path d="M50 80 L49.4 76 M70 80 L70.6 76" stroke="#d6d0ee" stroke-width="1.6"/>' + '<path d="M46 98 L74 98 L75 107 Q67 110 60 107 Q53 110 45 107Z" fill="url(#kGn)"/><path d="M46 99 Q60 103 74 99" stroke="#d6d0ee" stroke-width="1.2" fill="none"/>', ''),
-      two('inn3', '🦄', 'داخلية بنقوش', 'inner', ['#e6d8ff', '#c4a8ff', '#9a78e8'], '#d9c8ff', '#b99aff', SKINC, TOPS + '<path d="M47.5 80 L72.5 80 L73.6 90 Q60 94 46.4 90Z" fill="url(#kGn)"/><path d="M50 80 L49.4 76 M70 80 L70.6 76" stroke="#9a78e8" stroke-width="1.6"/>' + star(54, 85, .5, '#fff') + star(66, 86, .5, '#fff') + '<path d="M46 98 L74 98 L75 107 Q67 110 60 107 Q53 110 45 107Z" fill="url(#kGn)"/>' + star(52, 103, .45, '#fff') + star(68, 103, .45, '#fff'), ''),
-      two('inn4', '🌙', 'داخلية حرير أزرق', 'inner', ['#cfe4ff', '#8fbcf5', '#5a8fe0'], '#cfe4ff', '#8fbcf5', SKINC, TOPS + '<path d="M47.5 80 L72.5 80 L73.6 91 Q60 95 46.4 91Z" fill="url(#kGn)"/><path d="M50 80 L49.4 76 M70 80 L70.6 76" stroke="#5a8fe0" stroke-width="1.6"/>' + '<path d="M46 98 L74 98 L75 108 Q67 111 60 108 Q53 111 45 108Z" fill="url(#kGn)"/>', ''),
       // ——— نوم
       dress('pj2', '🐱', 'بيجاما قطة', 'sleep', ['#ffe0ec', '#ffb6d0', '#f58fb4'], '#ffd0e2', '#ffb6d0', D.neck('#fff') + D.dots('#fff', 1.3) + D.btn('#fff') + D.lace('#fff'), X.ears('#ffb6d0', '#ffd6e6')),
       dress('pj3', '🌠', 'قميص نوم ناعم', 'sleep', ['#e6ecff', '#b8c8f8', '#8aa0e8'], '#d0dcff', '#ffe28a', D.neck('#fff') + D.stars('#ffe28a') + D.lace('#fff') + D.belt('#fff'), X.beanie('#b8c8f8', '#fff', '#ffe28a')),
@@ -1034,7 +1031,7 @@ const kid = (() => {
     const CATOF = { dress: 'party', princess: 'party', summer: 'summer', eid: 'trad', iraqi: 'trad', school: 'casual', winter: 'winter', salo: 'casual', pj: 'sleep', bunny: 'fun', shorts: 'summer', skirt: 'casual', sport: 'sport', tutu: 'party', ladybug: 'fun', beach: 'summer', overall: 'casual', rainbow: 'fun' };
     OUT.forEach(o => { o.cat = o.cat || CATOF[o.id] || 'fun'; });
   }
-  const OCATS = [['all', '✨ الكل'], ['wed', '👰 أعراس'], ['party', '🎉 أفراح'], ['suit', '🤵 بدلات'], ['winter', '❄️ شتوي'], ['summer', '☀️ صيفي'], ['casual', '👚 يومي'], ['sport', '🏃‍♀️ رياضة'], ['sleep', '🌙 نوم'], ['inner', '🩱 داخلية'], ['trad', '🏺 تراثي'], ['fun', '🦄 أزياء']];
+  const OCATS = [['all', '✨ الكل'], ['wed', '👰 أعراس'], ['party', '🎉 أفراح'], ['suit', '🤵 بدلات'], ['winter', '❄️ شتوي'], ['summer', '☀️ صيفي'], ['casual', '👚 يومي'], ['sport', '🏃‍♀️ رياضة'], ['sleep', '🌙 نوم'], ['trad', '🏺 تراثي'], ['fun', '🦄 أزياء']];
 
   // ===== المكياج (يُطبَّق على وجهها + لون أحمر الشفاه) =====
   const cheeks = (c, o) => `<ellipse cx="38" cy="59" rx="7.6" ry="5.2" fill="${c}" opacity="${o}"/><ellipse cx="82" cy="59" rx="7.6" ry="5.2" fill="${c}" opacity="${o}"/>`;
@@ -1684,6 +1681,7 @@ const kid = (() => {
         if (!res.ok) continue;
         const j = await res.json().catch(() => ({})), tx = (((j.candidates || [])[0] || {}).content?.parts || []).map(p => p.text || '').join('');
         const L = tx.split('\n').map(x => x.replace(/^[\s\-•*\d.)«"“]+|[»"”]+$/g, '').trim()).filter(x => x.length > 2 && /[؀-ۿ]/.test(x) && !KD.talkMem.includes(x)); const fw = KD.talkMem.slice(-3).map(z => z.split(' ')[0]), L2 = n > 1 ? L : L.filter(x => !fw.includes(x.split(' ')[0])), pk = (L2.length ? L2 : L).slice(0, n); L.length = 0; L.push(...pk);
+        { const nd0 = need(), bad = []; if (nd0.h < 1) bad.push('جوع|فطور|غداء|عشاء|طعام|آكل|أكل|اكل|جائع'); if (nd0.s < 1) bad.push('نعس|أنام|انام|نوم'); if (bad.length) { const re = new RegExp(bad.join('|')), keep = L.filter(x => !re.test(x)); L.length = 0; L.push(...keep); } }
         if (L.length) return L;
       } catch (e) { }
     }
@@ -1781,6 +1779,25 @@ const kid = (() => {
     } finally { singRate = 0; try { paintSongs(); } catch (e) { } }
     return true;
   }
+  // ===== تأليف أغنية مرتبة من الكلمات التي تعلّمتها =====
+  const wordsTop = () => Object.entries(KD.words || {}).filter(([w]) => w.length >= 3 && w.length <= 9 && /^[؀-ۿ]+$/.test(w)).sort((a, b) => b[1] - a[1]).slice(0, 140).map(x => x[0]);
+  function wordSong() {
+    const ws = wordsTop(); if (ws.length < 10) return null;
+    const by = {}; ws.forEach(w => { const k = w.slice(-1); (by[k] = by[k] || []).push(w); });
+    const gr = shuf(Object.values(by).filter(a => a.length >= 2)).slice(0, 4); if (gr.length < 2) return null;
+    const A = [(a, x) => `أحب ${a} وأحب ${x}`, (a, x) => `شفت ${a} وياي ${x}`, (a, x) => `${a} حلو و${x} حلو`, (a, x) => `يلا يلا ${a} ${x}`, (a, x) => `ماما تحب ${a} و${x}`];
+    const B = (b, x) => pick([`${x} وياك يا ${b}`, `هيهي ${x} ${b}`, `لا لا لا ${b} ${x}`, `وأغني لـ ${b} و${x}`]);
+    const cp = gr.map(g => { const [a, b] = shuf(g).slice(0, 2); return [pick(A)(a, pick(ws)), B(b, pick(ws))]; });
+    return { l: [...cp[0], ...cp[1], ...(cp[2] || cp[0]), ...cp[0]], t: 'أغنية ' + gr[0][0] };
+  }
+  async function newSong() {
+    const ws = wordsTop(); let l = null, t = '';
+    if (ws.length >= 6 && navigator.onLine && window.kidKeyOK && window.kidKeyOK()) {
+      try { const L = await Promise.race([genFree(`ألّفي أغنية أطفال من ٨ أسطر بمقطعين وقافية بين كل سطرين، مرتبة ومعناها واضح، واستخدمي هالكلمات اللي تعلمتيها: ${shuf(ws).slice(0, 40).join('، ')}. كل سطر من ٣ إلى ٦ كلمات. بدون ترقيم`, 8), wait(5000).then(() => null)]); if (L && L.length >= 4) { l = L.slice(0, 10); t = L[0].slice(0, 26); } } catch (e) { }
+    }
+    if (!l) { const w = wordSong(); if (!w) return null; l = w.l; t = w.t; }
+    const sg = { l, s: 0, last: 0, t, by: 'her' }; (KD.songs = KD.songs || []).push(sg); trimSongs(); saveK(); try { paintSongs(); } catch (e) { } return sg;
+  }
   async function sing(tk, sg, part) {
     if (!await spk(tk, pick(['أبي أغني لكم! 🎤', 'اسمعوا أغنيتي الحلوة 🎶', 'ماما بابا! أغني لكم؟ 🎤']), 'wave')) return false;
     if (!await singSong(tk, sg, part === undefined ? sg.l.length > 8 && Math.random() < .6 : part)) return false;
@@ -1790,6 +1807,7 @@ const kid = (() => {
   async function perform(tk) {
     if (Date.now() - lastPerf < 90000 || sqNow || SQ.length || !K.vis || isAsleep() || !KD.snd) return false;
     seedSongs(); const L = KD.songs || []; if (!L.length) return false; lastPerf = Date.now();
+    if (Math.random() < .3 && wordsTop().length >= 10) { const sg = await newSong(); if (sg) return await sing(tk, sg, false); }
     if (Math.random() < .3) { const mx = mixSong(); if (mx) { L.push(mx); trimSongs(); saveK(); return await sing(tk, mx); } }
     return await sing(tk, L.slice().sort((a, b) => (a.s || 0) - (b.s || 0) || (a.last || 0) - (b.last || 0))[0]);
   }
@@ -1910,7 +1928,7 @@ const kid = (() => {
       else if (r < .3 && (!KD.askQ || Date.now() - KD.askT > 18e4)) { mode = 'ask'; p = 'اسألي ماما أو بابا سؤال بسيط وحلو بسطر وحد (مثل: شنو أكلتوا؟ أو وين رحتوا؟ أو شنو سويتوا؟)'; }
       else if (r < .5 && todayMo()) p = 'احچي جملة وحدة عن شي صار اليوم عندكم';
       else if (Math.random() < .12) mode = 'learn';
-      else if (Math.random() < .35) p = 'قولي جملة وحدة قصيرة عن ' + (h < 10 ? 'فطورك وصحيانك الصبح' : h < 14 ? 'غداءك ولعبك' : h < 18 ? 'العصرية واللعب بره' : h < 21 ? 'عشاءك وحمامك' : 'نعاسك وتبين تنامين');
+      else if (Math.random() < .35) { const nd = need(); p = nd.h >= 1 && nd.dm ? 'قولي لماما جملة وحدة قصيرة إنك جوعانة هسه وتبين ' + nd.dm.n : nd.s >= 1 && nd.dn ? 'قولي لماما جملة وحدة قصيرة إنك نعسانة وتبين تنامين' : 'قولي جملة وحدة قصيرة عن لعبك أو شي حلو شفتيه، بدون ذكر الأكل أو النوم'; }
       else p = 'قولي جملة وحدة قصيرة عن: ' + pickTopic();
       if (mode === 'learn') return await learnLesson(tk);
       if (mode === 'sing') { const sg = KD.songs.slice().sort((a, b) => (a.s || 0) - (b.s || 0) || (a.last || 0) - (b.last || 0))[0]; return await sing(tk, sg); }
@@ -2034,13 +2052,13 @@ const kid = (() => {
   function paintAsk() {
     if (askEl) { askEl.remove(); askEl = null; } if (!PEND) return;
     askEl = document.createElement('div'); askEl.id = 'kAsk';
-    askEl.innerHTML = `<div class="ka-h">${eh(KD.name)} تطلب منكم</div><div class="ka-t">${PEND.icon} ${eh(PEND.text)}</div><div class="ka-c" style="font-size:11px;opacity:.7;margin:2px 0 4px"></div><div class="ka-b"><button type="button" data-a="y">✅ موافق</button><button type="button" data-a="n">❌ رفض</button></div>`;
+    askEl.innerHTML = `<div class="ka-h">${eh(KD.name)} تطلب منكم<button type="button" class="ka-auto${KD.autoAll ? ' on' : ''}" data-a="auto">🤖 نفّذ كل طلباتها تلقائياً</button></div><div class="ka-row"><div class="ka-t"><span class="ka-i">${PEND.icon}</span> ${eh(PEND.text)}</div><div class="ka-b"><button type="button" data-a="y">✅ موافق</button><button type="button" data-a="n">❌ رفض</button></div></div><div class="ka-c"></div>`;
     document.body.appendChild(askEl);
-    askEl.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) answer(b.dataset.a === 'y'); });
+    askEl.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'auto') { KD.autoAll = !KD.autoAll; saveK(); b.classList.toggle('on', KD.autoAll); if (KD.autoAll && PEND) PEND.auto = Date.now() + 1500; toast(KD.autoAll ? '🤖 صارت تنفّذ طلباتها بنفسها' : 'ترجع تنتظر موافقتكم'); return; } answer(b.dataset.a === 'y'); });
   }
   setInterval(() => {
     if (!PEND) return; const left = Math.ceil((PEND.auto - Date.now()) / 1000), c = askEl && askEl.querySelector('.ka-c');
-    if (left <= 0) { const r = PEND; if (r.auto) { toast('✅ ' + KD.name + ' راحت تسوي طلبها بنفسها'); answer(true); } } else if (c) c.textContent = 'إذا ما اخترتوا تسويه تلقائياً بعد ' + left + ' ث';
+    if (left <= 0) { const r = PEND; if (r.auto) { toast('✅ ' + KD.name + ' راحت تسوي طلبها بنفسها'); answer(true); } } else if (c) c.textContent = (KD.autoAll ? 'تلقائي بعد ' : 'إذا ما اخترتوا تسويه بنفسها بعد ') + left + ' ث';
   }, 1000);
   setInterval(() => { if (!K.vis && (sqNow || SQ.length || (KV.cur && !KV.cur.paused))) stopVoice(); }, 500);
   function answer(yes) {
@@ -2052,7 +2070,7 @@ const kid = (() => {
   }
   function ask(r) {
     if (PEND || MIS || !K.vis || isAsleep() || hiddenNow() || sqNow || SQ.length) return false;
-    PEND = r; r.auto = Date.now() + 45000; lastAsk = Date.now(); const tk = ++TOK; cancelMove(); K.emote = null; K.want.sit = 0; K.perch = null; paintAsk();
+    PEND = r; r.auto = Date.now() + (KD.autoAll ? 3500 : 45000); lastAsk = Date.now(); const tk = ++TOK; cancelMove(); K.emote = null; K.want.sit = 0; K.perch = null; paintAsk();
     sayShow(r.say, 6000, r.say, 14000, true);
     (async () => { await MV(tk, clamp(innerWidth / 2 + rnd(-70, 70), 60, innerWidth - 60), floorY(), 'walk'); while (alive(tk) && PEND === r) { await emote('hop', 700); if (!await W(tk, 3500)) break; } })();
     return true;
@@ -2073,20 +2091,23 @@ const kid = (() => {
   }
   function endMission(done) { MIS = null; if (done) { KD.missions = (KD.missions || 0) + 1; saveK(); } arrive(curView()); }
   const short1 = t => String(t || '').replace(/\s+/g, ' ').split(/[.!؟?\n]/).map(x => x.trim()).filter(Boolean)[0] || '';
+  const BABA2 = ['بابا شلونك؟ اليوم لعبت بالحديقة وشفت فراشة حلوة 🦋', 'بابا اشتقتلك هواي، شنو سويت اليوم؟ 💗', 'بابا تدري؟ رسمت لوحة حلوة، تبي تشوفها؟ 🎨', 'بابا أكلت زين اليوم، وانت شنو أكلت؟ 🍽️', 'بابا شفت القمر البارحة، كان حلو هواي 🌙', 'بابا تعال نلعب سوا، أنا أحب ألعب وياك 🧸'];
+  const short2 = t => { const p = String(t || '').replace(/\s+/g, ' ').split(/(?<=[.!؟?])\s+/).map(x => x.trim()).filter(Boolean); let o = p[0] || ''; if (p[1] && (o + ' ' + p[1]).length <= 90) o += ' ' + p[1]; return o.slice(0, 96); };
   async function mChat(tk, m) {
-    const gen = async i => { let t = null; try { const L = i === 0 ? await genFree('اكتبي رسالة قصيرة جداً (من ٢ إلى ٧ كلمات) لبابا: تسلمين عليه أو تسألينه عن شي بسيط. بدون علامات اقتباس', 1) : m.reply ? await genFree(`بابا قال لج: «${m.reply.slice(0, 120)}». ردي عليه برسالة قصيرة جداً من ٢ إلى ٧ كلمات`, 1) : null; t = L && L[0]; } catch (e) { } return t && t.length <= 60 ? t : null; };
-    const get = async p => (await Promise.race([p, wait(1400).then(() => null)])) || pick(BABA_MSGS);
-    singRate = 1.1;
-    const spk = async (tk, l, e, cap) => { if (!alive(tk) || !K.vis) return false; sayShow(l, 3800, l, 14000); if (e) emote(e, 1200); await Promise.race([spkWait(tk), wait(cap || 2400)]); return alive(tk) && K.vis; };
+    m.log = m.log || [];
+    const gen = async i => { let t = null; try { const ctx = m.log.slice(-6).join('\n'); const L = i === 0 ? await genFree('اكتبي رسالة لبابا بجملتين قصيرتين (من ٨ إلى ١٥ كلمة): تسلمين عليه وتحچين له عن شي سويتيه اليوم أو تسألينه سؤال. بدون علامات اقتباس', 1) : m.reply ? await genFree(`هذي محادثتج وياه:\n${ctx}\nبابا قال لج: «${m.reply.slice(0, 160)}». ردي عليه بجملتين قصيرتين (٨ إلى ١٥ كلمة) تتفاعلين مع كلامه وتكملين الحديث بسؤال أو سالفة. بدون علامات اقتباس`, 1) : null; t = L && L[0]; } catch (e) { } return t && t.length <= 120 ? t : null; };
+    const get = async p => (await Promise.race([p, wait(1800).then(() => null)])) || pick(BABA2);
+    singRate = 1.08;
+    const spk = async (tk, l, e, cap) => { if (!alive(tk) || !K.vis) return false; sayShow(l, 4200, l, 14000); if (e) emote(e, 1200); await Promise.race([spkWait(tk), wait(cap || 3200)]); return alive(tk) && K.vis; };
     try {
       let pre = gen(m.step || 0);
       if (!m.hi) { m.hi = 1; if (!await spk(tk, pick(['بابا بابا! 💬', 'هلا بابا! 💗', 'بابا جيت أحچي وياك 💬']), 'wave', 500)) return false; }
-      for (let i = m.step || 0; i < 4; i++) {
+      for (let i = m.step || 0; i < 8; i++) {
         const t = await get(pre); if (!alive(tk)) return false;
-        for (let c = 2; c <= t.length + 1; c += 2) { if (!alive(tk)) return false; showBub('✍️ ' + t.slice(0, c) + '▍', 3000); await wait(28); }
-        if (!window.kidChatSend) return false; m.step = i + 1;
+        for (let c = 3; c <= t.length + 2; c += 3) { if (!alive(tk)) return false; showBub('✍️ ' + t.slice(0, c) + '▍', 3000); await wait(26); }
+        if (!window.kidChatSend) return false; m.step = i + 1; m.log.push('أنتِ: ' + t);
         const rep = await window.kidChatSend(t); if (!alive(tk)) return false; m.reply = rep; P.kBub.classList.remove('on');
-        if (rep) { pre = gen(i + 1); emote('hop', 600); if (!await spk(tk, short1(rep).slice(0, 52))) return false; } else { if (!await spk(tk, 'بابا ما ردّ… 🥺')) return false; break; }
+        if (rep) { m.log.push('بابا: ' + rep.slice(0, 160)); pre = gen(i + 1); emote('hop', 600); if (!await spk(tk, short2(rep))) return false; } else { if (!await spk(tk, 'بابا ما ردّ… 🥺')) return false; break; }
         if (!await W(tk, 60)) return false;
       }
       return await spk(tk, pick(['باي بابا! 😘', 'يلا أروح ألعب 🧸', 'أحبك بابا 💗']), 'wave');
@@ -2124,9 +2145,20 @@ const kid = (() => {
     if (kind === 'chat') return ask({ kind, icon: '💬', text: 'تريد تراسل بابا', say: 'ماما! أبي أراسل بابا 💬 اسمحي؟', yes: () => startMission({ kind: 'chat', page: 'chat' }) });
     if (kind === 'go') { const pg = pick(PLACES.filter(p => p[0] !== curView() && p[0] !== 'chat')); return ask({ kind, icon: '🚶‍♀️', text: 'تريد تروح إلى ' + pg[1], say: 'ماما! أبي أروح ' + pg[1] + ' 🚶‍♀️', yes: () => startMission({ kind: 'visit', page: pg[0] }) }); }
     if (kind === 'play') { const pg = Math.random() < .5 ? 'garden' : 'kidroom'; return ask({ kind, icon: '🧸', text: 'تريد تلعب في ' + placeN(pg), say: 'ماما! أبي ألعب ' + (pg === 'garden' ? 'بالحديقة 🌷' : 'بغرفتي 🧸'), yes: () => startMission({ kind: 'play', page: pg }) }); }
+    if (kind === 'gift') { const to = pick(['ماما', 'بابا']); return ask({ kind, icon: '🎁', text: 'تريد تهدي أغنية لـ' + to, say: to + '! أبي أغني لك أغنية هدية 🎁💗 تسمح؟', yes: tk => { giftSong(tk, to).then(() => { if (alive(tk)) idle(tk); }); } }); }
+    if (kind === 'sing') return ask({ kind, icon: '🎤', text: 'تريد تغني لكم', say: 'ماما بابا! أبي أغني لكم 🎤 اسمحوا؟', yes: tk => { (async () => { const sg = await newSong().catch(() => null) || pick((KD.songs || []).slice(0, 3)); if (sg && alive(tk)) await sing(tk, sg, false); if (alive(tk)) idle(tk); })(); } });
+    if (kind === 'story') return ask({ kind, icon: '📖', text: 'تريد تحكي لكم حكاية', say: 'ماما! أبي أحكي لكم حكاية 📖 اسمحي؟', yes: tk => { tellStory(tk).then(() => { if (alive(tk)) idle(tk); }); } });
+    if (kind === 'joke') return ask({ kind, icon: '😂', text: 'تريد تقول نكتة', say: 'ماما بابا! عندي نكتة 😂 أقولها؟', yes: tk => { joke(tk).then(() => { if (alive(tk)) idle(tk); }); } });
+    if (kind === 'dance') return ask({ kind, icon: '💃', text: 'تريد ترقص لكم', say: 'ماما! أبي أرقص لكم 💃 اسمحي؟', yes: tk => { (async () => { K.fd = performance.now() + 9000; say('أرقص! 💃', 2200); snd('laLa'); fx(['🎵', '💃', '✨'], 8); await W(tk, 9000); if (alive(tk)) idle(tk); })(); } });
     return false;
   }
-  const askRandom = () => { const bag = ['song', 'song', 'chat', 'go', 'play', 'play']; for (let i = 0; i < 3; i++) if (askKind(pick(bag))) return true; return false; };
+  async function giftSong(tk, to) {
+    K.want.sit = 0; if (!await spk(tk, 'هاي الأغنية هدية إلك يا ' + to + ' 🎁', 'wave')) return false;
+    const sg = await newSong().catch(() => null) || pick((KD.songs || []).slice(0, 3)); if (!sg || !alive(tk)) return false;
+    if (!await singSong(tk, sg, false)) return false; fx(['💗', '🎁', '✨'], 8);
+    await spk(tk, 'أحبك يا ' + to + ' 💗', 'hug'); pushMoment('أهدت أغنية لـ' + to + ' 🎁'); return alive(tk);
+  }
+  const askRandom = () => { const bag = ['song', 'song', 'chat', 'go', 'play', 'play', 'gift', 'gift', 'sing', 'story', 'joke', 'dance']; for (let i = 0; i < 3; i++) if (askKind(pick(bag))) return true; return false; };
   /* ---- زر الحديث ولوحة الأوامر ---- */
   function stopVoice() { try { if (KV.cur) KV.cur.stop(); } catch (e) { } SQ.splice(0).forEach(i => { i.drop = 1; }); try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { } talkUntil = 0; P.kBub.classList.remove('on'); }
   async function ensureHere() {
@@ -2184,7 +2216,7 @@ const kid = (() => {
       return;
     }
     if (!await ensureHere()) return; const tk = ++TOK; cancelMove(); K.emote = null; K.want.sit = 0; K.perch = null;
-    if (c === 'sing') { seedSongs(); const L = (KD.songs || []).slice().sort((a, b) => (a.s || 0) - (b.s || 0) || (a.last || 0) - (b.last || 0)); lastPerf = Date.now(); if (L.length) await sing(tk, pick(L.slice(0, 3)), false); idle(tk); }
+    if (c === 'sing') { seedSongs(); const L = (KD.songs || []).slice().sort((a, b) => (a.s || 0) - (b.s || 0) || (a.last || 0) - (b.last || 0)); lastPerf = Date.now(); let sg = null; if (Math.random() < .7) { say('أفكر بأغنية جديدة… 🎶', 2500); sg = await newSong().catch(() => null); if (!alive(tk)) return; } if (!sg && L.length) sg = pick(L.slice(0, 3)); if (sg) await sing(tk, sg, false); idle(tk); }
     else if (c === 'song') { reqTrack = null; allowSong(); }
     else if (c === 'story') { await tellStory(tk); idle(tk); }
     else if (c === 'joke') { await joke(tk); idle(tk); }

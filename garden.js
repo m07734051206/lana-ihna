@@ -9,7 +9,7 @@ const mixc = (a, b, t) => { const A = h2r(a), B = h2r(b); return '#' + A.map((v,
 let gUid = 0;
 
 /* ---------- الحالة ---------- */
-const PL_DEF = { name: '', born: 0, G: 0, waters: [], hearts: 0, flowers: [], fruits: [], owned: [], off: [], snaps: [], seenAnimals: [] };
+const PL_DEF = { name: '', born: 0, G: 0, waters: [], hearts: 0, flowers: [], fruits: [], owned: [], off: [], snaps: [], seenAnimals: [], dg: '' };
 const plGet = () => Object.assign({}, PL_DEF, store.get('plant', {}));
 const plSet = p => store.set('plant', p);
 const gHour = () => (window.__gHour != null ? window.__gHour : (new Date().getHours() + new Date().getMinutes() / 60));
@@ -91,8 +91,10 @@ const COUPONS = [
 ];
 /* ---------- المتجر ---------- */
 const SHOP = [
-  ['mush', '🍄', 'فطر ساحر', 40], ['lights', '✨', 'أضواء الجنّة', 70], ['fence', '🪵', 'سياج صغير', 60], ['house', '🏠', 'بيت عصافير', 100],
-  ['lantern', '🏮', 'فانوس', 90], ['bench', '🪑', 'مقعد الحبيبين', 150], ['balloons', '🎈', 'بالونات قلوب', 110], ['pond', '🪷', 'بركة اللوتس', 180], ['rainbow', '🌈', 'قوس قزح', 220]
+  ['mush', '🍄', 'فطر ساحر', 40], ['tulips', '🌷', 'توليب ملوّن', 50], ['gnome', '🧙', 'قزم الحديقة', 60], ['fence', '🪵', 'سياج صغير', 60],
+  ['lights', '✨', 'أضواء الجنّة', 70], ['sunflowers', '🌻', 'دوّار الشمس', 70], ['lantern', '🏮', 'فانوس', 90], ['kite', '🪁', 'طائرة ورقية', 80],
+  ['house', '🏠', 'بيت عصافير', 100], ['balloons', '🎈', 'بالونات قلوب', 110], ['bunny', '🐰', 'أرنب صغير', 120], ['windmill', '🌬️', 'طاحونة هواء', 90],
+  ['hotair', '🎈', 'منطاد', 130], ['fountain', '⛲', 'نافورة', 140], ['bench', '🪑', 'مقعد الحبيبين', 150], ['pond', '🪷', 'بركة اللوتس', 150], ['rainbow', '🌈', 'قوس قزح', 150]
 ];
 /* ---------- الزوّار ---------- */
 const VISITORS = [
@@ -193,6 +195,15 @@ function worldSVG(p, o) {
   if (items.includes('house')) s += `<g transform="translate(352 392)"><rect x="-2" y="20" width="4" height="86" fill="${tint('#8a5a3c')}"/><rect x="-16" y="0" width="32" height="26" rx="3" fill="${tint('#e9a98a')}"/><path d="M-20 2l20-17 20 17z" fill="${tint('#c4506e')}"/><circle cx="0" cy="12" r="5" fill="${tint('#4a2a2a')}"/></g>`;
   if (items.includes('lantern')) s += `<g transform="translate(46 410)"><rect x="-1.5" y="0" width="3" height="96" fill="${tint('#6d4a36')}"/><path d="M0 8q16 0 16 10" stroke="${tint('#6d4a36')}" stroke-width="3" fill="none"/><g transform="translate(16 18)"><circle r="${night > .3 ? 26 : 0}" fill="url(#${u}gl)" opacity=".9"/><rect x="-6" y="0" width="12" height="16" rx="3" fill="#ffcf6a" stroke="#c4506e" stroke-width="2"/><rect x="-4" y="-4" width="8" height="4" fill="#c4506e"/></g></g>`;
   if (items.includes('balloons')) s += `<g class="${anim ? 'gbal' : ''}">${[['#ff5f8c', 70, 150], ['#ffcf5a', 332, 120], ['#c9a0ff', 52, 200]].map(([c, x, y], i) => `<g transform="translate(${x} ${y})" style="animation-delay:-${i * 1.3}s"><path d="M0 0c-7 0-10 8-10 14 0 7 6 10 10 12 4-2 10-5 10-12 0-6-3-14-10-14z" fill="${tint(c)}"/><path d="M0 26q-3 14 2 28" stroke="#fff" stroke-opacity=".6" fill="none"/></g>`).join('')}</g>`;
+  // ---- زينة جديدة (متحركة)
+  if (items.includes('windmill')) s += `<g transform="translate(150 480)"><path d="M-9 0L-5 -46H5L9 0Z" fill="${tint('#e8d5b5')}"/><rect x="-3" y="-14" width="6" height="14" rx="3" fill="${tint('#8a5a3c')}"/><path d="M-7 -46L0 -57L7 -46Z" fill="${tint('#c0504a')}"/><g transform="translate(0 -46)">${anim ? '<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="7s" repeatCount="indefinite" additive="sum"/>' : ''}${[0, 90, 180, 270].map(a => `<g transform="rotate(${a})"><rect x="-1.4" y="-30" width="2.8" height="30" rx="1" fill="${tint('#8a6a46')}"/><rect x="1.4" y="-30" width="11" height="9" rx="1" fill="${tint('#fff')}" opacity=".92"/></g>`).join('')}<circle r="3.4" fill="${tint('#c0504a')}"/></g></g>`;
+  if (items.includes('sunflowers')) s += `<g transform="translate(262 498)">${[[0, 0, 1], [20, 6, .8], [-18, 8, .72]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0V-34" stroke="${tint('#3c8a52')}" stroke-width="3"/><path d="M0 -12q10 -4 12 -12q-9 0 -12 12Z" fill="${tint('#4aa264')}"/><g transform="translate(0 -38)">${[0, 30, 60, 90, 120, 150].map(a => `<ellipse cy="-9" rx="3.6" ry="8" fill="${tint('#ffd23f')}" transform="rotate(${a})"/>`).join('')}<circle r="6.4" fill="${tint('#6b3f1e')}"/><circle r="3" fill="${tint('#8a5a2c')}"/></g></g>`).join('')}</g>`;
+  if (items.includes('fountain')) s += `<g transform="translate(238 538)"><ellipse cx="0" cy="3" rx="30" ry="8" fill="${tint('#9fb4c8')}"/><ellipse cx="0" cy="0" rx="26" ry="6.5" fill="${tint('#6fc6ee')}"/><rect x="-3" y="-20" width="6" height="20" rx="2" fill="${tint('#c8d4e0')}"/><ellipse cx="0" cy="-20" rx="10" ry="3" fill="${tint('#b8c8d8')}"/>${[-6, 0, 6].map((x, i) => `<circle cx="${x}" cy="-26" r="1.8" fill="#cdeeff">${anim ? `<animate attributeName="cy" values="-26;-40;-8" dur="${1.3 + i * .25}s" repeatCount="indefinite"/><animate attributeName="cx" values="${x};${x * 2.4};${x * 3.4}" dur="${1.3 + i * .25}s" repeatCount="indefinite"/>` : ''}</circle>`).join('')}</g>`;
+  if (items.includes('gnome')) s += `<g transform="translate(128 532)"><ellipse cx="0" cy="2" rx="11" ry="3" fill="rgba(0,0,0,.2)"/><path d="M-8 0Q-9 -14 0 -16Q9 -14 8 0Z" fill="${tint('#3c78d8')}"/><circle cx="0" cy="-19" r="6" fill="${tint('#f6d2b0')}"/><path d="M-6 -17Q0 -5 6 -17Q0 -12 -6 -17Z" fill="${tint('#fff')}"/><circle cx="0" cy="-18" r="1.6" fill="${tint('#e8a890')}"/><path d="M-7 -22L0 -42L7 -22Z" fill="${tint('#d92f3a')}"/></g>`;
+  if (items.includes('tulips')) s += `<g transform="translate(176 540)">${['#ff6b9a', '#ffd23f', '#c06bff', '#ff8a4a', '#fff'].map((c, i) => `<g transform="translate(${(i - 2) * 9} ${(i % 2) * 3})"><path d="M0 0V-20" stroke="${tint('#3c8a52')}" stroke-width="2"/><path d="M-4 -20Q-5 -29 0 -30Q5 -29 4 -20Q0 -17 -4 -20Z" fill="${tint(c)}"/><path d="M0 -4q6 -3 7 -10q-6 2 -7 10Z" fill="${tint('#4aa264')}"/></g>`).join('')}</g>`;
+  if (items.includes('bunny')) s += `<g transform="translate(292 548)"><ellipse cx="0" cy="3" rx="13" ry="3.5" fill="rgba(0,0,0,.2)"/><ellipse cx="0" cy="-6" rx="10" ry="8" fill="${tint('#f4ece4')}"/><circle cx="7" cy="-11" r="6" fill="${tint('#f4ece4')}"/><ellipse cx="5.5" cy="-23" rx="2.2" ry="7" fill="${tint('#f4ece4')}" transform="rotate(-8 5.5 -23)"/><ellipse cx="10" cy="-23" rx="2.2" ry="7" fill="${tint('#f4ece4')}" transform="rotate(8 10 -23)"/><circle cx="9" cy="-12" r="1.2" fill="#2a1f1f"/><circle cx="-10" cy="-6" r="3" fill="#fff"/><ellipse cx="12" cy="-10" rx="1.4" ry="1" fill="#ffa6c0"/>${anim ? '<animateTransform attributeName="transform" type="translate" values="292 548;292 544;292 548" dur="2.6s" repeatCount="indefinite"/>' : ''}</g>`;
+  if (items.includes('kite')) s += `<g>${anim ? '<animateTransform attributeName="transform" type="translate" values="0 0;10 -14;-6 -6;0 0" dur="7s" repeatCount="indefinite"/>' : ''}<path d="M96 168L118 190L96 214L74 190Z" fill="${tint('#ff5f8c')}"/><path d="M96 168L96 214M74 190L118 190" stroke="${tint('#fff')}" stroke-width="1.4"/><path d="M96 214q-10 20 4 34t-4 32" stroke="${tint('#ffd23f')}" stroke-width="2" fill="none"/>${[[100, 236], [96, 258]].map(([x, y]) => `<path d="M${x - 5} ${y}l10 0l-5 7z" fill="${tint('#5aa9ff')}"/>`).join('')}</g>`;
+  if (items.includes('hotair')) s += `<g>${anim ? '<animateTransform attributeName="transform" type="translate" values="0 0;-8 -10;6 -4;0 0" dur="9s" repeatCount="indefinite"/>' : ''}<g transform="translate(300 160)"><ellipse cx="0" cy="-18" rx="19" ry="24" fill="${tint('#ff7a6a')}"/><path d="M-19 -18Q0 -2 19 -18" fill="none" stroke="${tint('#fff')}" stroke-width="3"/><path d="M-10 -4L-6 12M10 -4L6 12" stroke="#6d4a36" stroke-width="1.4"/><rect x="-7" y="12" width="14" height="9" rx="2" fill="${tint('#c98f5a')}"/></g></g>`;
   // ظل الشجرة
   s += `<ellipse cx="200" cy="478" rx="${Math.min(130, 18 + H * .32)}" ry="${Math.min(15, 4 + H * .04)}" fill="#0b2a1a" opacity=".28"/>`;
   // ---- البذرة
@@ -319,7 +330,12 @@ function gStatus(p) {
   const left = WATER_MAX - watersToday(p);
   return left > 0 ? `باقي لج ${left === 2 ? 'سقايتين' : 'سقاية'} اليوم 💧` : 'نبتتنا ارتوت اليوم 💚';
 }
+/* هدية يومية: 250 💗 كل يوم للمتجر */
+function dailyGrant() {
+  try { const p = plGet(), d = new Date(gNow()).toDateString(); if (p.dg === d) return; p.dg = d; p.hearts += 250; plSet(p); setTimeout(() => { try { toast('🎁 هدية اليوم: +250 💗 للمتجر'); } catch (e) { } }, 600); } catch (e) { }
+}
 function renderGarden(soft) {
+  dailyGrant();
   const p = plGet();
   if (!p.name) { // أول مرة: التسمية
     gModal(`<div class="gm-ic">🌱</div><h3 class="gold">سمّي نبتتنا</h3><p class="gm-p">هاي بذرة صغيرة من مصطفى إلج. اسقيها وشوفيها تكبر… وكل أسبوع تهديج زهرة فيها كلمة من قلبه.</p>
@@ -374,7 +390,7 @@ function gFinishRender(p) {
   gEl('gVis').innerHTML = VISITORS.map(([k, ic2, n, need, hint]) => { const ok = p.born && ageDays(p) >= need; return `<div class="gv ${ok ? 'on' : ''}"><span>${ok ? ic2 : '🔒'}</span><b>${n}</b><small>${ok ? hint : 'بعد ' + Math.max(0, need - ageDays(p)) + ' يوم'}</small></div>`; }).join('');
   gEl('gFlowers').innerHTML = p.flowers.length ? [...p.flowers].reverse().map(f => `<button type="button" class="gf ${f.open ? '' : 'new'}" data-n="${f.n}" style="--fc:${flowerColor(f)}"><i><svg viewBox="-12 -12 24 24"><g style="color:${flowerColor(f)}">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-5.2" rx="3.6" ry="5.6" transform="rotate(${a})" fill="currentColor"/>`).join('')}<circle r="2.3" fill="#ffe27a"/></g></svg></i><b>زهرة ${f.n}</b><small>${new Date(f.ts).toLocaleDateString(LOC, { day: 'numeric', month: 'short' })}${f.open ? '' : ' · جديدة'}</small></button>`).join('') : '<div class="gempty">أول زهرة تسقط بعد 7 أيام من أول سقاية 🌷</div>';
   gEl('gFruits').innerHTML = p.fruits.length ? p.fruits.slice().reverse().map(f => `<div class="gcoupon ${f.used ? 'used' : ''}"><span>${f.c[0]}</span><div><b>${esc(f.c[1])}</b><small>ثمرة ${f.n} · ${new Date(f.ts).toLocaleDateString(LOC, { day: 'numeric', month: 'long' })}</small></div><button type="button" class="btn ghost sm" data-use="${f.n}">${f.used ? 'مستخدمة ✓' : 'استخدمتها'}</button></div>`).join('') : '<div class="gempty">أول ثمرة تنضج بعد 30 يوم 🍎 وفيها قسيمة من مصطفى</div>';
-  gEl('gShop').innerHTML = SHOP.map(([k, ic2, n, pr]) => { const own = p.owned.includes(k), on = own && !p.off.includes(k); return `<div class="gs ${own ? 'own' : ''}"><span>${ic2}</span><b>${n}</b>${own ? `<button type="button" class="btn ghost sm" data-tog="${k}">${on ? 'إخفاء' : 'إظهار'}</button>` : `<button type="button" class="btn sm" data-buy="${k}" ${p.hearts < pr ? 'data-low="1"' : ''}>💗 ${pr}</button>`}</div>`; }).join('');
+  gEl('gShop').innerHTML = `<div class="gdaily" style="grid-column:1/-1">🎁 <span>تنضاف لكم <b>250 💗</b> كل يوم · أعلى سعر بالمتجر <b>150</b></span></div>` + SHOP.map(([k, ic2, n, pr]) => { const own = p.owned.includes(k), on = own && !p.off.includes(k); return `<div class="gs ${own ? 'own' : ''}"><span>${ic2}</span><b>${n}</b>${own ? `<button type="button" class="btn ghost sm" data-tog="${k}">${on ? 'إخفاء' : 'إظهار'}</button>` : `<button type="button" class="btn sm" data-buy="${k}" ${p.hearts < pr ? 'data-low="1"' : ''}>💗 ${pr}</button>`}</div>`; }).join('');
   gEl('gSnaps').innerHTML = p.snaps.length ? p.snaps.slice().reverse().map(s => `<div class="gsn">${miniScene(s.G, s.items, 0)}<b>${new Date(s.ts).toLocaleDateString(LOC, { month: 'long', year: 'numeric' })}</b><small>يوم ${s.days + 1} · ${s.fl} زهرة</small></div>`).join('') : '<div class="gempty">أول لقطة تنحفظ لما تبدين السقاية 📸</div>';
 }
 /* ---------- السقاية ---------- */
