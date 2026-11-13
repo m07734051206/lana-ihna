@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "739883569736",
+    "project_id": "hekaya-two",
+    "storage_bucket": "hekaya-two.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:739883569736:android:11d633ee90161b3f9dfe7d",
+        "android_client_info": {
+          "package_name": "app.hekaya.two"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAMwFoCnVTiR7ydCJMNrMYGNO_-WbSDuLM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -53,13 +53,38 @@ async function encryptPush(sub, text) {            // RFC 8291 (aes128gcm)
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, cat(enc.encode(text), new Uint8Array([2]))));
   return cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([65]), asPub, ct);
 }
+
+/* ---------- إشعارات أندرويد عبر Firebase (FCM HTTP v1) ---------- */
+let FCM_TOK = { t: '', exp: 0 };
+async function fcmToken(env) {
+  if (FCM_TOK.t && FCM_TOK.exp > Date.now() + 120000) return FCM_TOK.t;
+  const sa = JSON.parse(env.FCM_KEY), iat = now();
+  const h = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))), pl = b64u(enc.encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 })));
+  const der = Uint8Array.from(atob(sa.private_key.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(h + '.' + pl));
+  const r = await fetch(env.FCM_TOKEN_URL || 'https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + h + '.' + pl + '.' + b64u(sig) });
+  const j = await r.json(); if (!j.access_token) throw new Error('fcm_auth');
+  FCM_TOK = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return FCM_TOK.t;
+}
+async function fcmSend(env, token, payload) {
+  const sa = JSON.parse(env.FCM_KEY), at = await fcmToken(env);
+  const res = await fetch(env.FCM_SEND_URL || ('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send'), {
+    method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
+    body: JSON.stringify({ message: { token, notification: { title: payload.title, body: payload.body }, data: { kind: String(payload.kind), go: String(payload.go || 'home'), title: String(payload.title), body: String(payload.body) }, android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } } })
+  });
+  return res.status;
+}
 async function pushTo(env, uid, payload) {
   try {
     const rs = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('sub\\_' + uid + '\\_%').all();
     const text = JSON.stringify(payload);
     await Promise.all(rs.results.map(async r => {
       try {
-        const sub = JSON.parse(r.v), body = await encryptPush(sub, text);
+        const sub = JSON.parse(r.v);
+        if (sub.fcm) { if (env.FCM_KEY) { const st = await fcmSend(env, sub.fcm, payload); if (st === 404 || st === 400 || st === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run(); } return; }
+        const body = await encryptPush(sub, text);
         const res = await fetch(sub.endpoint, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high', Authorization: await vapidAuth(sub.endpoint) }, body });
         if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run();
       } catch (e) { }
@@ -193,7 +218,10 @@ export default {
     const url = new URL(request.url);
     const p = url.pathname;
 
-    if (!p.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!p.startsWith('/api/')) {
+      if (/^\/(worker\.js|schema\.sql|wrangler\.jsonc|package(-lock)?\.json|capacitor\.config\.json|google-services\.json|\.assetsignore|[^/]*\.keystore|[^/]*\.sh|\.github\/.*|android\/.*|node_modules\/.*)$/i.test(p)) return new Response('Not found', { status: 404 });
+      return env.ASSETS.fetch(request);
+    }
 
     try {
       if (p === '/api/login' && request.method === 'POST') return await login(request, env);
@@ -225,6 +253,10 @@ export default {
         if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
         let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
         const uid = uidOf(request);
+        if (typeof b.fcm === 'string' && b.fcm.length >= 40 && b.fcm.length <= 400 && /^[A-Za-z0-9_:\-.]+$/.test(b.fcm)) {
+          await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(b.fcm)).slice(0, 24), JSON.stringify({ fcm: b.fcm }), Date.now()).run();
+          return json({ ok: true });
+        }
         if (b.off) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('sub_' + uid + '_' + (await sha256(String(b.off))).slice(0, 24)).run(); return json({ ok: true }); }
         const sub = b.sub;
         if (!sub || typeof sub.endpoint !== 'string' || !/^(https:\/\/|http:\/\/localhost:)/.test(sub.endpoint) || sub.endpoint.length > 700 || !sub.keys || typeof sub.keys.p256dh !== 'string' || typeof sub.keys.auth !== 'string') return json({ error: 'bad_request' }, 400);

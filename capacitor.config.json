@@ -1,0 +1,17 @@
+{
+  "appId": "app.hekaya.two",
+  "appName": "حكاية اثنين",
+  "webDir": "www",
+  "server": {
+    "url": "__APP_URL__",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}
