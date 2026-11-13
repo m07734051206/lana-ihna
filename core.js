@@ -186,24 +186,7 @@ function applyCfg() {
   petals.sync();
 }
 
-/* ===================== القفل ===================== */
-let entered = '';
-(function buildKeys() {
-  const order = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
-  $('keys').innerHTML = order.map(k => k === '' ? '<span class="gap"></span>'
-    : k === '⌫' ? `<button type="button" data-k="⌫" aria-label="حذف">${ic('backspace')}</button>`
-    : `<button type="button" data-k="${k}" aria-label="${k}">${k}</button>`).join('');
-  $('keys').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) press(b.dataset.k); });
-})();
-function paintDots() { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < entered.length)); }
-function press(k) {
-  if (isIn() || $('blocked').classList.contains('show')) return;
-  if (k === '⌫' || k === 'del') { entered = entered.slice(0, -1); paintDots(); return; }
-  if (!/^\d$/.test(k) || entered.length >= PIN_LEN || checking) return;
-  tap(); entered += k; paintDots();
-  if (entered.length === PIN_LEN) setTimeout(checkPin, 160);
-}
-/* ----- الاتصال بالسيرفر ----- */
+/* ===================== تسجيل الدخول ===================== */
 const TOKEN_KEY = 'lana_token';
 function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
 function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
@@ -212,35 +195,74 @@ function showBlocked(msg) {
   if (h) h.textContent = msg || 'تم تعطيل التطبيق';
   $('blocked').classList.add('show');
 }
-let checking = false;
-async function checkPin() {
-  const pin = entered;
-  entered = ''; paintDots();
+const cachedMe = () => { try { return JSON.parse(localStorage.getItem('lana_me') || 'null'); } catch (e) { return null; } };
+function enterApp(me) {
+  try { if (window.people) people.setMe(me || cachedMe()); } catch (e) {}
+  document.body.classList.add('in'); go('home'); petals.sync();
+  try { if (window.people) people.afterEnter(); } catch (e) {}
+}
+function lgErr(msg) {
+  const f = $('lgForm'); $('lgErr').textContent = msg || '';
+  if (msg) { f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); }
+}
+let checking = false, lockTimer = 0;
+function lgLock(sec) {
+  clearInterval(lockTimer); const end = Date.now() + sec * 1000;
+  const tick = () => { const left = Math.ceil((end - Date.now()) / 1000);
+    if (left <= 0) { clearInterval(lockTimer); lgErr(''); $('lgGo').disabled = false; return; }
+    $('lgGo').disabled = true; $('lgErr').textContent = '🔒 محاولات كثيرة… جرّب بعد ' + (left > 90 ? Math.ceil(left / 60) + ' دقيقة' : left + ' ثانية'); };
+  tick(); lockTimer = setInterval(tick, 1000);
+}
+$('lgEye').onclick = () => { const p = $('lgPass'); const show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('lgEye').textContent = show ? '🙈' : '👁'; };
+$('lgForm').addEventListener('submit', async e => {
+  e.preventDefault();
   if (checking) return;
-  checking = true;
+  const user = $('lgUser').value.trim().toLowerCase(), pass = $('lgPass').value;
+  if (!user || !pass) { lgErr('اكتب اسم المستخدم وكلمة المرور'); return; }
+  checking = true; lgErr(''); $('lgGo').classList.add('busy'); $('lgGo').firstElementChild.textContent = 'جارٍ الدخول…';
   try {
-    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) });
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user, pass }) });
     if (r.ok) {
       const d = await r.json();
-      setToken(d.token);
+      setToken(d.token); try { localStorage.setItem('lana_me', JSON.stringify(d.me)); } catch (e) {}
+      $('lgPass').value = '';
       try {
         if (window.lanaSync) {
           const res = await lanaSync.pull();
-          // جاءت بيانات جديدة من السيرفر: نعيد تشغيل الصفحة لتقرأها كل الأجزاء من أول لحظة، ثم نفتح الرئيسية مباشرة
           if (res && res.changed) { await lanaSync.reload(); return; }
         }
       } catch (e) {}
-      document.body.classList.add('in'); go('home'); petals.sync();
+      enterApp(d.me);
     } else if (r.status === 429) {
-      showBlocked('محاولات كثيرة… جرّبوا بعد شوي 🔒');
-    } else {
-      showBlocked();
-    }
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      lgLock(Math.max(5, j.retry || 60));
+    } else if (r.status === 401) {
+      lgErr('اسم المستخدم أو كلمة المرور غير صحيحة'); $('lgPass').value = ''; $('lgPass').focus();
+    } else lgErr('صار خلل بالسيرفر، جرّب بعد شوي');
   } catch (e) {
-    showBlocked('ما كدرنا نوصل للسيرفر… تأكدوا من الإنترنت');
+    lgErr('ما كدرنا نوصل للسيرفر… تأكد من الإنترنت');
   } finally {
-    checking = false;
+    checking = false; $('lgGo').classList.remove('busy'); $('lgGo').firstElementChild.textContent = 'دخول';
   }
+});
+/* دخول تلقائي لو الجلسة صالحة */
+async function authBoot() {
+  let resume = false;
+  try { resume = sessionStorage.getItem('lana_resume') === '1'; sessionStorage.removeItem('lana_resume'); } catch (e) {}
+  if (!getToken()) return;
+  if (resume) { enterApp(cachedMe()); return; }
+  document.body.classList.add('chk');
+  try {
+    const r = await fetch('/api/me', { headers: { authorization: 'Bearer ' + getToken() } });
+    if (r.ok) {
+      const d = await r.json();
+      try { localStorage.setItem('lana_me', JSON.stringify(d.me)); } catch (e) {}
+      try { if (window.lanaSync) { const res = await lanaSync.pull(); if (res && res.changed) { await lanaSync.reload(); return; } } } catch (e) {}
+      enterApp(d.me);
+    } else if (r.status === 401) setToken('');
+    else if (cachedMe()) enterApp(cachedMe());
+  } catch (e) { if (cachedMe()) enterApp(cachedMe()); }
+  finally { document.body.classList.remove('chk'); }
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -250,34 +272,32 @@ document.addEventListener('keydown', e => {
   }
   if ($('lightbox').classList.contains('on')) {
     if (e.key === 'ArrowRight') $('lbPrev').click(); else if (e.key === 'ArrowLeft') $('lbNext').click();
-    return;
   }
-  if (isIn() || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (/^\d$/.test(e.key)) press(e.key);
-  else if (e.key === 'Backspace') press('del');
 });
-$('blockedBack').onclick = () => { $('blocked').classList.remove('show'); entered = ''; paintDots(); };
-$('lockBtn').onclick = () => {
+$('blockedBack').onclick = () => { $('blocked').classList.remove('show'); };
+$('lockBtn').onclick = async () => {
+  if (!confirm('تسجيل الخروج من هذا الجهاز؟')) return;
   stopCelebration(); stopSpeaking(); stopMic(true); pausePlayer(); closeLightbox();
-  document.body.classList.remove('in', 'chatmode', 'kb');
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('on'));
-  entered = ''; paintDots(); petals.sync();
+  try { await fetch('/api/logout', { method: 'POST', headers: { authorization: 'Bearer ' + getToken() } }); } catch (e) {}
+  setToken(''); try { localStorage.removeItem('lana_me'); } catch (e) {}
+  location.reload();
 };
+$('meBtn').onclick = () => go('profile');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
-const SUBS = ['couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const VIEWS = ['pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const SUBS = ['profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 function go(name) {
   if (!VIEWS.includes(name)) return;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
   document.querySelectorAll('#nav button').forEach(b => {
-    const on = b.dataset.nav === name || (b.dataset.nav === 'more' && SUBS.includes(name));
+    const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && name === 'pchat') || (b.dataset.nav === 'more' && SUBS.includes(name));
     b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   });
-  document.body.classList.toggle('chatmode', name === 'chat');
+  document.body.classList.toggle('chatmode', name === 'chat' || name === 'pchat');
   document.body.classList.toggle('inbd', name === 'bd'); document.body.classList.toggle('insongs', name === 'songs');
   if (name === 'bd') pausePlayer();
-  if (name !== 'chat') { stopMic(true); document.body.classList.remove('kb'); }
+  if (name !== 'chat' && name !== 'pchat') { stopMic(true); document.body.classList.remove('kb'); }
   window.scrollTo(0, 0);
   if (name === 'home') renderHome();
   if (name === 'daily') { dPeriod = periodOf(new Date().getHours()); dayOffset = 0; renderDaily(); }
@@ -298,6 +318,7 @@ function go(name) {
   if (name === 'draw' && window.liveDraw) liveDraw.open();
   if (name === 'asalgarden' && window.asalGarden) asalGarden.open();
   if (window.liveOnGo) liveOnGo(name);
+  if (window.people && people.onGo) people.onGo(name);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]');

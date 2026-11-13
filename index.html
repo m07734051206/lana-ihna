@@ -33,6 +33,7 @@
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.2l1.1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="9" cy="10" r="1.7"/><path d="m21 16-5-5-9 9"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.9 5.6L18.5 10.5 12.9 12.4 11 18l-1.9-5.6L3.5 10.5 9.1 8.6z"/><path d="M19 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15.5v2"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.6v12.8a.7.7 0 0 0 1.07.6l10.2-6.4a.7.7 0 0 0 0-1.2L9.07 5a.7.7 0 0 0-1.07.6z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor" stroke="none"/></symbol>
@@ -68,14 +69,20 @@
 </svg>
 
 <div id="veil"></div>
-<section id="gate" aria-label="القفل">
-  <div class="glass gate-card">
-    <div class="lock-orb"><svg class="i"><use href="#i-lock"/></svg></div>
+<section id="gate" aria-label="تسجيل الدخول">
+  <div class="lg-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+  <form class="glass lg-card" id="lgForm" autocomplete="on" novalidate>
+    <div class="lg-logo" aria-hidden="true"><span>لنا</span><b>♡</b><span>إحنا</span></div>
     <h1 class="gold">أهلًا بيكم</h1>
-    <p class="muted">أدخل الرمز حتى تفتح المساحة الخاصة</p>
-    <div class="pdots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div class="keys" id="keys"></div>
-  </div>
+    <p class="muted">سجّل دخولك لتفتح مساحتنا الخاصة</p>
+    <label class="lg-f"><span>اسم المستخدم</span>
+      <div class="lg-in"><svg class="i"><use href="#i-user"/></svg><input id="lgUser" name="username" type="text" inputmode="latin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="مثال: g1" dir="ltr" maxlength="24" required></div></label>
+    <label class="lg-f"><span>كلمة المرور</span>
+      <div class="lg-in"><svg class="i"><use href="#i-lock"/></svg><input id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="••••" dir="ltr" maxlength="100" required><button type="button" class="lg-eye" id="lgEye" aria-label="إظهار كلمة المرور">👁</button></div></label>
+    <div class="lg-err" id="lgErr" role="alert" aria-live="assertive"></div>
+    <button type="submit" class="btn lg-go" id="lgGo"><span>دخول</span></button>
+    <small class="lg-foot">حساب خاص بشخصين فقط 💞</small>
+  </form>
 </section>
 <section id="blocked" aria-label="التطبيق معطّل">
   <h1>تم تعطيل التطبيق</h1>
@@ -85,19 +92,18 @@
 <main id="app">
   <header class="topbar">
     <div class="brand gold"><span>لنا</span><span class="h" style="-webkit-text-fill-color:var(--b)">♡</span><span>إحنا</span></div>
-    <button type="button" class="ico" id="lockBtn" aria-label="قفل التطبيق"><svg class="i"><use href="#i-lock"/></svg></button>
+    <button type="button" class="ico me-btn" id="meBtn" aria-label="ملفي الشخصي"><svg class="i"><use href="#i-user"/></svg></button>
+    <button type="button" class="ico" id="lockBtn" aria-label="تسجيل الخروج" title="تسجيل الخروج"><svg class="i"><use href="#i-lock"/></svg></button>
   </header>
 
   <!-- الرئيسية -->
   <section class="view" id="v-home">
-    <div class="greet"><h2 class="gold" id="greetT">أهلًا غدير</h2><small id="greetD"></small></div>
+    <header class="hh">
+      <button type="button" class="hh-av" id="hhAv" data-go="profile" aria-label="ملفي الشخصي"></button>
+      <div class="hh-t"><small id="greetD"></small><h2 class="gold" id="greetT">أهلًا</h2></div>
+      <button type="button" class="hh-pt" id="hhPt" data-go="pchat" aria-label="دردشة"><span id="hhPtAv"></span><i><b id="hhPtN">…</b><small id="hhPtS"></small></i></button>
+    </header>
     <div class="stack">
-      <section class="glass sky" id="skyCard" aria-label="سماؤنا">
-        <canvas id="skyCv" aria-hidden="true"></canvas>
-        <div class="sky-h"><div><h3>سماؤنا</h3><small id="skyCount"></small></div><button type="button" class="btn sm" id="skyToday" hidden>✨ نجمة اليوم</button></div>
-        <div class="sky-info" id="skyInfo" role="status" aria-live="polite"></div>
-        <div class="sky-hint">كل ذكرى بينا صارت نجمة… المسي واحدة 💫</div>
-      </section>
       <div class="glass hero live">
         <div class="ringbox"><i class="ticks"></i><i class="orbit"><b></b></i>
           <svg viewBox="0 0 240 240" aria-hidden="true"><circle class="rtrack" cx="120" cy="120" r="104"/><circle class="rprog" id="hRing" cx="120" cy="120" r="104"/></svg>
@@ -112,22 +118,42 @@
           <div><b id="cS">0</b><small>ثانية</small></div>
         </div>
       </div>
-      <div class="quick"><button type="button" data-go="chat"><span>💬</span>الرسائل</button><button type="button" data-go="album"><span>📸</span>الألبوم</button><button type="button" data-go="garden"><span>🌱</span>نبتتنا</button><button type="button" data-go="occ"><span>🎁</span>مناسباتنا</button></div>
-      <div class="glass nwh" id="newsHome" data-go="news" role="button" tabindex="0" aria-label="افتحي نشرة أخبارنا">
-        <div class="nwh-top"><span class="nw-live"><i></i>عاجل</span><b>نشرة أخبارنا</b><small id="nwhNo"></small></div>
-        <div class="nwh-h" id="nwhH" aria-live="polite"></div>
-        <div class="nwh-foot"><div class="nwh-dots" id="nwhDots"></div><span class="nwh-go">اقرئي النشرة ‹</span></div>
+      <!-- (live.js يضع هنا: أفكر فيك + لمسة + نبض اليوم) -->
+      <div class="hsec" id="hsGo"><h3>إلى أين؟</h3><small>اختصارات سريعة</small></div>
+      <div class="qgrid" id="qgrid">
+        <button type="button" data-go="pchat"><span>💬</span><b>الدردشة</b><i class="qb" id="qbChat"></i></button>
+        <button type="button" data-go="album"><span>📸</span><b>الألبوم</b></button>
+        <button type="button" data-go="garden"><span>🌱</span><b>نبتتنا</b></button>
+        <button type="button" data-go="occ"><span>🎁</span><b>مناسباتنا</b></button>
+        <button type="button" data-go="cinema"><span>🎬</span><b>السينما</b></button>
+        <button type="button" data-go="draw"><span>🎨</span><b>الرسم</b></button>
+        <button type="button" data-go="kidroom"><span>🧸</span><b>عسل</b></button>
+        <button type="button" data-go="songs"><span>🎵</span><b>أغانينا</b></button>
       </div>
-      <div class="glass occ2" id="occ"></div>
-      <div class="glass wx" id="wx"></div>
+      <div class="hsec"><h3>اليوم</h3><small>رسالتك وجو يومك</small></div>
       <div class="glass today-card quote">
         <div class="eyebrow" id="tEb"></div>
         <div class="msg" id="tMsg"></div>
         <div class="today-foot"><span id="tStreak"></span><button type="button" class="btn sm" data-go="daily">اقرأ المزيد</button></div>
       </div>
-      <div class="glass player tease" data-go="songs" role="button" tabindex="0" aria-label="افتحي صفحة الأغاني">
+      <div class="glass wx" id="wx"></div>
+      <div class="glass occ2" id="occ"></div>
+      <div class="hsec"><h3>ذكرياتنا</h3><small>نجومكم في السماء</small></div>
+      <section class="glass sky" id="skyCard" aria-label="سماؤنا">
+        <canvas id="skyCv" aria-hidden="true"></canvas>
+        <div class="sky-h"><div><h3>سماؤنا</h3><small id="skyCount"></small></div><button type="button" class="btn sm" id="skyToday" hidden>✨ نجمة اليوم</button></div>
+        <div class="sky-info" id="skyInfo" role="status" aria-live="polite"></div>
+        <div class="sky-hint">كل ذكرى بينا صارت نجمة… المسي واحدة 💫</div>
+      </section>
+      <div class="hsec"><h3>أخبار وموسيقى</h3><small>لا يفوتكم شي</small></div>
+      <div class="glass nwh" id="newsHome" data-go="news" role="button" tabindex="0" aria-label="افتح نشرة أخبارنا">
+        <div class="nwh-top"><span class="nw-live"><i></i>عاجل</span><b>نشرة أخبارنا</b><small id="nwhNo"></small></div>
+        <div class="nwh-h" id="nwhH" aria-live="polite"></div>
+        <div class="nwh-foot"><div class="nwh-dots" id="nwhDots"></div><span class="nwh-go">اقرأ النشرة ‹</span></div>
+      </div>
+      <div class="glass player tease" data-go="songs" role="button" tabindex="0" aria-label="افتح صفحة الأغاني">
         <div class="disc" id="disc"><i></i></div>
-        <div class="pn"><b id="tzT">أغانينا</b><small id="tzA">اضغطي لفتح صفحة الأغاني</small></div><span class="t-x" id="tzX" role="button" aria-label="إخفاء المشغّل">✕</span>
+        <div class="pn"><b id="tzT">أغانينا</b><small id="tzA">اضغط لفتح صفحة الأغاني</small></div><span class="t-x" id="tzX" role="button" aria-label="إخفاء المشغّل">✕</span>
         <svg class="i" style="color:var(--a)"><use href="#i-music"/></svg>
       </div>
     </div>
@@ -454,6 +480,7 @@
 <script src="kidroom.js"></script>
 <script src="kid-extras.js"></script>
 <script src="live.js"></script>
+<script src="people.js"></script>
 <script src="boot.js"></script>
 </body>
 </html>

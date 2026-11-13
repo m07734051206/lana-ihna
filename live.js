@@ -38,13 +38,13 @@
   async function pollOnce() {
     if (!tok() || document.hidden) return;
     const v = curV(), chs = ['ping', 'touch'];
-    if (v === 'cinema') chs.push('cine', 'cinefx', 'cinemsg'); if (v === 'draw') chs.push('draw', 'drawg');
+    if (v === 'cinema') chs.push('cine', 'cinefx'); if (v === 'draw') chs.push('draw', 'drawg');
     let d; try { d = await rtGet(chs); } catch (e) { return; }
     for (const c of chs) { const o = d[c]; if (!o) continue; if (seenU[c] === undefined) { seenU[c] = o.u; (subs[c] || []).forEach(f => f(o, true)); continue; } if (o.u > seenU[c]) { seenU[c] = o.u; (subs[c] || []).forEach(f => f(o, false)); } }
   }
-  (function loop() { setTimeout(async () => { if (!polling) { polling = true; try { await pollOnce(); } catch (e) { } polling = false; } loop(); }, ['cinema', 'draw'].includes(curV()) ? 1200 : 5000); })();
+  (function loop() { setTimeout(async () => { if (!polling) { polling = true; try { await pollOnce(); } catch (e) { } polling = false; } loop(); }, curV() === 'cinema' ? 600 : curV() === 'draw' ? 380 : 2500); })();
   // عند مغادرة/دخول صفحة حيّة نعيد قراءة أولية فورية
-  window.liveOnGo = name => { if (name === 'home') paintHome(); if (name === 'more') paintMore(); if (['cinema', 'draw'].includes(name)) { Object.keys(seenU).forEach(k => { if (/^(cine|cinefx|cinemsg|draw|drawg)$/.test(k)) delete seenU[k]; }); pollOnce(); } };
+  window.liveOnGo = name => { if (name === 'home') paintHome(); if (name === 'more') paintMore(); if (['cinema', 'draw'].includes(name)) { Object.keys(seenU).forEach(k => { if (/^(cine|cinefx|draw|drawg)$/.test(k)) delete seenU[k]; }); pollOnce(); } };
 
   /* ---------- أفكر فيك الآن + لمسة عن بُعد ---------- */
   let pingBadge = (() => { try { return +localStorage.getItem('lana_pingbadge') || 0; } catch (e) { return 0; } })();
@@ -57,10 +57,10 @@
       document.body.appendChild(h); setTimeout(() => h.remove(), 2600);
     }
   }
-  sub('ping', (o, first) => { if (o.by === DEV) return; if (first && nowS() - o.u > 36e5 * 12) return; if (first && o.u <= (LV().seen.ping || 0)) return; const S = LV(); S.seen.ping = o.u; LS(S); setBadge(o.u); if (!first || nowS() - o.u < 6e4) { buzz([40, 60, 40]); heartBurst(5); toast('💭 ' + (o.msg || 'يفكر فيك الآن')); } });
-  sub('touch', (o, first) => { if (o.by === DEV) return; if (nowS() - o.u > 25000) return; buzz([30, 70, 30, 70, 120]); heartBurst(9); const el = document.getElementById('lxPulseFx') || (() => { const e = document.createElement('div'); e.id = 'lxPulseFx'; document.body.appendChild(e); return e; })(); el.className = ''; void el.offsetWidth; el.className = 'on'; setTimeout(() => el.className = '', 1800); });
-  async function sendPing() { bump('ping'); await rtPut('ping', { msg: pick(['أفكر فيك الآن 💭', 'اشتقتلك 💗', 'ابتسمتي/ابتسمت وأنا أفكر فيك 😊', 'أنت/ي ببالي هسه 💞']) }); toast('وصلت رسالتك 💭'); heartBurst(4); paintHome(); }
-  async function sendTouch() { bump('touch'); buzz([20, 40, 20]); heartBurst(6); await rtPut('touch', { n: Date.now() }); }
+  sub('ping', (o, first) => { if (o.by === DEV) return; if (first && nowS() - o.u > 36e5 * 12) return; if (first && o.u <= (LV().seen.ping || 0)) return; const S = LV(); S.seen.ping = o.u; LS(S); setBadge(o.u); if (!first || nowS() - o.u < 6e4) { heartBurst(5); if (window.notif) notif.fire('ping', { title: (window.people ? people.otherName() : 'حبيبك') + ' يفكر فيك 💭', body: o.msg || 'يفكر فيك الآن', go: 'home' }); else { buzz([40, 60, 40]); toast('💭 ' + (o.msg || 'يفكر فيك الآن')); } } });
+  sub('touch', (o, first) => { if (o.by === DEV) return; if (nowS() - o.u > 25000) return; if (window.notif) notif.fire('touch', { title: (window.people ? people.otherName() : 'حبيبك') + ' لمسك 💓', body: 'لمسة عن بُعد', go: 'home', banner: false }); else buzz([30, 70, 30, 70, 120]); heartBurst(9); const el = document.getElementById('lxPulseFx') || (() => { const e = document.createElement('div'); e.id = 'lxPulseFx'; document.body.appendChild(e); return e; })(); el.className = ''; void el.offsetWidth; el.className = 'on'; setTimeout(() => el.className = '', 1800); });
+  async function sendPing() { bump('ping'); if (window.notif) notif.feel('ping'); await rtPut('ping', { msg: pick(['أفكر فيك الآن 💭', 'اشتقتلك 💗', 'ابتسمتي/ابتسمت وأنا أفكر فيك 😊', 'أنت/ي ببالي هسه 💞']) }); toast('وصلت رسالتك 💭'); heartBurst(4); paintHome(); }
+  async function sendTouch() { bump('touch'); if (window.notif) notif.feel('touch'); else buzz([20, 40, 20]); heartBurst(6); await rtPut('touch', { n: Date.now() }); }
 
   /* ---------- الرئيسية الجديدة: خلفية الوقت + بطاقة اللمس + نبض اليوم ---------- */
   function timeLayer() {
@@ -148,11 +148,13 @@
   mkView('cinema', head('ليلة السينما 🎬', 'شاهدا معاً… كل ما يتحرك عندك يتحرك عندها') + `
     <div class="stack">
       <div class="glass cn-url"><input id="cnUrl" type="url" inputmode="url" placeholder="الصقي رابط يوتيوب هنا" autocomplete="off"><button type="button" class="btn sm" id="cnGo">▶ شغّلي</button></div>
-      <div class="glass cn-box"><div class="cn-frame"><div id="cnPlayer"></div><div class="cn-empty" id="cnEmpty">🎬<br>الصقي رابط فيديو من يوتيوب ليبدأ العرض عندكما معاً</div><div class="cn-fx" id="cnFx"></div></div>
+      <div class="glass cn-box"><div class="cn-frame"><div id="cnPlayer"></div><div class="cn-over" id="cnOver"></div><button type="button" class="cn-join" id="cnJoin" style="display:none">▶ اضغطي لتنضمي للعرض</button><div class="cn-empty" id="cnEmpty">🎬<br>الصقي رابط فيديو من يوتيوب ليبدأ العرض عندكما معاً</div><div class="cn-fx" id="cnFx"></div></div>
         <div class="cn-st" id="cnSt">غير متصل بعرض</div>
+        <div class="cn-ctl"><button type="button" id="cnVm" aria-label="خفض">🔉</button><input type="range" id="cnVol" min="0" max="100" value="80" aria-label="الصوت"><button type="button" id="cnVp" aria-label="رفع">🔊</button><button type="button" id="cnBig" aria-label="تكبير">⛶ تكبير</button><button type="button" id="cnDel" aria-label="حذف الفيديو">🗑️</button></div>
         <div class="cn-re">${['😂', '😢', '💗', '🔥', '👏', '😮'].map(e => `<button type="button" data-cre="${e}">${e}</button>`).join('')}</div>
-        <div class="cn-chat"><input id="cnMsg" placeholder="اكتبي تعليقاً صغيراً…" maxlength="60" autocomplete="off"><button type="button" class="btn sm" id="cnSend">إرسال</button></div>
-        <div class="cn-note" id="cnNote"></div></div>
+        <div class="cn-chbar"><b>💬 دردشة السينما</b><button type="button" id="cnChMode">آخر 3 أسطر فوق الفيديو</button></div>
+        <div class="cn-full" id="cnFull" hidden></div>
+        <div class="cn-chat"><input id="cnMsg" placeholder="اكتب تعليقاً…" maxlength="300" autocomplete="off"><button type="button" class="btn sm" id="cnSend">إرسال</button></div></div>
       <div class="cn-help">بعض الفيديوهات يمنع صاحبها تشغيلها خارج يوتيوب. إن ظهرت رسالة «غير متاح» جرّبي فيديو آخر.</div>
     </div>`);
   const CN = { p: null, ready: false, vid: '', apply: false, last: null, tm: 0, loading: false };
@@ -165,30 +167,43 @@
       const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => rej(); document.head.appendChild(s);
     });
   }
-  async function cnMake(vid, t, playing) {
-    await loadYT(); $('cnEmpty').style.display = 'none';
-    if (CN.p && CN.vid === vid) return;
-    CN.vid = vid;
-    if (CN.p && CN.p.loadVideoById) { CN.apply = true; CN.p.loadVideoById({ videoId: vid, startSeconds: Math.max(0, t || 0) }); if (!playing) setTimeout(() => { try { CN.p.pauseVideo(); } catch (e) { } CN.apply = false; }, 900); else setTimeout(() => CN.apply = false, 900); return; }
-    CN.p = new YT.Player('cnPlayer', { videoId: vid, width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1, start: Math.floor(t || 0), autoplay: playing ? 1 : 0 }, events: { onReady: () => { CN.ready = true; }, onStateChange: cnState, onError: () => { $('cnSt').textContent = '⚠️ هذا الفيديو غير متاح للتضمين، جرّبي غيره'; } } });
+  CN.vol = 80;
+  const cnSetVol = (v, quiet) => { v = Math.max(0, Math.min(100, Math.round(v))); CN.vol = v; try { $('cnVol').value = v; $('cnVm').textContent = v < 1 ? '🔇' : '🔉'; } catch (e) { } try { CN.p && CN.p.setVolume && CN.p.setVolume(v); if (v > 0 && CN.p && CN.p.isMuted && CN.p.isMuted()) CN.p.unMute(); } catch (e) { } if (!quiet) cnPush({ vol: v }); };
+  function cnInit() {
+    if (CN.initP) return CN.initP;
+    CN.initP = loadYT().then(() => new Promise(res => { CN.p = new YT.Player('cnPlayer', { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 }, events: { onReady: () => { CN.ready = true; try { CN.p.setVolume(CN.vol); } catch (e) { } res(); }, onStateChange: cnState, onError: () => { $('cnSt').textContent = '⚠️ هذا الفيديو غير متاح للتضمين، جرّبي غيره'; } } }); }));
+    CN.initP.catch(() => { CN.initP = null; CN.loading = false; });
+    return CN.initP;
   }
-  function cnPush(extra) { if (!CN.p || !CN.p.getCurrentTime) return; const st = CN.p.getPlayerState(); const o = Object.assign({ vid: CN.vid, t: CN.p.getCurrentTime(), playing: st === 1 }, extra || {}); CN.last = o; rtPut('cine', o).then(x => { CN.last = x; }); }
+  async function cnMake(vid, t, playing) {
+    await cnInit(); $('cnEmpty').style.display = 'none';
+    if (CN.vid === vid) return; CN.vid = vid; CN.apply = true;
+    try { CN.p.loadVideoById({ videoId: vid, startSeconds: Math.max(0, t || 0) }); CN.p.setVolume(CN.vol); } catch (e) { }
+    if (!playing) setTimeout(() => { try { CN.p.pauseVideo(); } catch (e) { } CN.apply = false; }, 800); else setTimeout(() => CN.apply = false, 800);
+    // لو المتصفح منع التشغيل التلقائي نعرض زر انضمام
+    if (playing) setTimeout(() => { try { if (CN.p.getPlayerState() !== 1 && CN.last && CN.last.playing) $('cnJoin').style.display = ''; } catch (e) { } }, 2600);
+  }
+  function cnClear(remote) { try { CN.apply = true; CN.p && CN.p.stopVideo && CN.p.stopVideo(); setTimeout(() => CN.apply = false, 600); } catch (e) { } CN.vid = ''; CN.last = null; $('cnEmpty').style.display = ''; $('cnJoin').style.display = 'none'; $('cnSt').textContent = remote ? '🗑️ الطرف الآخر أنهى العرض' : 'غير متصل بعرض'; $('cnUrl').value = ''; }
+  function cnPush(extra) { if (!CN.p || !CN.p.getCurrentTime) return; const st = CN.p.getPlayerState(); const o = Object.assign({ vid: CN.vid, t: CN.p.getCurrentTime(), playing: st === 1, vol: CN.vol }, extra || {}); CN.last = o; rtPut('cine', o).then(x => { CN.last = x; }); }
   function cnState(e) { if (CN.apply) return; if ([1, 2].includes(e.data)) cnPush(); }
   function cnExpected(o) { return o.playing ? o.t + (nowS() - o.u) / 1000 : o.t; }
   sub('cine', async o => {
-    if (o.by === DEV || curV() !== 'cinema') return; if (o.vid !== CN.vid) { try { await cnMake(o.vid, cnExpected(o), o.playing); } catch (e) { $('cnSt').textContent = '⚠️ تعذّر تحميل المشغّل'; } return; }
-    if (!CN.p || !CN.p.getCurrentTime) return; CN.apply = true; try { const exp = cnExpected(o), cur = CN.p.getCurrentTime(); if (Math.abs(cur - exp) > 2) CN.p.seekTo(exp, true); const st = CN.p.getPlayerState(); if (o.playing && st !== 1) CN.p.playVideo(); if (!o.playing && st === 1) CN.p.pauseVideo(); } catch (e) { } setTimeout(() => CN.apply = false, 700);
+    if (o.by === DEV || curV() !== 'cinema') return; if (!o.vid) { cnClear(true); return; } if (o.vid !== CN.vid) { CN.last = o; if (typeof o.vol === 'number') cnSetVol(o.vol, true); try { await cnMake(o.vid, cnExpected(o), o.playing); } catch (e) { $('cnSt').textContent = '⚠️ تعذّر تحميل المشغّل'; } return; }
+    if (!CN.p || !CN.p.getCurrentTime) return; if (typeof o.vol === 'number' && o.vol !== CN.vol) cnSetVol(o.vol, true); CN.last = o; CN.apply = true; try { const exp = cnExpected(o), cur = CN.p.getCurrentTime(); if (Math.abs(cur - exp) > 2) CN.p.seekTo(exp, true); const st = CN.p.getPlayerState(); if (o.playing && st !== 1) CN.p.playVideo(); if (!o.playing && st === 1) CN.p.pauseVideo(); } catch (e) { } setTimeout(() => CN.apply = false, 700);
     $('cnSt').textContent = o.playing ? '▶ يعرض الآن معكما' : '⏸ متوقّف مؤقتاً';
   });
   sub('cinefx', o => { if (o.by !== DEV && curV() === 'cinema') cnFloat(o.e); });
-  sub('cinemsg', o => { if (o.by !== DEV && curV() === 'cinema') cnNote(o.m); });
+
   function cnFloat(e) { const f = $('cnFx'); if (!f) return; const s = document.createElement('span'); s.textContent = e; s.style.left = (10 + Math.random() * 78) + '%'; f.appendChild(s); setTimeout(() => s.remove(), 2400); buzz(12); }
   function cnNote(m) { const n = $('cnNote'); if (!n) return; n.textContent = m; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); }
   const CN_AS = ['هذا المشهد حلو! 😍', 'أنا أحب أشوف معاكم 🍿', 'ممكن أخذ فشار؟ 🍿', 'شنو صار هسه؟ 😮', 'ماما بابا، أحبكم 💗', 'أنا نعسانة بس أكمل أشوف 🥱'];
   function cnAsal() { if (curV() !== 'cinema') return; try { if (CN.p && CN.p.getPlayerState && CN.p.getPlayerState() === 1 && typeof kid !== 'undefined' && kid.K.vis) kid.say(pick(CN_AS), 3500); } catch (e) { } }
   setInterval(cnAsal, 55000);
   window.liveCinema = {
-    open() { bump('cine'); if (!document.getElementById('cnGo').onclick) { $('cnGo').onclick = async () => { const id = ytId($('cnUrl').value); if (!id) { toast('ما فهمت الرابط، الصقي رابط يوتيوب'); return; } try { await cnMake(id, 0, true); } catch (e) { toast('تعذّر تحميل مشغّل يوتيوب'); return; } setTimeout(() => cnPush({ playing: true, t: 0 }), 1500); $('cnSt').textContent = '▶ بدأتِ العرض'; }; document.querySelectorAll('[data-cre]').forEach(b => b.onclick = () => { cnFloat(b.dataset.cre); rtPut('cinefx', { e: b.dataset.cre }); }); const send = () => { const m = $('cnMsg').value.trim(); if (!m) return; $('cnMsg').value = ''; cnNote('أنتِ: ' + m); rtPut('cinemsg', { m: 'الطرف الآخر: ' + m }); }; $('cnSend').onclick = send; $('cnMsg').onkeydown = e => { if (e.key === 'Enter') send(); }; }
+    open() { bump('cine'); cnInit().catch(() => { }); if (!document.getElementById('cnGo').onclick) { $('cnGo').onclick = async () => { const id = ytId($('cnUrl').value); if (!id) { toast('ما فهمت الرابط، الصقي رابط يوتيوب'); return; } CN.last = { by: DEV }; rtPut('cine', { vid: id, t: 0, playing: true, vol: CN.vol }); try { await cnMake(id, 0, true); } catch (e) { toast('تعذّر تحميل مشغّل يوتيوب'); return; } $('cnSt').textContent = '▶ بدأتِ العرض'; for (let i = 0; i < 25; i++) { await new Promise(r => setTimeout(r, 160)); try { if (CN.p.getPlayerState() === 1) { cnPush({ playing: true }); break; } } catch (e) { } } }; document.querySelectorAll('[data-cre]').forEach(b => b.onclick = () => { cnFloat(b.dataset.cre); rtPut('cinefx', { e: b.dataset.cre }); }); const send = () => { const m = $('cnMsg').value.trim(); if (!m) return; $('cnMsg').value = ''; if (window.people) people.cineSend(m); }; $('cnSend').onclick = send; $('cnDel').onclick = () => { if (!CN.vid) { toast('ما في فيديو لحذفه'); return; } cnClear(false); rtPut('cine', { vid: '', t: 0, playing: false, vol: CN.vol }); toast('🗑️ انحذف الفيديو عندكما'); }; $('cnVol').oninput = () => cnSetVol(+$('cnVol').value); $('cnVm').onclick = () => cnSetVol(CN.vol - 10); $('cnVp').onclick = () => cnSetVol(CN.vol + 10);
+        let sz = 0; $('cnBig').onclick = () => { sz = (sz + 1) % 3; const box = document.querySelector('#v-cinema .cn-box'), fr = document.querySelector('#v-cinema .cn-frame'); box.classList.toggle('big', sz === 1); $('cnBig').textContent = sz === 0 ? '⛶ تكبير' : sz === 1 ? '⛶ ملء الشاشة' : '↙ تصغير'; if (sz === 2) { try { (fr.requestFullscreen || fr.webkitRequestFullscreen).call(fr); } catch (e) { toast('الجهاز ما يدعم ملء الشاشة'); sz = 0; box.classList.remove('big'); $('cnBig').textContent = '⛶ تكبير'; } } else if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { } } };
+        document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && sz === 2) { sz = 0; document.querySelector('#v-cinema .cn-box').classList.remove('big'); $('cnBig').textContent = '⛶ تكبير'; } });
+        $('cnJoin').onclick = () => { try { CN.apply = true; const o = CN.last; CN.p.playVideo(); if (o) CN.p.seekTo(cnExpected(o), true); setTimeout(() => CN.apply = false, 700); } catch (e) { } $('cnJoin').style.display = 'none'; }; $('cnMsg').onkeydown = e => { if (e.key === 'Enter') send(); }; }
       clearInterval(CN.tm); CN.tm = setInterval(() => { if (curV() !== 'cinema') { clearInterval(CN.tm); try { CN.p && CN.p.pauseVideo(); } catch (e) { } return; } try { if (CN.p && CN.p.getPlayerState && !CN.apply && CN.last) { const st = CN.p.getPlayerState(), pl = st === 1, exp = cnExpected(CN.last); if (pl && Math.abs(CN.p.getCurrentTime() - exp) > 3 && CN.last.by === DEV) cnPush(); } } catch (e) { } }, 3000); }
   };
 
@@ -209,12 +224,18 @@
     $('drTools').style.display = me ? '' : 'none'; $('drGuess').style.display = DR.role === 'guess' && has ? '' : 'none';
     $('drInfo').innerHTML = !DR.st ? 'اضغطي «ابدأ الرسم» لتصيري الراسمة' : DR.solved ? '🎉 انخمّنت الكلمة! ابدأي جولة جديدة' : me ? 'ارسمي: <b class="gold">' + eh(DR.st.word) + '</b>' : 'الطرف الآخر يرسم… خمّني الكلمة (' + DR.st.word.length + ' أحرف)';
   }
-  async function drPush() { if (DR.role !== 'draw' || !DR.dirty) return; DR.dirty = false; DR.st = await rtPut('draw', { round: DR.round, word: DR.st.word, strokes: DR.strokes.slice(-120) }); }
+  async function drPush() {
+    if (DR.role !== 'draw' || !DR.dirty) return; if (DR.busy) { DR.again = true; return; }
+    DR.busy = true; DR.dirty = false;
+    try { const o = await rtPut('draw', { round: DR.round, word: DR.st.word, strokes: DR.strokes.slice(-120) }); DR.st = o; } catch (e) { DR.dirty = true; }
+    DR.busy = false; if (DR.again || DR.dirty) { DR.again = false; setTimeout(drPush, 60); }
+  }
+  const drPushSoon = () => { if (DR.pt) return; DR.pt = setTimeout(() => { DR.pt = 0; drPush(); }, 160); };
   function drSetup() {
     const cv = $('drCv'); if (cv._ok) return; cv._ok = true;
     const pos = e => { const r = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return [Math.round((t.clientX - r.left) / r.width * 1000), Math.round((t.clientY - r.top) / r.height * 1000)]; };
     const down = e => { if (DR.role !== 'draw' || DR.solved) return; e.preventDefault(); const [x, y] = pos(e); DR.cur = { c: DR.col, w: DR.w, p: [x, y] }; DR.strokes.push(DR.cur); drDraw(); };
-    const move = e => { if (!DR.cur) return; e.preventDefault(); const [x, y] = pos(e); DR.cur.p.push(x, y); DR.dirty = true; drDraw(); };
+    const move = e => { if (!DR.cur) return; e.preventDefault(); const [x, y] = pos(e); DR.cur.p.push(x, y); DR.dirty = true; drDraw(); drPushSoon(); };
     const up = () => { if (DR.cur) { DR.cur = null; DR.dirty = true; drPush(); } };
     cv.addEventListener('touchstart', down, { passive: false }); cv.addEventListener('touchmove', move, { passive: false }); cv.addEventListener('touchend', up);
     cv.addEventListener('mousedown', down); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
@@ -226,7 +247,7 @@
     const guess = async () => { const g = $('drIn').value.trim(); if (!g || !DR.st) return; $('drIn').value = ''; const ok = norm(g) === norm(DR.st.word); $('drLog').insertAdjacentHTML('afterbegin', `<div class="${ok ? 'ok' : ''}">${ok ? '✅' : '❌'} ${eh(g)}</div>`); rtPut('drawg', { round: DR.st.round, guess: g, ok }); if (ok) { DR.solved = 1; bump('draw'); addHearts(15); toast('🎉 صح! +15 💗'); heartBurst(8); drUI(); } };
     $('drSend').onclick = guess; $('drIn').onkeydown = e => { if (e.key === 'Enter') guess(); };
   }
-  sub('draw', o => { if (o.by === DEV) return; if (DR.role === 'draw' && DR.round === o.round) return; DR.role = 'guess'; DR.round = o.round; DR.st = o; DR.strokes = o.strokes || []; DR.solved = 0; if (document.getElementById('drCv')) { drDraw(); drUI(); } });
+  sub('draw', o => { if (o.by === DEV) return; if (DR.role === 'draw' && DR.round === o.round) return; DR.role = 'guess'; if (DR.round !== o.round) { DR.solved = 0; if (document.getElementById('drLog')) $('drLog').innerHTML = ''; } DR.round = o.round; DR.st = o; DR.strokes = o.strokes || []; if (document.getElementById('drCv')) { drDraw(); drUI(); } });
   sub('drawg', o => { if (o.by === DEV || !DR.st || o.round !== DR.round) return; $('drLog').insertAdjacentHTML('afterbegin', `<div class="${o.ok ? 'ok' : ''}">${o.ok ? '✅' : '💬'} ${eh(o.guess)}</div>`); if (o.ok && !DR.solved) { DR.solved = 1; bump('draw'); addHearts(15); toast('🎉 خمّن رسمتك! +15 💗'); heartBurst(8); drUI(); } });
   window.liveDraw = { open() { drSetup(); drDraw(); drUI(); setTimeout(() => { if (!DR.st) { DR.role = ''; } }, 0); } };
 
