@@ -139,8 +139,43 @@
   async function askPerm(force) {
     if (!('Notification' in window)) return 'unsupported';
     if (Notification.permission === 'default' && (force || !lsGet('lana_permasked', false))) { lsSet('lana_permasked', true); try { await Notification.requestPermission(); } catch (e) { } }
+    if (Notification.permission === 'granted') pushSub();
     return Notification.permission;
   }
+
+  /* ---------------- التطبيق: عامل الخدمة + إشعارات الدفع + التثبيت ---------------- */
+  const u8 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+  let SWREG = null, deferred = null;
+  async function swInit() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      const had = !!navigator.serviceWorker.controller; let reloaded = false;
+      SWREG = await navigator.serviceWorker.register('sw.js');
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!had || reloaded) return; reloaded = true;
+        const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.value) { toast('تم تحديث التطبيق ✨ سيُطبَّق عند إغلاقه وفتحه'); return; }
+        toast('تم تحديث التطبيق ✨'); setTimeout(() => location.reload(), 900);
+      });
+      navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.go) { try { window.go(d.go); } catch (x) { } } });
+      setInterval(() => { try { SWREG.update(); } catch (e) { } }, 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { SWREG.update(); } catch (e) { } } });
+    } catch (e) { }
+  }
+  async function pushSub() {
+    try {
+      if (!SWREG || !('PushManager' in window) || Notification.permission !== 'granted' || !getToken()) return false;
+      const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+      if (!sub) { const { j } = await api('/api/push/key'); if (!j || !j.key) return false; sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(j.key) }); }
+      const { ok } = await post('/api/push', { sub: sub.toJSON() }); lsSet('lana_pushed', !!ok); return !!ok;
+    } catch (e) { lsSet('lana_pushed', false); return false; }
+  }
+  async function pushOff() {
+    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await post('/api/push', { off: sub.endpoint }); await sub.unsubscribe(); } lsSet('lana_pushed', false); } catch (e) { }
+  }
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (curV() === 'profile') paintProfile(); });
+  window.addEventListener('appinstalled', () => { deferred = null; toast('تم تثبيت التطبيق 🎉'); if (curV() === 'profile') paintProfile(); });
+  swInit();
   document.addEventListener('pointerdown', function once() { ac(); if (isIn() && NC.on && NC.sys) askPerm(false); }, { passive: true });
 
   /* =====================================================================
@@ -199,6 +234,7 @@
     const n = unread(), nb = document.querySelector('#nav [data-nav="chat"]');
     if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = n > 9 ? '9+' : n; b.style.display = n ? '' : 'none'; }
     const q = $$('qbChat'); if (q) { q.textContent = n > 9 ? '9+' : n; q.style.display = n ? '' : 'none'; }
+    try { if (navigator.setAppBadge) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) { }
     if (document.hidden && n) document.title = '(' + n + ') ' + baseTitle; else document.title = baseTitle;
   }
   function paintMe() {
@@ -492,6 +528,11 @@
         <button type="button" class="btn ghost sm" id="ntTest">🔔 تجربة إشعار</button>
         <small class="nt-note">الصوت والاهتزاز يعملان والتطبيق مفتوح. عند إغلاقه تماماً يحتاج الأمر خدمة دفع خارجية. الآيفون لا يدعم الاهتزاز من المتصفح.</small>
       </div>
+      <div class="glass nt-box"><h3>📲 التطبيق</h3>
+        <small class="nt-perm">${isStandalone() ? '✅ مثبّت على جهازك ويعمل كتطبيق مستقل' : deferred ? 'ثبّته ليظهر على شاشتك الرئيسية ويعمل بملء الشاشة.' : /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'على الآيفون: افتح الرابط في Safari ثم زر المشاركة ⬆ ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</small>
+        ${!isStandalone() && deferred ? '<button type="button" class="btn sm" id="pfInstall">📲 تثبيت التطبيق</button>' : ''}
+        <small class="nt-perm">${lsGet('lana_pushed', false) && perm === 'granted' ? '✅ الإشعارات تصلك حتى لو كان التطبيق مغلقاً' : perm === 'granted' ? '⏳ جارٍ تفعيل الإشعارات الخلفية…' : 'فعّل إشعارات المتصفح (فوق) لتصلك الإشعارات والتطبيق مغلق.'}</small>
+      </div>
       <div class="glass nt-box"><h3>🎨 الدردشة</h3><p class="muted">ثيم الفقاعات والخلفية وحجم الخط</p><button type="button" class="btn sm" id="pfLook">تخصيص الشكل</button></div>
       <button type="button" class="btn ghost danger" id="pfOut">تسجيل الخروج</button>`;
     if (editing) { saveFn = bindForm($$('pfForm'), false, () => { editing = false; paintProfile(); }); $$('pfOk').onclick = () => saveFn($$('pfOk')); $$('pfNo').onclick = () => { editing = false; paintProfile(); }; }
@@ -502,6 +543,7 @@
     $$('ntSys').onchange = e => { NC.sys = e.target.checked; saveNC(); if (NC.sys) askPerm(true).then(paintProfile); };
     $$('ntVol').oninput = e => { NC.vol = e.target.value / 100; saveNC(); };
     $$('ntVol').onchange = () => playSound('pop', NC.vol);
+    const ins = $$('pfInstall'); if (ins) ins.onclick = async () => { try { deferred.prompt(); await deferred.userChoice; } catch (e) { } deferred = null; paintProfile(); };
     const ask = $$('ntAsk'); if (ask) ask.onclick = () => askPerm(true).then(paintProfile);
     root.querySelectorAll('[data-on]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.on].on = i.checked; saveNC(); });
     root.querySelectorAll('[data-snd]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.snd].sound = i.value; saveNC(); playSound(i.value, NC.vol); });
@@ -540,11 +582,13 @@
   }
   function afterEnter() {
     paintMe(); paintGreeting(); loadPeople(); loop();
+    const hm = /go=([a-z]+)/.exec(location.hash); if (hm) { try { history.replaceState(null, '', location.pathname); } catch (e) { } setTimeout(() => window.go(hm[1]), 50); }
+    if ('Notification' in window && Notification.permission === 'granted') setTimeout(pushSub, 1500);
     if (P.me && !P.me.done) setup();
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); if (!j.me.done) setup(); } });
   }
   applyLook(); paintMe();
-  window.people = { setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
+  window.people = { pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
   window.notif = { fire, feel, play: playSound, askPerm, cfg: () => NC };
   if (document.body.classList.contains('in')) afterEnter();
 })();

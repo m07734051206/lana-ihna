@@ -1,0 +1,55 @@
+/* حكاية اثنين — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
+const CACHE = 'lana-shell-v1';
+const SHELL = ['/', 'index.html', 'style.css', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'boot.js', 'manifest.json', 'icon-192.png', 'bot.jpg'];
+const VIB = { msg: [70], ping: [70, 80, 70], touch: [90, 70, 90, 420, 90, 70, 90] };
+
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })))));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+/* الشبكة أولاً (حتى تصل التحديثات فوراً)، وعند انقطاع الإنترنت نستخدم النسخة المحفوظة */
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || r.headers.has('range')) return;
+  if (/\.(m4a|mp3|mp4|wav)$/i.test(u.pathname)) return;
+  e.respondWith((async () => {
+    try {
+      const res = await fetch(r);
+      if (res.ok && res.type === 'basic') { const c = await caches.open(CACHE); c.put(r, res.clone()).catch(() => { }); }
+      return res;
+    } catch (err) {
+      const c = await caches.open(CACHE);
+      return (await c.match(r, { ignoreSearch: true })) || (r.mode === 'navigate' ? (await c.match('index.html')) || (await c.match('/')) : undefined) || Response.error();
+    }
+  })());
+});
+
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch (x) { d = { title: 'حكاية اثنين', body: 'لديك إشعار جديد', kind: 'msg', go: 'home' }; }
+  e.waitUntil((async () => {
+    const cl = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (cl.some(c => c.visibilityState === 'visible')) { cl.forEach(c => c.postMessage({ push: d })); return; }   // التطبيق أمامك: المتصفح يعرضه داخلياً
+    await self.registration.showNotification(d.title || 'حكاية اثنين', {
+      body: d.body || '', tag: 'lana-' + (d.kind || 'msg'), renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
+      vibrate: VIB[d.kind] || [100], data: { go: d.go || 'home' }
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const go = (e.notification.data && e.notification.data.go) || 'home';
+  e.waitUntil((async () => {
+    const cl = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (cl.length) { const c = cl[0]; try { await c.focus(); } catch (x) { } c.postMessage({ go }); return; }
+    await self.clients.openWindow('/#go=' + go);
+  })());
+});

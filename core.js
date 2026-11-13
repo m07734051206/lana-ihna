@@ -278,6 +278,7 @@ $('blockedBack').onclick = () => { $('blocked').classList.remove('show'); };
 $('lockBtn').onclick = async () => {
   if (!confirm('تسجيل الخروج من هذا الجهاز؟')) return;
   stopCelebration(); stopSpeaking(); stopMic(true); pausePlayer(); closeLightbox();
+  try { if (window.people && people.pushOff) await people.pushOff(); } catch (e) {}
   try { await fetch('/api/logout', { method: 'POST', headers: { authorization: 'Bearer ' + getToken() } }); } catch (e) {}
   setToken(''); try { localStorage.removeItem('lana_me'); } catch (e) {}
   location.reload();

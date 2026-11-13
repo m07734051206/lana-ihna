@@ -20,8 +20,53 @@ async function pbk(pass, saltHex) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations: 100000 }, key, 256);
   return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
+const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
 const UIDS = new WeakMap();
+
+
+/* ---------- إشعارات الدفع (Web Push + VAPID) ---------- */
+const VAPID = { pub: 'BFqfC9mE3kWr31HDpM6WEra-JvvnrMulIZiJ77HctFFTU00ZidGzynhlmSevpTN0sFvrTqR2-fNnmjauLNEb6wE', d: 'fCvt5dC6a0v8zvD4kX0QmNWG3MuiBIrRRT381zGfQQg', x: 'Wp8L2YTeRavfUcOkzpYStr4m--esy6UhmInvsdy0UVM', y: 'U00ZidGzynhlmSevpTN0sFvrTqR2-fNnmjauLNEb6wE' };
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+async function vapidAuth(endpoint) {
+  const aud = new URL(endpoint).origin;
+  const h = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))), pl = b64u(enc.encode(JSON.stringify({ aud, exp: now() + 12 * HOUR, sub: 'mailto:admin@lana-ihna.app' })));
+  const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: VAPID.d, x: VAPID.x, y: VAPID.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(h + '.' + pl));
+  return 'vapid t=' + h + '.' + pl + '.' + b64u(sig) + ', k=' + VAPID.pub;
+}
+async function hkdf(salt, ikm, info, len) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, len * 8));
+}
+async function encryptPush(sub, text) {            // RFC 8291 (aes128gcm)
+  const ua = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const prk = await hkdf(auth, ecdh, cat(enc.encode('WebPush: info\0'), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, prk, enc.encode('Content-Encoding: aes128gcm\0'), 16), nonce = await hkdf(salt, prk, enc.encode('Content-Encoding: nonce\0'), 12);
+  const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, cat(enc.encode(text), new Uint8Array([2]))));
+  return cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([65]), asPub, ct);
+}
+async function pushTo(env, uid, payload) {
+  try {
+    const rs = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('sub\\_' + uid + '\\_%').all();
+    const text = JSON.stringify(payload);
+    await Promise.all(rs.results.map(async r => {
+      try {
+        const sub = JSON.parse(r.v), body = await encryptPush(sub, text);
+        const res = await fetch(sub.endpoint, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high', Authorization: await vapidAuth(sub.endpoint) }, body });
+        if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run();
+      } catch (e) { }
+    }));
+  } catch (e) { }
+}
+const otherOf = uid => (uid === 'g1' ? 'm1' : 'g1');
 
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), {
   status,
@@ -143,7 +188,8 @@ export default {
     ctx.waitUntil(runBackup(env));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const bg = p => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else return p; };
     const url = new URL(request.url);
     const p = url.pathname;
 
@@ -166,12 +212,26 @@ export default {
       /* ---------- حالة التطبيق (المرحلة 2ب) ---------- */
       if (p === '/api/state' && request.method === 'GET') {
         if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
-        const rs = await env.DB.prepare("SELECT k, v, u FROM kv WHERE k NOT LIKE 'rt\\_%' ESCAPE '\\' AND k NOT LIKE 'ses\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'msg\\_%' ESCAPE '\\' AND k NOT LIKE 'seen\\_%' ESCAPE '\\' AND k NOT LIKE 'typ\\_%' ESCAPE '\\' AND k NOT LIKE 'pres\\_%' ESCAPE '\\'").all();
+        const rs = await env.DB.prepare("SELECT k, v, u FROM kv WHERE k NOT LIKE 'rt\\_%' ESCAPE '\\' AND k NOT LIKE 'ses\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'msg\\_%' ESCAPE '\\' AND k NOT LIKE 'seen\\_%' ESCAPE '\\' AND k NOT LIKE 'typ\\_%' ESCAPE '\\' AND k NOT LIKE 'pres\\_%' ESCAPE '\\' AND k NOT LIKE 'sub\\_%' ESCAPE '\\'").all();
         const out = {};
         for (const r of rs.results) out[r.k] = { v: r.v, u: r.u };
         return json(out);
       }
 
+
+
+      if (p === '/api/push/key' && request.method === 'GET') return json({ key: VAPID.pub });
+      if (p === '/api/push' && request.method === 'POST') {
+        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
+        const uid = uidOf(request);
+        if (b.off) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('sub_' + uid + '_' + (await sha256(String(b.off))).slice(0, 24)).run(); return json({ ok: true }); }
+        const sub = b.sub;
+        if (!sub || typeof sub.endpoint !== 'string' || !/^(https:\/\/|http:\/\/localhost:)/.test(sub.endpoint) || sub.endpoint.length > 700 || !sub.keys || typeof sub.keys.p256dh !== 'string' || typeof sub.keys.auth !== 'string') return json({ error: 'bad_request' }, 400);
+        const v = JSON.stringify({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
+        await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(sub.endpoint)).slice(0, 24), v, Date.now()).run();
+        return json({ ok: true });
+      }
 
       /* ---------- الأشخاص والدردشة الحقيقية ---------- */
       if (p === '/api/people' && request.method === 'GET') {
@@ -224,6 +284,7 @@ export default {
         const rep = /^msg_\d{13}_[a-z0-9]{4}$/.test(b.reply || '') ? b.reply : '';
         const m = { id, from: uid, t, room, text, ...(img ? { img } : {}), ...(rep ? { reply: rep } : {}) };
         await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?)').bind(id, JSON.stringify(m), t).run();
+        if (room === 'main') { const me = await getProfile(env, uid); await bg(pushTo(env, otherOf(uid), { kind: 'msg', title: me.name, body: text ? text.slice(0, 90) : '📷 صورة', go: 'pchat' })); }
         return json({ ok: true, id, t });
       }
       if (p === '/api/msgs' && request.method === 'GET') {
@@ -314,6 +375,11 @@ export default {
         await env.DB.prepare(
           'INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u WHERE excluded.u >= kv.u'
         ).bind(m[1], v, u).run();
+        if (m[1] === 'rt_ping' || m[1] === 'rt_touch') {
+          const uid = uidOf(request), me = await getProfile(env, uid); let msg = '';
+          try { msg = String(JSON.parse(v).msg || '').slice(0, 90); } catch (e) { }
+          await bg(pushTo(env, otherOf(uid), m[1] === 'rt_ping' ? { kind: 'ping', title: me.name + ' يفكر فيك 💭', body: msg || 'يفكر فيك الآن', go: 'home' } : { kind: 'touch', title: me.name + ' لمسك 💓', body: 'لمسة عن بُعد', go: 'home' }));
+        }
         return json({ ok: true });
       }
 
