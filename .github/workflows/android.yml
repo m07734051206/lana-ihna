@@ -48,6 +48,9 @@ jobs:
         run: |
           set -e
           cd build
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+          command -v convert
           cp ../google-services.json android/app/google-services.json
           RES=android/app/src/main/res
           rm -rf $RES/mipmap-anydpi-v26
