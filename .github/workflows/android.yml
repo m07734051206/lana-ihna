@@ -1,1 +1,82 @@
+name: Build Android APK
 
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'رابط التطبيق مثل https://lana-ihna.xxxx.workers.dev (بدون / في النهاية)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ inputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare Capacitor project
+        run: |
+          set -e
+          mkdir -p build && cd build
+          cp ../capacitor.config.json .
+          sed -i "s#__APP_URL__#${APP_URL%/}#" capacitor.config.json
+          cat capacitor.config.json
+          npm init -y > /dev/null
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/push-notifications@7
+          mkdir -p www
+          cat > www/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <body style="margin:0;background:#09050e;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100vh;text-align:center">
+          <div><div style="font-size:54px">💞</div><h2>حكاية اثنين</h2><p>تأكد من الإنترنت ثم أعد فتح التطبيق</p></div>
+          HTML
+          npx cap add android
+
+      - name: Firebase config, icons, permissions
+        run: |
+          set -e
+          cd build
+          cp ../google-services.json android/app/google-services.json
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${pair%%:*}; s=${pair##*:}
+            mkdir -p $RES/mipmap-$n
+            for f in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              convert ../icon-512.png -resize ${s}x${s} $RES/mipmap-$n/$f.png
+            done
+          done
+          mkdir -p $RES/drawable
+          convert -size 96x96 xc:none -fill white -draw "path 'M48 84 C10 56 6 36 6 28 C6 14 17 6 28 6 C37 6 44 11 48 18 C52 11 59 6 68 6 C79 6 90 14 90 28 C90 36 86 56 48 84 Z'" $RES/drawable/ic_stat_hekaya.png
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application#' $M
+          sed -i 's#</application>#    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_hekaya" />\n        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@android:color/white" />\n    </application>#' $M
+          cat $M
+
+      - name: Sign with fixed key and build
+        run: |
+          set -e
+          mkdir -p ~/.android
+          cp hekaya.keystore ~/.android/debug.keystore
+          cd build/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/android/app/build/outputs/apk/debug/app-debug.apk hekaya-two.apk
+          gh release create "apk-${{ github.run_number }}" hekaya-two.apk --title "حكاية اثنين — نسخة ${{ github.run_number }}" --notes "ثبّت ملف hekaya-two.apk على جهازك"
