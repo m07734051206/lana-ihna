@@ -10,12 +10,12 @@ function bubble(m, i) {
   const time = m.t ? `<time>${fmtTime(m.t)}</time>` : '';
   if (m.kid) return `<div class="crow me kidm"><div class="bub me" style="background:linear-gradient(135deg,#ff8fc4,#c46bff)">👧 ${esc(m.text)}${time}</div></div>`;
   if (m.role === 'user') return `<div class="crow me"><img class="av" src="${USER_AV}" alt=""><div class="bub me">${esc(m.text)}${time}</div></div>`;
-  if (m.err) return `<div class="crow bot"><div class="bub err">${esc(m.text)}<div class="retry"><button type="button" class="btn ghost sm" data-retry="1">${ic('refresh')}إعادة المحاولة</button></div></div><img class="av" src="${BOT_AV}" alt=""></div>`;
-  return `<div class="crow bot"><div class="bub bot">${esc(m.text)}<div class="bact"><button type="button" class="speak" data-speak="${i}">${ic('speaker')}اسمعه</button>${time}</div></div><img class="av" src="${BOT_AV}" alt=""></div>`;
+  if (m.err) return `<div class="crow bot"><div class="bub err">${esc(m.text)}<div class="retry"><button type="button" class="btn ghost sm" data-retry="1">${ic('refresh')}إعادة المحاولة</button></div></div><img class="av" src="${bot.av()}" alt=""></div>`;
+  return `<div class="crow bot"><div class="bub bot">${esc(m.text)}<div class="bact"><button type="button" class="speak" data-speak="${i}">${ic('speaker')}اسمعه</button>${time}</div></div><img class="av" src="${bot.av()}" alt=""></div>`;
 }
 function renderChat() {
-  if (!history_.length) history_ = [{ role: 'model', text: 'هلا غدير ❤️ شلونج؟ آني هنا، احچي وياي.' }];
-  $('chatAv').src = BOT_AV;
+  if (!history_.length) history_ = [{ role: 'model', text: bot.greeting() }];
+  bot.applyUI(); if (bot.av()) $('chatAv').src = bot.av();
   let html = '', prev = null;
   history_.forEach((m, i) => {
     const k = dayKey(m.t ? new Date(m.t) : new Date());
@@ -26,21 +26,21 @@ function renderChat() {
   const on = cfg().speak; $('speakOn').classList.toggle('on', on); $('speakOn').setAttribute('aria-pressed', on);
   const few = !history_.some(m => m.role === 'user');
   $('sugs').hidden = !few;
-  if (few) $('sugs').innerHTML = SUGGEST.map(s => `<button type="button" data-sug="${esc(s)}">${esc(s)}</button>`).join('');
+  if (few) $('sugs').innerHTML = (bot.sugs() || SUGGEST).map(s => `<button type="button" data-sug="${esc(s)}">${esc(s)}</button>`).join('');
   $('log').scrollTop = $('log').scrollHeight;
 }
 function showTyping() {
   const log = $('log');
-  log.insertAdjacentHTML('beforeend', `<div class="crow bot typing" id="typing"><div class="bub bot"><span class="tdots"><i></i><i></i><i></i></span></div><img class="av" src="${BOT_AV}" alt=""></div>`);
-  $('chatSub').textContent = 'يكتب الحين…';
+  log.insertAdjacentHTML('beforeend', `<div class="crow bot typing" id="typing"><div class="bub bot"><span class="tdots"><i></i><i></i><i></i></span></div><img class="av" src="${bot.av()}" alt=""></div>`);
+  $('chatSub').textContent = bot.botOn() ? 'يكتب…' : 'يكتب الحين…';
   log.scrollTop = log.scrollHeight;
 }
-function hideTyping() { const x = $('typing'); if (x) x.remove(); $('chatSub').textContent = 'أونلاين · يحچي وياج'; }
+function hideTyping() { const x = $('typing'); if (x) x.remove(); $('chatSub').textContent = bot.botOn() ? 'أونلاين' : 'أونلاين · يحچي وياج'; }
 function pushMsg(role, text, err) {
   history_.push({ role: role === 'user' ? 'user' : 'model', text, err: !!err, t: Date.now() });
   history_ = history_.slice(-40); store.set('chat', history_);
 }
-function friendlyErr(msg) {
+function friendlyErr(msg) { if (bot.botOn()) return /quota|429|exhaust|rate/i.test(String(msg)) ? 'الحصة خلصت مؤقتاً، جرّب بعد شوية ⏳' : 'صار خلل بسيط، جرّب مرة ثانية 💗';
   const m = String(msg || '');
   if (/quota|429|exhaust|rate/i.test(m)) return 'الحصة خلصت مؤقتاً، جرّبي بعد شوية ⏳';
   if (/fetch|network|failed|load|connect/i.test(m)) return 'تأكدي من الإنترنت وجرّبي مرة ثانية 📶';
@@ -56,7 +56,7 @@ async function askChat() {
       if (/gemini-2\.5/.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM + (typeof kidCtx === 'function' ? kidCtx() : '') + (history_.length && history_[history_.length - 1].kid ? '\nملاحظة: آخر رسالة جاءتك من ابنتكم الصغيرة (طفلة) وليس من غدير. ردّ عليها كأب حنون بجملة أو جملتين قصيرتين وبسيطتين.' : '') }] }, contents, generationConfig: gc })
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: bot.system() + (typeof kidCtx === 'function' ? kidCtx() : '') + (history_.length && history_[history_.length - 1].kid ? '\nملاحظة: آخر رسالة جاءتك من ابنتكم الصغيرة (طفلة) وليس من غدير. ردّ عليها كأب حنون بجملة أو جملتين قصيرتين وبسيطتين.' : '') }] }, contents, generationConfig: gc })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { lastErr = (data.error && data.error.message) || ('HTTP ' + res.status); continue; }

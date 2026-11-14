@@ -29,7 +29,7 @@
     const ini = (p.name || '؟').trim().charAt(0);
     return `<span class="pav ini ${p.gender === 'm' ? 'gm' : 'gf'} ${cls || ''}" aria-label="${esc(p.name)}">${esc(ini)}</span>`;
   }
-  function setMe(me) { try { if (me && window.rebuildPeople) { rebuildPeople(me, window.friends ? friends.list() : []); } } catch (e) { } if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); try { window.acct && acct.paint(); } catch (e) { } }
+  function setMe(me) { try { window.applyIdentity && applyIdentity(me); } catch (e) { } try { if (me && window.rebuildPeople) { rebuildPeople(me, window.friends ? friends.list() : []); } } catch (e) { } if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); try { window.acct && acct.paint(); } catch (e) { } }
   function savePeople() { lsSet('lana_people', P.people); }
   async function loadPeople() {
     const { ok, j } = await api('/api/people');
@@ -738,7 +738,7 @@
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
   }
   applyLook(); paintMe();
-  window.people = { addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
+  window.people = { partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
   window.notif = { fire, feel, play: playSound, askPerm, cfg: () => NC };
   if (document.body.classList.contains('in')) afterEnter();
 })();

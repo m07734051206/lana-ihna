@@ -406,12 +406,14 @@ $('meBtn').onclick = () => go('profile');
 $('adminBtn').onclick = () => go('admin');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
-const SUBS = ['admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const VIEWS = ['movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const SUBS = ['movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 function go(name) {
   if (!VIEWS.includes(name)) return;
   if (name === 'admin' && !acct.isAdmin()) return;
+  if ((name === 'couple' || name === 'miles') && document.body.classList.contains('nolegacy')) { toast('هذه الصفحة خاصة بالحسابين المرتبطين'); return; }
   { const L = acct.lock(name); if (L && name !== 'home') { acct.show(name, L); return; } }
+  if (name === 'cinema') name = 'movies';
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
   document.querySelectorAll('#nav button').forEach(b => {
     const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && name === 'pchat') || (b.dataset.nav === 'more' && SUBS.includes(name));
@@ -424,7 +426,7 @@ function go(name) {
   window.scrollTo(0, 0);
   if (name === 'home') renderHome();
   if (name === 'daily') { dPeriod = periodOf(new Date().getHours()); dayOffset = 0; renderDaily(); }
-  if (name === 'chat') renderChat();
+  if (name === 'chat') { renderChat(); if (window.bot) bot.onOpen(); }
   if (name === 'songs') renderSongs();
   if (name === 'album') renderAlbum();
   if (name === 'couple') renderCouple();
@@ -442,6 +444,7 @@ function go(name) {
   if (name === 'asalgarden' && window.asalGarden) asalGarden.open();
   if (name === 'admin' && window.adminUI) adminUI.open();
   if ((name === 'friends' || name === 'notifs') && window.friends) friends.onGo(name);
+  if (name === 'movies' && window.cinema) cinema.onGo(name);
   if (window.liveOnGo) liveOnGo(name);
   if (window.people && people.onGo) people.onGo(name);
 }
@@ -463,11 +466,12 @@ function bdInfo(p) {
   return { isDay, left: Math.round((nx - t) / DAY), age: nx.getFullYear() - p.y };
 }
 function elapsed() {
-  const now = new Date(), diff = Math.max(0, now - START);
-  let mo = (now.getFullYear() - START.getFullYear()) * 12 + now.getMonth() - START.getMonth();
-  if (now.getDate() < START.getDate()) mo--;
+  const S0 = window.START_ME || START;
+  const now = new Date(), diff = Math.max(0, now - S0);
+  let mo = (now.getFullYear() - S0.getFullYear()) * 12 + now.getMonth() - S0.getMonth();
+  if (now.getDate() < S0.getDate()) mo--;
   mo = Math.max(0, mo);
-  const anchor = addMonths(START, mo);
+  const anchor = addMonths(S0, mo);
   return { diff, days: Math.floor(diff / DAY), h: Math.floor(diff % DAY / 36e5), m: Math.floor(diff % 36e5 / 6e4), s: Math.floor(diff % 6e4 / 1e3),
     months: mo, extra: Math.max(0, Math.round((today0() - anchor) / DAY)) };
 }

@@ -9,6 +9,7 @@ function wxInfo(code, isDay) {
 }
 let wxData = store.get('wx2', null), wxBusy = false, wxCity = store.get('wxCity', 'bg');
 async function loadWx(force) {
+  if (!WX_CITIES.length) return wxData;
   if (!force && wxData && Date.now() - wxData.t < 20 * 60 * 1000) return wxData;
   if (wxBusy) return wxData; wxBusy = true;
   try {
@@ -33,19 +34,19 @@ async function loadWx(force) {
   wxBusy = false; return wxData;
 }
 function wxAdvice(w) {
-  if (w.pop >= 60 || w.rain > 0.2) return '☂️ احتمال مطر، خذي المظلة وانتبهي من الزحمة';
-  if (w.temp >= 42) return '🥵 حر شديد، لا تطلعين وقت الظهر واشربي ماي كثير';
-  if (w.temp >= 35) return '💧 الجو حار، خلّي ماي وياج وتحمّي بالظل';
-  if (w.temp <= 8) return '🧣 برد، لبسي ثقيل وشربي شي دافي';
-  if (w.temp <= 15) return '🧥 جو بارد شوية، خذي جاكيت';
-  if (w.wind >= 35) return '🌬️ رياح قوية، دللي على نفسج';
-  return '🌸 جو حلو، طلعي واستمتعي بيوم حلو';
+  if (w.pop >= 60 || w.rain > 0.2) return '☂️ احتمال مطر، خذ المظلة وانتبه من الزحمة';
+  if (w.temp >= 42) return '🥵 حر شديد، لا تطلع وقت الظهر واشرب ماي كثير';
+  if (w.temp >= 35) return '💧 الجو حار، خلّي ماي وياك وابقَ بالظل';
+  if (w.temp <= 8) return '🧣 برد، البس ثقيل واشرب شي دافي';
+  if (w.temp <= 15) return '🧥 جو بارد شوية، خذ جاكيت';
+  if (w.wind >= 35) return '🌬️ رياح قوية، انتبه على نفسك';
+  return '🌸 جو حلو، اطلع واستمتع بيومك';
 }
 const hr12 = s => new Date(s).toLocaleTimeString(LOC, { hour: 'numeric' });
 const hm12 = s => { const [h, m] = s.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(LOC, { hour: 'numeric', minute: '2-digit' }); };
 function renderWeather() {
   const el = $('wx'); if (!el) return; const d = wxData;
-  if (!d || !d.c[wxCity]) { el.className = 'glass wx'; el.innerHTML = `<div class="wx-head"><b>الطقس</b><small>بغداد · النجف</small></div><div class="wx-empty">${wxBusy || !d ? 'نجيب الطقس لج… 🌤️' : 'ما كدرت أجيب الطقس، تأكدي من الإنترنت'}</div>`; return; }
+  if (!d || !d.c[wxCity]) { el.className = 'glass wx'; el.innerHTML = `<div class="wx-head"><b>الطقس</b><small>بغداد · النجف</small></div><div class="wx-empty">${wxBusy || !d ? 'نجيب الطقس… 🌤️' : 'ما كدرت أجيب الطقس، تأكد من الإنترنت'}</div>`; return; }
   const w = d.c[wxCity], inf = wxInfo(w.code, w.day), kind = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(w.code) ? 'rain' : w.code >= 3 && w.code < 50 ? 'cloud' : w.day ? 'day' : 'night';
   const ago = Math.max(0, Math.round((Date.now() - d.t) / 60000)), cn = WX_CITIES.find(c => c[0] === wxCity)[1];
   el.className = 'glass wx wx-' + kind;

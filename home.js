@@ -216,7 +216,7 @@ function renderHome() {
   const _h=now.getHours(), _per=_h<5?'night':_h<12?'morning':_h<17?'day':_h<21?'evening':'night';
   $('greetT').textContent = {morning:'🌅 ',day:'☀️ ',evening:'🌇 ',night:'🌙 '}[_per] + greeting(_h); document.querySelector('.hero').dataset.per = _per;
   $('greetD').textContent = now.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
-  const e = elapsed(), d = e.days, nxtAnn = addMonths(START, e.months + 1), prvAnn = addMonths(START, e.months);
+  const e = elapsed(), d = e.days, nxtAnn = addMonths(window.START_ME || START, e.months + 1), prvAnn = addMonths(window.START_ME || START, e.months);
   const spanDays = Math.max(1, Math.round((nxtAnn - prvAnn) / DAY)), annLeft = Math.max(0, Math.round((nxtAnn - today0()) / DAY));
   setRing('hRing', (spanDays - annLeft) / spanDays);
   $('hGoal').textContent = annLeft === 0 ? 'اليوم شهريتكم 🎉' : `شهريتكم الجاية بعد ${annLeft} يوم`;
@@ -283,7 +283,7 @@ $('dSave').onclick = () => {
   let L = favs(); const had = L.includes(cur); L = had ? L.filter(x => x !== cur) : [cur, ...L];
   store.set('favs', L); renderFavs(); toast(had ? 'انشالت من المحفوظة' : 'انحفظت 💗');
 };
-const signed = t => t + '\n\nمن مصطفى إلى غدير ❤️';
+const signed = t => t + '\n\n' + (window.SIGN || 'من مصطفى إلى غدير ❤️');
 $('dCopy').onclick = () => { const t = ($('dText').dataset.cur || '').trim(); if (t) copyText(signed(t)); };
 $('dShare').onclick = () => {
   const t = ($('dText').dataset.cur || '').trim(); if (!t) return;

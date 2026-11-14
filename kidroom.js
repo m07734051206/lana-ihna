@@ -371,7 +371,8 @@ const kid = (() => {
       const h = new Date().getHours(), per = h < 5 ? 'ليل' : h < 12 ? 'صباح' : h < 16 ? 'ظهر' : h < 19 ? 'عصر' : 'مساء', nd = need();
       const st = [K.mood === 'cry' ? 'تبچي' : K.mood === 'sad' ? 'زعلانة' : 'مبسوطة', nd.h >= 1 ? 'جوعانة' : '', nd.s >= 1 ? 'نعسانة' : ''].filter(Boolean).join('، ');
       const rec = (typeof history_ !== 'undefined' ? history_ : []).slice(-3).map(m => (m.role === 'user' ? 'ماما: ' : 'بابا: ') + String(m.text || '').slice(0, 60)).join(' | ');
-      const sys = `أنتِ «${KD.name}»، طفلة عراقية صغيرة لطيفة وشقية وحنونة، ${kLevel()}. أمها «ماما» (غدير) وأبوها «بابا» (مصطفى). تحچين باللهجة العراقية البسيطة. ردّي بجملة واحدة فقط قصيرة (٢ إلى ٨ كلمات) مع إيموجي واحد، بدون شرح ولا علامات اقتباس.`;
+      const kPar = () => { try { const me = people.me() || {}; if (me.id === 'm1' || me.id === 'g1') return 'أمها «ماما» (غدير) وأبوها «بابا» (مصطفى).'; const role = g => g === 'f' ? 'ماما' : g === 'm' ? 'بابا' : 'الكبير'; let t = `من يلعب وياج هو «${role(me.gender)}» واسمه/ها ${me.name}.`; const pid = people.partnerId && people.partnerId(), pf = pid && (window.friends ? friends.list() : []).find(f => f.id === pid); if (pf) t += ` وشريكه/ها «${role(pf.gender)}» واسمه/ها ${pf.name}.`; return t; } catch (e) { return ''; } };
+      const sys = `أنتِ «${KD.name}»، طفلة عراقية صغيرة لطيفة وشقية وحنونة، ${kLevel()}. ${kPar()} تحچين باللهجة العراقية البسيطة. ردّي بجملة واحدة فقط قصيرة (٢ إلى ٨ كلمات) مع إيموجي واحد، بدون شرح ولا علامات اقتباس.`;
       const usr = `المعنى المطلوب: «${seed}»\nالوقت: ${per}. حالتك: ${st}.${rec ? '\nآخر كلام بالبيت: ' + rec : ''}\nقوليه بطريقتك أنتِ، وبصياغة مختلفة عن الأصل.`;
       for (const model of CHAT_MODELS) {
         try {
@@ -1646,7 +1647,7 @@ const kid = (() => {
     ac(); await loadReal(); checkStage();
     let away = 0; try { away = typeof NW_PREV === 'number' && NW_PREV ? Date.now() - NW_PREV : 0; } catch (e) { }
     K.mood = away > 2.5 * 864e5 ? 'sad' : 'happy';
-    if (away > 2 * 36e5 && away < 3 * 864e5) setTimeout(() => { const h = new Date().getHours(); toast(h >= 21 || h < 6 ? '💬 مصطفى: ' + KD.name + ' ما نامت لحد ما تردين' : '💬 مصطفى: ' + KD.name + ' سألت عنج'); }, 2500);
+    if (away > 2 * 36e5 && away < 3 * 864e5) setTimeout(() => { const h = new Date().getHours(); toast(h >= 21 || h < 6 ? '💬 ' + KD.name + ' ما نامت لحد ما ترد' : '💬 ' + KD.name + ' سألت عنك'); }, 2500);
     if (KD.lastToy) setTimeout(() => { if (K.vis && K.mood !== 'sad') say('نلعب بـ ' + (TOYN[KD.lastToy] || 'لعبتنا') + ' مرة ثانية؟ 🥰', 3000); }, 4200);
     { const hh = new Date().getHours(); if (hh >= 6 && hh < 11 && need().h >= 1) setTimeout(() => { if (K.vis) say('صباح الخير… أبي فطور 🍼', 3000); }, 6500); }
     await arrive(curView());
@@ -2015,7 +2016,7 @@ const kid = (() => {
       [/مبروك|عيد|هدية|🎉|🎁/, () => { snd('yay'); say(pick(['يااي! 🎉', 'هدية؟! 🎁'])); emote('cheer', 1500); fx(['🎉', '✨'], 6); }],
       [/شوق|اشتقت|اشتاق/, () => { snd('coo'); say('وأنا هم اشتقت! 🥹💗'); emote('hug', 1500); }],
       [/نكتة|نكته/, () => { const tk = ++TOK; cancelMove(); joke(tk).then(() => idle(tk)); }],
-      [/مصطفى/, () => { snd('baba'); say('بابا مصطفى! 👨💗'); emote('hop', 900); }],
+      [/مصطفى|بابا/, () => { snd('baba'); say('بابا مصطفى! 👨💗'); emote('hop', 900); }],
       [/ماما|غدير/, () => { snd('mama'); say('ماما! 🥰'); emote('hop', 900); }]
     ];
     for (const [re, fn] of R) if (re.test(T)) { lastHear = Date.now(); fn(); return true; }

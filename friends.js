@@ -50,7 +50,7 @@
   const msgUnread = () => Object.values(F.mu).reduce((a, b) => a + b, 0);
 
   /* ---------- الإشعارات الواردة ---------- */
-  const KIND_FIRE = { msg: 'msg', touch: 'touch', ping: 'ping', friend: 'ping', accept: 'ping' };
+  const KIND_FIRE = { ann: 'ping', cine: 'ping', msg: 'msg', touch: 'touch', ping: 'ping', friend: 'ping', accept: 'ping' };
   async function pollNotifs(quiet) {
     if (!isIn()) return;
     const { ok, j } = await api('/api/notifs' + (F.since ? '?since=' + F.since : '?full=1')); if (!ok || !j) return;
@@ -66,7 +66,7 @@
     const here = curV() === 'pchat' && !document.hidden && people().otherId && people().otherId() === n.from;
     if (n.k === 'msg' && here) return;
     const kind = n.k === 'touch' ? 'touch' : KIND_FIRE[n.k] || 'ping';
-    try { window.notif && notif.fire(kind, { title: n.title, body: n.body, go: n.k === 'msg' ? 'friends' : n.k === 'touch' || n.k === 'ping' ? 'notifs' : 'friends', uid: n.from, banner: n.k === 'touch' ? true : undefined }); } catch (e) { }
+    try { window.notif && notif.fire(kind, { title: n.title, body: n.body, go: n.k === 'msg' ? 'friends' : n.k === 'cine' ? 'movies' : n.k === 'touch' || n.k === 'ping' ? 'notifs' : 'friends', uid: n.from, banner: n.k === 'touch' ? true : undefined }); } catch (e) { }
     if (n.k === 'touch' || n.k === 'ping') { try { live.heartBurst(n.tk === 'kiss' ? 9 : 6); } catch (e) { } }
   }
 
@@ -90,6 +90,7 @@
     const base = $$('v-chat'); base.parentNode.insertBefore(s, base.nextSibling);
   }
   mkView('friends', `<div class="page-head"><div><h2 class="gold">الأصدقاء</h2><p id="frSub">دردشاتك وأصدقاؤك</p></div><button type="button" class="btn ghost sm" data-go="home"><svg class="i"><use href="#i-back"/></svg>رجوع</button></div>
+    <div class="st-bar" id="frStories"></div>
     <div class="fr-tabs" id="frTabs"><button type="button" data-t="chats">💬 المحادثات</button><button type="button" data-t="list">👥 أصدقائي</button><button type="button" data-t="reqs">📨 الطلبات<i class="nbd" id="frReqB"></i></button><button type="button" data-t="find">🔎 بحث</button></div>
     <div id="frBody" class="fr-body"></div>`);
   mkView('notifs', `<div class="page-head"><div><h2 class="gold">الإشعارات</h2><p id="ntSub"></p></div><button type="button" class="btn ghost sm" data-go="home"><svg class="i"><use href="#i-back"/></svg>رجوع</button></div>
@@ -111,7 +112,7 @@
       h = rows.map(f => { const c = F.chats[f.id], u = F.mu[f.id] || 0; const pv = c ? (c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : '')) : 'ابدأ المحادثة'; return `<button type="button" class="fr-row" data-chat="${f.id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>${c && c.from !== f.id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${c ? ago(c.t) : ''}${u ? `<i class="fr-u">${u > 9 ? '9+' : u}</i>` : ''}</span></button>`; }).join('');
       if (!rows.length) h = emptyBox('💬', 'لا توجد محادثات بعد', 'أضف صديقاً من تبويب «بحث» وبعد قبوله تبدأ الدردشة.');
     } else if (F.tab === 'list') {
-      h = F.friends.map(f => `<div class="fr-row static"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>@${esc(f.login || '')} · ${online(f) ? 'متصل الآن' : f.pres ? 'آخر ظهور ' + ago(f.pres) : 'غير متصل'}</small></span><span class="fr-act"><button type="button" class="ico" data-chat="${f.id}" aria-label="محادثة">💬</button><button type="button" class="ico" data-think="${f.id}" aria-label="فكّرت بك">💭</button><button type="button" class="ico" data-more="${f.id}" aria-label="المزيد">⋯</button></span></div>`).join('') || emptyBox('👥', 'لا يوجد أصدقاء بعد', 'ابحث عن صديقك باسم المستخدم من تبويب «بحث».');
+      h = F.friends.map(f => `<div class="fr-row static"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>@${esc(f.login || '')} · ${online(f) ? 'متصل الآن' : f.pres ? 'آخر ظهور ' + ago(f.pres) : 'غير متصل'}</small></span><span class="fr-act"><button type="button" class="ico" data-chat="${f.id}" aria-label="محادثة">💬</button><button type="button" class="ico" data-think="${f.id}" aria-label="فكّرت بك">💭</button><button type="button" class="ico" data-game="${f.id}" aria-label="لعبة">🎲</button><button type="button" class="ico" data-more="${f.id}" aria-label="المزيد">⋯</button></span></div>`).join('') || emptyBox('👥', 'لا يوجد أصدقاء بعد', 'ابحث عن صديقك باسم المستخدم من تبويب «بحث».');
     } else if (F.tab === 'reqs') {
       h = (F.incoming.length ? '<div class="fr-sec">طلبات واردة</div>' + F.incoming.map(u => `<div class="fr-row static"><span class="fr-avw">${av(u)}</span><span class="fr-t"><b>${esc(u.name)}</b><small>@${esc(u.login || '')}</small></span><span class="fr-act"><button type="button" class="btn sm" data-act="accept" data-id="${u.id}">قبول</button><button type="button" class="btn ghost sm" data-act="decline" data-id="${u.id}">رفض</button></span></div>`).join('') : '')
         + (F.outgoing.length ? '<div class="fr-sec">طلبات أرسلتها</div>' + F.outgoing.map(u => `<div class="fr-row static"><span class="fr-avw">${av(u)}</span><span class="fr-t"><b>${esc(u.name)}</b><small>بانتظار القبول</small></span><span class="fr-act"><button type="button" class="btn ghost sm" data-act="cancel" data-id="${u.id}">إلغاء</button></span></div>`).join('') : '')
@@ -155,6 +156,8 @@
     const v = $$('v-friends'); if (!v || !v.contains(e.target)) return;
     const t = e.target.closest('#frTabs [data-t]'); if (t) { F.tab = t.dataset.t; lsSet('lana_frtab', F.tab); paintFriends(); if (F.tab === 'find') setTimeout(() => $$('frQ') && $$('frQ').focus(), 50); return; }
     const c = e.target.closest('[data-chat]'); if (c) { openChat(c.dataset.chat); return; }
+    const gm = e.target.closest('[data-game]'); if (gm) { game(gm.dataset.game); return; }
+    const stc = e.target.closest('[data-story]'); if (stc) { stc.dataset.story === 'add' ? addStory() : viewStory(stc.dataset.story); return; }
     const th = e.target.closest('[data-think]'); if (th) { think(th.dataset.think); return; }
     const m = e.target.closest('[data-more]'); if (m) { moreMenu(m.dataset.more); return; }
     const a = e.target.closest('[data-act]'); if (a) friendAct(a.dataset.act, a.dataset.id);
@@ -164,7 +167,7 @@
   function openChat(id) { try { people().openWith(id); } catch (e) { } window.go('pchat'); }
 
   /* ---------- مركز الإشعارات ---------- */
-  const NIC = { msg: '💬', touch: '💓', ping: '💭', friend: '👥', accept: '🎉' };
+  const NIC = { ann: '📢', cine: '🎬', msg: '💬', touch: '💓', ping: '💭', friend: '👥', accept: '🎉' };
   function paintNotifs() {
     const b = $$('ntBody'); if (!b) return;
     document.querySelectorAll('#ntFilt button').forEach(x => x.classList.toggle('on', x.dataset.f === F.filter));
@@ -180,6 +183,7 @@
     const d = e.target.closest('[data-ndel]'); if (d) { e.stopPropagation(); const id = d.dataset.ndel; const n = F.items.find(x => x.id === id); F.items = F.items.filter(x => x.id !== id); if (n && !n.r) F.unread = Math.max(0, F.unread - 1); paintNotifs(); paintBadges(); await api('/api/notifs', { del: id }); return; }
     const it = e.target.closest('[data-nid]'); if (!it) return; const n = F.items.find(x => x.id === it.dataset.nid); if (!n) return;
     if (!n.r) { n.r = 1; F.unread = Math.max(0, F.unread - 1); if (n.k === 'msg') delete F.mu[n.from]; api('/api/notifs', n.k === 'msg' ? { readMsg: n.from } : { read: n.id }); paintBadges(); }
+    if (n.k === 'cine') { window.go('movies'); window.cinema && cinema.openRoom(n.room); return; }
     if (n.k === 'msg') openChat(n.from); else if (n.k === 'friend' || n.k === 'accept') { F.tab = n.k === 'friend' ? 'reqs' : 'list'; lsSet('lana_frtab', F.tab); window.go('friends'); } else paintNotifs();
   });
 
@@ -215,9 +219,46 @@
     if (id) sendTouch(id, 'heart'); else think();
   }
 
+  /* ---------- ألعاب صغيرة بين صديقين ---------- */
+  const GAMES = ['🎲 سؤال: شنو أحلى ذكرى عندك من الطفولة؟', '🎲 سؤال: لو تسافر بأي مكان بالعالم هسه، وين تروح؟', '🎲 سؤال: شنو أكلتك المفضلة اللي ما تملّ منها؟', '🎲 سؤال: شنو الشي اللي يضحكك بسرعة؟', '🎲 سؤال: لو عندك يوم إجازة مفتوح، شنو تسوي؟', '🎲 سؤال: شنو أغرب شي سويته بحياتك؟', '🎲 سؤال: مين أكثر شخص تأثّرت بيه؟', '🎲 سؤال: شنو أغنيتك اللي ما تتعب منها؟', '🎲 سؤال: شنو حلمك اللي ما حققته للحين؟', '🎲 تحدّي: أرسل لي صورة لأقرب شي عندك الحين 📸', '🎲 تحدّي: گلي 3 أشياء تحبها بيّ 😄', '🎲 تحدّي: اكتب جملة وما تستخدم حرف الألف ✍️', '🎲 تحدّي: أرسل لي أحلى إيموجي يوصف مزاجك اليوم', '🎲 تحدّي: احچي لي نكتة بدون ما تضحك 😎', '🎲 صدق أو كذب: أنا أخاف من الصراصير؟ خمّن! 🪳', '🎲 لعبة: ثلاث كلمات تصفني بيها؟', '🎲 لعبة: لو كنت حيوان، شنو تكون؟ ولماذا؟ 🦁', '🎲 سؤال: شنو أول شي تسويه إذا ربحت مليون؟'];
+  async function game(id) {
+    const q = GAMES[Math.floor(Math.random() * GAMES.length)];
+    if (!confirm('إرسال هذه اللعبة إلى ' + nameOf(id) + '؟\n\n' + q)) return;
+    const { ok } = await api('/api/msg', { text: q, room: 'main', to: id }); toast(ok ? 'أُرسلت اللعبة 🎲' : 'تعذّر الإرسال'); if (ok) { await loadChats(); openChat(id); }
+  }
+
+  /* ---------- القصص (24 ساعة) ---------- */
+  const SEEN = () => lsGet('lana_stseen', {});
+  let ST = [];
+  async function loadStories() { const { ok, j } = await api('/api/stories'); if (ok && j) { ST = j.users || []; paintStories(); } }
+  function paintStories() {
+    const box = $$('frStories'); if (!box) return; const mid = (people().me() || {}).id, sn = SEEN(), mine = ST.find(u => u.id === mid);
+    box.innerHTML = `<button type="button" class="st-c" data-story="${mine ? mid : 'add'}"><span class="st-r ${mine ? 'has' : 'add'}">${mine ? av(mid, 'st-av') : '<i>＋</i>'}</span><small>قصتي</small></button>` + (mine ? '<button type="button" class="st-c" data-story="add"><span class="st-r add"><i>＋</i></span><small>إضافة</small></button>' : '') +
+      ST.filter(u => u.id !== mid).map(u => { const last = u.items[u.items.length - 1].t, seen = (sn[u.id] || 0) >= last; return `<button type="button" class="st-c" data-story="${u.id}"><span class="st-r ${seen ? 'seen' : 'has'}">${av(u.id, 'st-av')}</span><small>${esc(u.name)}</small></button>`; }).join('');
+  }
+  async function addStory() {
+    const BG = ['linear-gradient(135deg,#ff8fb8,#8a5cff)', 'linear-gradient(135deg,#ffb066,#ff5f8f)', 'linear-gradient(135deg,#4fd1c5,#4a6cf7)', 'linear-gradient(135deg,#1f1147,#6d3cff)', 'linear-gradient(135deg,#f6d365,#fda085)', 'linear-gradient(135deg,#0f2027,#2c5364)'];
+    let bg = 0, img = '';
+    const sh = sheet(`<h3>قصة جديدة ✨</h3><small class="fs-sub">تختفي بعد 24 ساعة ويراها أصدقاؤك فقط</small><div class="st-pv" id="stPv" style="background:${BG[0]}"><textarea id="stTx" maxlength="240" placeholder="اكتب شيئاً…"></textarea></div><div class="st-bgs" id="stBg">${BG.map((b, i) => `<button type="button" data-b="${i}" style="background:${b}"></button>`).join('')}</div><input type="file" id="stFile" accept="image/*" hidden><div class="st-row"><button type="button" class="btn ghost" id="stPh">📷 صورة</button><button type="button" class="btn" id="stGo">نشر</button></div>`);
+    sh.querySelector('#stBg').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { bg = +b.dataset.b; if (!img) $$('stPv').style.background = BG[bg]; } };
+    sh.querySelector('#stPh').onclick = () => sh.querySelector('#stFile').click();
+    sh.querySelector('#stFile').onchange = e => { const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { const k = Math.min(1, 720 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); img = c.toDataURL('image/jpeg', .68); URL.revokeObjectURL(u); $$('stPv').style.background = `center/cover url(${img})`; }; im.src = u; };
+    sh.querySelector('#stGo').onclick = async () => { const text = $$('stTx').value.trim(); if (!text && !img) { toast('اكتب شيئاً أو اختر صورة'); return; } const { ok, j } = await api('/api/stories', { text, img, bg }); if (ok) { closeSheet(); toast('نُشرت القصة ✅'); loadStories(); } else toast(j && j.error === 'bad_photo' ? 'الصورة كبيرة، جرّب أخرى' : 'تعذّر النشر'); };
+  }
+  function viewStory(uid) {
+    const u = ST.find(x => x.id === uid); if (!u) return; const mine = uid === (people().me() || {}).id; let i = 0, tm = 0;
+    const BG = ['linear-gradient(135deg,#ff8fb8,#8a5cff)', 'linear-gradient(135deg,#ffb066,#ff5f8f)', 'linear-gradient(135deg,#4fd1c5,#4a6cf7)', 'linear-gradient(135deg,#1f1147,#6d3cff)', 'linear-gradient(135deg,#f6d365,#fda085)', 'linear-gradient(135deg,#0f2027,#2c5364)'];
+    const d = document.createElement('div'); d.id = 'stView'; document.body.appendChild(d);
+    const close = () => { clearTimeout(tm); d.remove(); const sn = SEEN(); sn[uid] = u.items[u.items.length - 1].t; lsSet('lana_stseen', sn); paintStories(); };
+    const show = () => { clearTimeout(tm); const s = u.items[i]; d.innerHTML = `<div class="sv-bars">${u.items.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'run' : ''}"></i>`).join('')}</div><div class="sv-top"><span>${av(uid, 'st-av sm')}</span><b>${esc(u.name)}</b><small>${ago(s.t)}</small>${mine ? '<button type="button" class="sv-x" data-del>🗑</button>' : ''}<button type="button" class="sv-x" data-close>✕</button></div><div class="sv-body" style="background:${s.img ? '#000' : BG[s.bg || 0]}">${s.img ? `<img src="${s.img}" alt="">` : ''}${s.text ? `<p>${esc(s.text)}</p>` : ''}</div>`; tm = setTimeout(next, 5000); };
+    const next = () => { if (i < u.items.length - 1) { i++; show(); } else close(); };
+    d.onclick = async e => { if (e.target.closest('[data-close]')) return close(); if (e.target.closest('[data-del]')) { if (!confirm('حذف هذه القصة؟')) return; await api('/api/stories', { del: u.items[i].id }); clearTimeout(tm); d.remove(); loadStories(); return; } const r = d.getBoundingClientRect(); if (e.clientX < r.left + r.width / 3 && i > 0) { i--; show(); } else next(); };
+    show();
+  }
+
   /* ---------- دورة الحياة ---------- */
   function paint() { paintBadges(); if (curV() === 'friends') paintFriends(); if (curV() === 'notifs') paintNotifs(); }
-  function onGo(name) { if (name === 'friends') { paintFriends(); refresh(); } if (name === 'notifs') { paintNotifs(); pollNotifs(true); } }
+  function onGo(name) { if (name === 'friends') { paintFriends(); refresh(); loadStories(); paintStories(); } if (name === 'notifs') { paintNotifs(); pollNotifs(true); } }
   let running = false;
   async function loop() {
     if (running) return; running = true;

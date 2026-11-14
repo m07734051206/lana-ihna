@@ -16,7 +16,8 @@ const occCustom = () => store.get('occCustom', []);
 function nextDate(m, d, from) { let x = new Date(from.getFullYear(), m - 1, d); if (x < from) x = new Date(from.getFullYear() + 1, m - 1, d); return x; }
 function occList() {
   const t = today0(), L = [], e = elapsed();
-  const push = o => L.push(Object.assign({ left: Math.round((o.date - t) / DAY), isDay: +o.date === +t }, o));
+  const NL = document.body.classList.contains('nolegacy');
+  const push = o => { if (NL && ['ann', 'mon', 'val'].includes(o.kind)) return; L.push(Object.assign({ left: Math.round((o.date - t) / DAY), isDay: +o.date === +t }, o)); };
   // عيد الحب
   { const dt = nextDate(2, 14, t), n = dt.getFullYear() - START.getFullYear();
     push({ id: 'val', kind: 'val', icon: '💘', name: 'عيد الحب', date: dt, rgb: '255,95,140', span: 365, sub: `عيد الحب ${ordM(n)} وياج`, big: true }); }

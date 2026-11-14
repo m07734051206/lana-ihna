@@ -69,10 +69,22 @@
       ${card('⛔', c.banned, 'حظر دائم', 'ban', 'banned')}${card('👑', c.admins, 'مسؤولون', 'adm', '')}</div>
       <div class="glass ad-card"><div class="ad-row"><div><b>إنشاء الحسابات</b><small>${sg.open ? 'مفتوح للزوار' + (sg.approve ? ' · بموافقتك' : ' · فوري') : 'معطّل حاليًا'}</small></div><span class="ad-b ${sg.open ? 'ok' : 'off'}">${sg.open ? 'مفعّل' : 'معطّل'}</span></div>
         <div class="ad-acts"><button type="button" class="btn sm" data-go2="sg">إدارة التسجيل</button><button type="button" class="btn sm ghost" id="adNew">＋ حساب جديد</button></div></div>
+      <div class="glass ad-card"><b>📈 نمو المستخدمين (14 يوماً)</b><div class="ad-bars">${(() => { const e = Object.entries(o.growth || {}), mx = Math.max(1, ...e.map(x => x[1])); return e.map(([d, n]) => `<span title="${d}: ${n}"><i style="height:${Math.round(n / mx * 56) + 4}px"></i><small>${d.slice(3)}</small></span>`).join(''); })()}</div>
+        <b style="display:block;margin-top:10px">🔥 الأكثر نشاطاً (بعدد الرسائل)</b>${(o.top || []).map((t, i) => `<div class="ad-log"><span>${i + 1}. ${esc(t.name)}</span><small>${t.n} رسالة</small></div>`).join('') || '<p class="muted">لا توجد رسائل بعد</p>'}</div>
+      <div class="glass ad-card"><b>📢 إعلان لكل المستخدمين</b><textarea id="adAnn" rows="3" maxlength="400" class="ad-ta" placeholder="اكتب الإعلان… يصل كإشعار للجميع"></textarea><div class="ad-acts"><button type="button" class="btn sm" id="adAnnGo">إرسال للجميع</button></div></div>
       <div class="glass ad-card"><b>آخر العمليات</b>${(o.log || []).slice(0, 5).map(l => `<div class="ad-log"><span>${esc(l.x)}</span><small>${esc(l.by)} · ${ftime(l.t)}</small></div>`).join('') || '<p class="muted">لا توجد عمليات بعد</p>'}</div>`;
     root.querySelectorAll('[data-flt]').forEach(b => b.onclick = () => { S.flt = b.dataset.flt === 'online' ? '' : b.dataset.flt; S.q = ''; setTab('us'); loadUsers().then(pUsList); });
     const g = root.querySelector('[data-go2]'); if (g) g.onclick = () => setTab('sg');
     $$('adNew').onclick = createForm;
+    $$('adAnnGo').onclick = async () => { const t = $$('adAnn').value.trim(); if (!t) return; if (!confirm('إرسال هذا الإعلان لكل المستخدمين النشطين؟')) return; const r = await api('/api/admin/announce', { text: t }); if (r.ok) { $$('adAnn').value = ''; toast('أُرسل الإعلان إلى ' + r.j.sent + ' مستخدم ✅'); } else toast('تعذّر الإرسال'); };
+  }
+  async function chatsForm(u) {
+    const r = await api('/api/admin/chats?u=' + encodeURIComponent(u.id)); const L = (r.ok && r.j.chats) || [];
+    sheet(`<h3>محادثات ${esc(u.name)}</h3><small class="muted">فتح أي محادثة يُسجَّل في سجل العمليات.</small><div class="ad-list">${L.map(c => `<button type="button" class="glass ad-u" data-w="${c.id}"><span class="ad-ui"><b>${esc(c.name)}</b><small>${c.n} رسالة · ${ago(c.t)}</small></span></button>`).join('') || '<p class="muted">لا توجد محادثات.</p>'}</div><button type="button" class="btn ghost" id="chBack">رجوع</button>`, el => {
+      el.querySelector('#chBack').onclick = () => openUser(u.id);
+      el.onclick = async e => { const b = e.target.closest('[data-w]'); if (!b) return; const w = b.dataset.w, wn = nameOf(w) || (L.find(c => c.id === w) || {}).name || w; const m = await api('/api/admin/chats?u=' + encodeURIComponent(u.id) + '&w=' + encodeURIComponent(w)); const I = (m.ok && m.j.items) || [];
+        sheet(`<h3>${esc(u.name)} ↔ ${esc((L.find(c => c.id === w) || {}).name || w)}</h3><div class="ad-chat">${I.map(x => `<div class="ad-cm ${x.from === u.id ? 'me' : ''}"><span>${esc(x.text) || (x.img ? '📷 صورة' : x.aud ? '🎤 صوت' : '')}</span><small>${ftime(x.t)}</small></div>`).join('') || '<p class="muted">لا رسائل</p>'}</div><button type="button" class="btn ghost" id="chBack2">رجوع</button>`, e2 => { e2.querySelector('#chBack2').onclick = () => chatsForm(u); }); };
+    });
   }
   function pUs() {
     const root = $$('adBody');
@@ -119,18 +131,18 @@
     const row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
     sheet(`<div class="ad-uh"><span class="ad-av big ${u.gender === 'm' ? 'gm' : u.gender === 'f' ? 'gf' : ''}">${ini(u)}</span><div><h3>${esc(u.name)}</h3><small dir="ltr">@${esc(u.login)}</small><div class="ad-bs">${badge(u)}<span class="ad-b ${u.role === 'admin' ? 'adm' : 'plain'}">${u.role === 'admin' ? '👑 مسؤول' : 'مستخدم'}</span></div></div></div>
       ${u.status !== 'active' ? `<div class="ad-warn">${u.status === 'suspended' && u.until ? 'ينتهي الحظر بعد ' + left(u.until) + '. ' : ''}${u.note ? 'الملاحظة: ' + esc(u.note) : 'بدون ملاحظة'}</div>` : ''}
-      <div class="ad-rows">${row('🎂 الميلاد', u.birth ? fdate(Date.parse(u.birth)) + (u.age ? ' (' + u.age + ' سنة)' : '') : '—')}${row('📅 الانضمام', fdate(u.created))}${row('🕘 آخر دخول', ftime(u.last))}${row('🔗 الشريك', u.partner ? esc(nameOf(u.partner)) : 'بدون')}${row('🗂 المساحة', u.space === 'shared' ? 'المشتركة' : 'خاصة')}${row('🚧 صفحات محجوبة', (u.pages || []).length + (u.charOff ? ' + عسل' : ''))}</div>
+      <div class="ad-rows">${row('🎂 الميلاد', u.birth ? fdate(Date.parse(u.birth)) + (u.age ? ' (' + u.age + ' سنة)' : '') : '—')}${row('📅 الانضمام', fdate(u.created))}${row('📍 الموقع عند التفعيل', u.loc ? esc((u.loc.city ? u.loc.city + '، ' : '') + (u.loc.country || '')) + ' · ' + ftime(u.loc.t) : '—')}${row('🕘 آخر دخول', ftime(u.last))}${row('🔗 الشريك', u.partner ? esc(nameOf(u.partner)) : 'بدون')}${row('🗂 المساحة', u.space === 'shared' ? 'المشتركة' : 'خاصة')}${row('🚧 صفحات محجوبة', (u.pages || []).length + (u.charOff ? ' + عسل' : ''))}</div>
       <div class="ad-grid2" id="adAct">
         <button type="button" data-a="edit">✏️ تعديل الملف والمعلومات</button><button type="button" data-a="pass">🔑 كلمة السر</button>
         ${u.status === 'active' ? '' : '<button type="button" data-a="enable" class="good">✅ تفعيل / رفع الحظر</button>'}
         ${self ? '' : '<button type="button" data-a="disable">⏸ تعطيل</button><button type="button" data-a="suspend">⏱ حظر مؤقت</button><button type="button" data-a="ban" class="bad">⛔ حظر دائم</button>'}
         <button type="button" data-a="pages">🚧 حجب صفحات / تعطيل شخصية</button><button type="button" data-a="partner">🔗 الشريك والمساحة</button>
-        <button type="button" data-a="kick">🚪 إخراج من الأجهزة</button>${self ? '' : '<button type="button" data-a="delete" class="bad">🗑 حذف الحساب</button>'}
+        <button type="button" data-a="chats">💬 المحادثات</button><button type="button" data-a="kick">🚪 إخراج من الأجهزة</button>${self ? '' : '<button type="button" data-a="delete" class="bad">🗑 حذف الحساب</button>'}
       </div><div class="ad-err"></div>`, el => {
       el.querySelector('#adAct').onclick = e => {
         const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
         if (a === 'edit') editForm(u); else if (a === 'pass') passForm(u); else if (a === 'disable') stForm(u, 'disabled'); else if (a === 'suspend') stForm(u, 'suspended'); else if (a === 'ban') stForm(u, 'banned');
-        else if (a === 'pages') pagesForm(u); else if (a === 'partner') partnerForm(u);
+        else if (a === 'pages') pagesForm(u); else if (a === 'partner') partnerForm(u); else if (a === 'chats') chatsForm(u);
         else if (a === 'enable') act(el, { act: 'status', id: u.id, status: 'active' }, 'تم التفعيل ✓').then(r => { if (r) openUser(u.id); });
         else if (a === 'kick') { if (confirm('إخراج ' + u.name + ' من كل أجهزته؟')) act(el, { act: 'kick', id: u.id }, 'تم الإخراج ✓'); }
         else if (a === 'delete') { if (confirm('حذف حساب ' + u.name + ' نهائيًا؟ لا يمكن التراجع.')) act(el, { act: 'delete', id: u.id }, 'تم الحذف').then(r => { if (r) closeSheet(); }); }

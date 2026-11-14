@@ -101,6 +101,7 @@
     <label class="lg-f"><span>كلمة السر</span><div class="lg-in"><svg class="i"><use href="#i-lock"/></svg><input id="suPass" type="password" autocomplete="new-password" dir="ltr" maxlength="60" placeholder="8 خانات: حروف وأرقام" required></div></label>
     <label class="lg-f"><span>تأكيد كلمة السر</span><div class="lg-in"><svg class="i"><use href="#i-lock"/></svg><input id="suPass2" type="password" autocomplete="new-password" dir="ltr" maxlength="60" placeholder="أعد كتابتها" required></div></label>
     <div class="lg-err" id="suErr" role="alert"></div>
+    <small class="su-note">بإنشاء الحساب توافق على أن المحادثات قد يراجعها المسؤول لحفظ سلامة التطبيق.</small>
     <button type="submit" class="btn lg-go" id="suGo"><span>إنشاء الحساب</span></button>
     <button type="button" class="lg-alt" id="suBack">لدي حساب — رجوع لتسجيل الدخول</button>
   </form>
@@ -207,7 +208,7 @@
     <div class="chat-wrap">
       <header class="chat-head">
         <div class="av-wrap"><img id="chatAv" class="av-lg" alt="مصطفى"><i class="on-dot"></i></div>
-        <div class="ch-t"><b>مصطفى</b><small id="chatSub">أونلاين · يحچي وياج</small></div>
+        <div class="ch-t"><b id="chatName">مصطفى</b><small id="chatSub">أونلاين · يحچي وياج</small></div>
         <div class="ch-acts">
           <button type="button" class="ico toggle" id="speakOn" aria-label="قراءة الردود بصوته" aria-pressed="false" title="اقرأ الردود بصوته"><svg class="i"><use href="#i-speaker"/></svg></button>
           <button type="button" class="ico" id="clearChat" aria-label="مسح المحادثة" title="مسح المحادثة"><svg class="i"><use href="#i-trash"/></svg></button>
@@ -494,6 +495,7 @@
 <script src="home.js"></script>
 <script src="celebrations.js"></script>
 <script src="album.js"></script>
+<script src="bot.js"></script>
 <script src="chat.js"></script>
 <script src="songs.js"></script>
 <script src="occasions.js"></script>
@@ -504,7 +506,10 @@
 <script src="kid-extras.js"></script>
 <script src="live.js"></script>
 <script src="people.js"></script>
+<script src="identity.js"></script>
 <script src="friends.js"></script>
+<script src="places.js"></script>
+<script src="cinema.js"></script>
 <script src="admin.js"></script>
 <script src="boot.js"></script>
 </body>
