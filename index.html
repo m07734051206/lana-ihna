@@ -18,6 +18,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>try{if(localStorage.getItem("lana_token"))document.documentElement.classList.add("pre")}catch(e){}</script>
+<style>html.pre #gate{display:none}html.pre body:not(.in)::after{content:"حكاية ♡ اثنين";position:fixed;inset:0;z-index:60;display:grid;place-items:center;font:700 26px/1 Cairo,sans-serif;color:var(--a2,#f4d79f);letter-spacing:.5px;animation:prePulse 1.4s ease-in-out infinite;pointer-events:none}@keyframes prePulse{50%{opacity:.35}}</style>
 
 </head>
 <body class="fx" data-theme="rose">
@@ -67,6 +69,7 @@
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5M5 20h14"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.4 2.4 4.2-4.6"/></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4.5c4-2 6 2 10 0v9c-4 2-6-2-10 0"/></symbol>
   </defs>
 </svg>
@@ -79,22 +82,38 @@
     <h1 class="gold">أهلًا بيكم</h1>
     <p class="muted">سجّل دخولك لتفتح مساحتنا الخاصة</p>
     <label class="lg-f"><span>اسم المستخدم</span>
-      <div class="lg-in"><svg class="i"><use href="#i-user"/></svg><input id="lgUser" name="username" type="text" inputmode="latin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="مثال: g1" dir="ltr" maxlength="24" required></div></label>
+      <div class="lg-in"><svg class="i"><use href="#i-user"/></svg><input id="lgUser" name="username" type="text" inputmode="latin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="اسم المستخدم" dir="ltr" maxlength="24" required></div></label>
     <label class="lg-f"><span>كلمة المرور</span>
       <div class="lg-in"><svg class="i"><use href="#i-lock"/></svg><input id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="••••" dir="ltr" maxlength="100" required><button type="button" class="lg-eye" id="lgEye" aria-label="إظهار كلمة المرور">👁</button></div></label>
     <div class="lg-err" id="lgErr" role="alert" aria-live="assertive"></div>
+    <div class="lg-ok" id="lgOk" role="status"></div>
     <button type="submit" class="btn lg-go" id="lgGo"><span>دخول</span></button>
-    <small class="lg-foot">حساب خاص بشخصين فقط 💞</small>
+    <button type="button" class="lg-alt" id="lgSignBtn">إنشاء حساب جديد</button>
+    <small class="lg-foot">مساحة خاصة وآمنة 💞</small>
+  </form>
+  <form class="glass lg-card" id="suForm" autocomplete="off" novalidate hidden>
+    <div class="lg-logo" aria-hidden="true"><span>حكاية</span><b>♡</b><span>اثنين</span></div>
+    <h1 class="gold">حساب جديد</h1>
+    <p class="muted">أدخل بياناتك لإنشاء حسابك</p>
+    <label class="lg-f"><span>الاسم</span><div class="lg-in"><svg class="i"><use href="#i-user"/></svg><input id="suName" type="text" maxlength="24" placeholder="اسمك الظاهر" required></div></label>
+    <label class="lg-f"><span>اسم المستخدم</span><div class="lg-in"><svg class="i"><use href="#i-user"/></svg><input id="suUser" type="text" inputmode="latin" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" maxlength="20" placeholder="مثال: ali_90" required></div></label>
+    <label class="lg-f"><span>تاريخ الميلاد</span><div class="lg-in"><svg class="i"><use href="#i-cal"/></svg><input id="suBirth" type="date" dir="ltr" min="1920-01-01" required></div></label>
+    <label class="lg-f"><span>كلمة السر</span><div class="lg-in"><svg class="i"><use href="#i-lock"/></svg><input id="suPass" type="password" autocomplete="new-password" dir="ltr" maxlength="60" placeholder="6 أحرف على الأقل" required></div></label>
+    <label class="lg-f"><span>تأكيد كلمة السر</span><div class="lg-in"><svg class="i"><use href="#i-lock"/></svg><input id="suPass2" type="password" autocomplete="new-password" dir="ltr" maxlength="60" placeholder="أعد كتابتها" required></div></label>
+    <div class="lg-err" id="suErr" role="alert"></div>
+    <button type="submit" class="btn lg-go" id="suGo"><span>إنشاء الحساب</span></button>
+    <button type="button" class="lg-alt" id="suBack">لدي حساب — رجوع لتسجيل الدخول</button>
   </form>
 </section>
-<section id="blocked" aria-label="التطبيق معطّل">
-  <h1>تم تعطيل التطبيق</h1>
-  <button type="button" class="btn ghost" id="blockedBack">رجوع</button>
+<section id="blocked" aria-label="الحساب غير متاح">
+  <div class="glass bl-card"><div class="bl-ic" id="blIc">⛔</div><h1 id="blT">تم تعطيل التطبيق</h1><p id="blN"></p><small id="blU"></small>
+  <button type="button" class="btn ghost" id="blockedBack">العودة إلى تسجيل الدخول</button></div>
 </section>
 
 <main id="app">
   <header class="topbar">
     <div class="brand gold"><span>حكاية</span><span class="h" style="-webkit-text-fill-color:var(--b)">♡</span><span>اثنين</span></div>
+    <button type="button" class="ico adm-btn" id="adminBtn" aria-label="لوحة الإدارة" title="لوحة الإدارة" hidden><svg class="i"><use href="#i-shield"/></svg></button>
     <button type="button" class="ico me-btn" id="meBtn" aria-label="ملفي الشخصي"><svg class="i"><use href="#i-user"/></svg></button>
     <button type="button" class="ico" id="lockBtn" aria-label="تسجيل الخروج" title="تسجيل الخروج"><svg class="i"><use href="#i-lock"/></svg></button>
   </header>
@@ -484,6 +503,7 @@
 <script src="kid-extras.js"></script>
 <script src="live.js"></script>
 <script src="people.js"></script>
+<script src="admin.js"></script>
 <script src="boot.js"></script>
 </body>
 </html>

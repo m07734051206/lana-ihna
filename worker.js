@@ -9,10 +9,10 @@ const GLOBAL_FAIL_LIMIT = 40;      // حد المحاولات الخاطئة ا�
 const MAX_BLOB = 40 * 1024 * 1024; // أكبر ملف يُرفع (40MB)
 const BLOB_STORES = new Set(['lna-album/photos', 'lna-kidalbum/p', 'lna-kid/v', 'lna-kvoice/v', 'lna-kvoice/l', 'lna-music/f']);
 
-/* ---------- الحسابات (تسجيل دخول فقط، بلا إنشاء حسابات) ---------- */
-const USERS = {
-  g1: { id: 'g1', name: 'غدير', salt: '3c806eb86954137d7fb03727546496ff', hash: '643a0a21dce6584c873a9dba5b930f3574fabf352e31e9343e704f2a1997e761' },
-  m1: { id: 'm1', name: 'مصطفى', salt: '9a15017d07341d711934a0e63ff6e5b8', hash: '7b90877d82a3dc2a3cc891269ef957cef9e7117f6ee5e4c39b5cfad573d72746' }
+/* ---------- الحسابات (تُخزَّن في قاعدة البيانات؛ هذي بذرة أول تشغيل فقط) ---------- */
+const SEED = {
+  m1: { login: 'mg', name: 'مصطفى', salt: '210f42c65e78b1770556727b76246d85', hash: 'c0b7e991e586a3b7fa80601a111e21e2b97cdef40a060f2634ccfd3359cc4c3f', role: 'admin', status: 'active', birth: '2001-02-25', partner: 'g1', space: 'shared' },
+  g1: { login: 'gm', name: 'غدير', salt: '3c806eb86954137d7fb03727546496ff', hash: '643a0a21dce6584c873a9dba5b930f3574fabf352e31e9343e704f2a1997e761', role: 'user', status: 'disabled', note: 'تم إيقاف الحساب', birth: '1998-04-16', partner: 'm1', space: 'shared' }
 };
 const hexToBytes = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
 async function pbk(pass, saltHex) {
@@ -20,8 +20,11 @@ async function pbk(pass, saltHex) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations: 100000 }, key, 256);
   return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
+const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
 const UIDS = new WeakMap();
+const ACCS = new WeakMap(), BLK = new WeakMap();
+const PAGE_IDS = ['pchat', 'chat', 'daily', 'album', 'songs', 'couple', 'bd', 'miles', 'occ', 'garden', 'news', 'cinema', 'draw', 'asal', 'settings', 'more'];
+const STATUSES = ['active', 'pending', 'disabled', 'suspended', 'banned'];
 
 
 /* ---------- إشعارات الدفع (Web Push + VAPID) ---------- */
@@ -72,18 +75,20 @@ async function fcmSend(env, token, payload) {
   const sa = JSON.parse(env.FCM_KEY), at = await fcmToken(env);
   const res = await fetch(env.FCM_SEND_URL || ('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send'), {
     method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: { token, notification: { title: payload.title, body: payload.body }, data: { kind: String(payload.kind), go: String(payload.go || 'home'), title: String(payload.title), body: String(payload.body) }, android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } } })
+    body: JSON.stringify({ message: { token, notification: { title: payload.title, body: payload.body }, data: { kind: String(payload.kind), go: String(payload.go || 'home'), title: String(payload.title), body: String(payload.body) }, android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } } })
   });
   return res.status;
 }
 async function pushTo(env, uid, payload) {
+  if (!uid) return;
   try {
+    const tg = await getAcc(env, uid); if (!tg || effStatus(tg) !== 'active') return;
     const rs = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('sub\\_' + uid + '\\_%').all();
     const text = JSON.stringify(payload);
     await Promise.all(rs.results.map(async r => {
       try {
         const sub = JSON.parse(r.v);
-        if (sub.fcm) { if (env.FCM_KEY) { const st = await fcmSend(env, sub.fcm, payload); if (st === 404 || st === 400 || st === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run(); } return; }
+        if (sub.fcm) { if (env.FCM_KEY) { const st = await fcmSend(env, sub.fcm, Object.assign({}, payload, { channel: (sub.ch && sub.ch[payload.kind]) || '' })); if (st === 404 || st === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run(); } return; }
         const body = await encryptPush(sub, text);
         const res = await fetch(sub.endpoint, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high', Authorization: await vapidAuth(sub.endpoint) }, body });
         if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run();
@@ -91,7 +96,9 @@ async function pushTo(env, uid, payload) {
     }));
   } catch (e) { }
 }
-const otherOf = uid => (uid === 'g1' ? 'm1' : 'g1');
+const pairKey = (a, b) => [a, b].sort().join('|');
+const msgVisible = (m, pk) => !!pk && (m.pk ? m.pk === pk : pk === 'g1|m1');
+async function partnerOf(env, uid) { const a = await getAcc(env, uid); if (!a || !a.partner) return ''; const o = await getAcc(env, a.partner); return o ? o.id : ''; }
 
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), {
   status,
@@ -120,26 +127,70 @@ async function readBody(request, max = 2048) {
   return text ? JSON.parse(text) : {};
 }
 
+/* ---------- الحسابات: تخزين وقراءة ---------- */
+const kvPut = (env, k, v) => env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind(k, typeof v === 'string' ? v : JSON.stringify(v), Date.now()).run();
+async function kvGet(env, k, d) { const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first(); if (!r) return d; try { return JSON.parse(r.v); } catch (e) { return d; } }
+async function getAcc(env, id) { if (!id || !/^[a-z0-9]{2,16}$/.test(id)) return null; return await kvGet(env, 'acc_' + id, null); }
+async function saveAcc(env, a) { await kvPut(env, 'acc_' + a.id, a); }
+async function listAccs(env) {
+  const rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'acc\\_%' ESCAPE '\\'").all(); const o = [];
+  for (const r of rs.results) { try { o.push(JSON.parse(r.v)); } catch (e) { } }
+  return o;
+}
+const effStatus = a => (a.status === 'suspended' && a.until && a.until <= Date.now()) ? 'active' : (a.status || 'active');
+const pubAcc = a => { const { salt, hash, ...o } = a; return { ...o, status: effStatus(a) }; };
+let SEEDED = false;
+async function ensureSeed(env) {
+  if (SEEDED) return;
+  const r = await env.DB.prepare("SELECT 1 AS x FROM kv WHERE k = 'sys_seed'").first();
+  if (!r) { for (const [id, a] of Object.entries(SEED)) await saveAcc(env, { id, created: Date.now(), pages: [], ...a }); await kvPut(env, 'sys_seed', '1'); }
+  SEEDED = true;
+}
+const CFG0 = { signup: { open: false, approve: false, note: '' }, pages: {} };
+async function getCfg(env) { const c = await kvGet(env, 'sys_cfg', {}); return { signup: { ...CFG0.signup, ...(c.signup || {}) }, pages: c.pages || {} }; }
+async function logAct(env, who, text) { const l = await kvGet(env, 'sys_log', []); l.unshift({ t: Date.now(), by: who, x: String(text).slice(0, 160) }); await kvPut(env, 'sys_log', l.slice(0, 80)); }
+function policyFor(a, cfg) {
+  if (!a || a.role === 'admin') return {};
+  const o = {};
+  for (const [id, v] of Object.entries(cfg.pages || {})) if (PAGE_IDS.includes(id) && v && (v.mode === 'suspended' || v.mode === 'hidden')) o[id] = { m: v.mode, n: String(v.note || '').slice(0, 160) };
+  for (const id of (a.pages || [])) if (PAGE_IDS.includes(id)) o[id] = { m: 'blocked', n: 'تم حجب هذه الصفحة عن حسابك' };
+  if (a.charOff) o.asal = { m: 'blocked', n: 'تم تعطيل هذه الشخصية في حسابك' };
+  return o;
+}
+const ageOf = b => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || ''); if (!m) return 0; const n = new Date(); let y = n.getFullYear() - +m[1]; if (n.getMonth() + 1 < +m[2] || (n.getMonth() + 1 === +m[2] && n.getDate() < +m[3])) y--; return y > 0 && y < 120 ? y : 0; };
+const validBirth = b => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b || '')); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return false; const a = ageOf(b); return a >= 10 && a <= 100; };
+
 /* ---------- الجلسات ---------- */
 async function authed(request, env) {
+  await ensureSeed(env);
   const h = request.headers.get('authorization') || '';
   const m = /^Bearer ([a-f0-9]{64})$/.exec(h);
   if (!m) return null;
   const hash = await sha256(m[1]);
   const t = now();
   const row = await env.DB.prepare("SELECT s.last_seen AS last_seen, k.v AS uid FROM sessions s LEFT JOIN kv k ON k.k = 'ses_' || s.token_hash WHERE s.token_hash = ?").bind(hash).first();
-  if (!row || row.last_seen < t - SESSION_TTL || !USERS[row.uid]) return null;   // جلسات الرمز القديم لا تصلح
+  if (!row || row.last_seen < t - SESSION_TTL || !row.uid) return null;
+  const a = await getAcc(env, row.uid);
+  if (!a) return null;
+  const st = effStatus(a);
+  if (st !== 'active') { BLK.set(request, { status: st, note: a.note || '', until: a.until || 0 }); return null; }
   if (t - row.last_seen > HOUR) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE token_hash = ?').bind(t, hash).run();
-  UIDS.set(request, row.uid);
+  UIDS.set(request, row.uid); ACCS.set(request, a);
   return hash;
 }
 const uidOf = request => UIDS.get(request) || '';
+const accOf = request => ACCS.get(request) || null;
+const isAdmin = request => { const a = accOf(request); return !!a && a.role === 'admin'; };
+const deny = request => { const b = BLK.get(request); return b ? json({ error: 'blocked', ...b }, 403) : json({ error: 'unauthorized' }, 401); };
+const nsOf = request => { const a = accOf(request); return a && a.space === 'shared' ? '' : 'ns_' + (a ? a.id : 'x') + '_'; };
+async function pageLocked(env, request, id) { const a = accOf(request); if (!a || a.role === 'admin') return null; const p = policyFor(a, await getCfg(env))[id]; return p || null; }
 
 /* ---------- الملفات الشخصية ---------- */
 async function getProfile(env, uid) {
   const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind('usr_' + uid).first();
   let p = {}; try { p = r ? JSON.parse(r.v) : {}; } catch (e) {}
-  return { id: uid, name: p.name || USERS[uid].name, photo: p.photo || '', gender: p.gender || '', age: p.age || 0, bio: p.bio || '', theme: p.theme || '', done: !!p.done, u: r ? r.u : 0 };
+  const a = (await getAcc(env, uid)) || { id: uid, name: uid, login: uid };
+  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', theme: p.theme || '', done: !!p.done, role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
 }
 async function putProfile(env, uid, p) {
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u')
@@ -169,20 +220,48 @@ async function login(request, env) {
     if (left > 0) return json({ error: 'locked', retry: left }, 429);
   }
 
-  const u = USERS[user];
+  await ensureSeed(env);
+  const u = (await listAccs(env)).find(a => a.login === user);
   // نحسب الهاش دائمًا (حتى لو المستخدم غير موجود) حتى لا يُعرف وجود الحساب من الزمن
-  const calc = await pbk(pass, (u || USERS.g1).salt);
+  const calc = await pbk(pass, (u || SEED.m1).salt);
   const ok = !!u && safeEq(calc, u.hash);
   if (!ok) {
     await env.DB.prepare('INSERT INTO login_fails (ip, ts) VALUES (?, ?)').bind(ip, t).run();
     return json({ error: 'wrong_login' }, 401);
   }
+  const st = effStatus(u);
+  if (st !== 'active') return json({ error: 'blocked', status: st, note: u.note || '', until: u.until || 0 }, 403);
 
   await env.DB.prepare('DELETE FROM login_fails WHERE ip = ?').bind(ip).run();
   const token = randHex(32), th = await sha256(token);
   await env.DB.prepare('INSERT INTO sessions (token_hash, created, last_seen) VALUES (?, ?, ?)').bind(th, t, t).run();
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('ses_' + th, u.id, Date.now()).run();
-  return json({ token, me: await getProfile(env, u.id) });
+  u.last = Date.now(); await saveAcc(env, u);
+  return json({ token, me: await getProfile(env, u.id), policy: policyFor(u, await getCfg(env)) });
+}
+
+/* ---------- التسجيل (معطّل افتراضيًا ويفعّله المسؤول) ---------- */
+async function signup(request, env) {
+  await ensureSeed(env);
+  const cfg = await getCfg(env);
+  if (!cfg.signup.open) return json({ error: 'signup_closed', note: cfg.signup.note || '' }, 403);
+  let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+  const ip = 'su:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), t = now();
+  const f = await env.DB.prepare('SELECT COUNT(*) AS c FROM login_fails WHERE ip = ? AND ts > ?').bind(ip, t - HOUR).first();
+  if (f && f.c >= 5) return json({ error: 'locked', retry: 600 }, 429);
+  await env.DB.prepare('INSERT INTO login_fails (ip, ts) VALUES (?, ?)').bind(ip, t).run();
+  const name = String(b.name || '').replace(/[\u0000-\u001f]/g, ' ').trim(), login = String(b.user || '').trim().toLowerCase(), pass = String(b.pass || ''), birth = String(b.birth || '');
+  if (name.length < 2 || name.length > 24) return json({ error: 'bad_name' }, 400);
+  if (!/^[a-z][a-z0-9_]{2,19}$/.test(login)) return json({ error: 'bad_user' }, 400);
+  if (!validBirth(birth)) return json({ error: 'bad_birth' }, 400);
+  if (pass.length < 6 || pass.length > 60) return json({ error: 'bad_pass' }, 400);
+  const all = await listAccs(env);
+  if (all.some(a => a.login === login) || ['admin', 'root', 'system', 'support'].includes(login)) return json({ error: 'user_taken' }, 409);
+  const id = 'u' + randHex(4), salt = randHex(16);
+  const acc = { id, login, name, birth, salt, hash: await pbk(pass, salt), role: 'user', status: cfg.signup.approve ? 'pending' : 'active', note: '', created: Date.now(), pages: [], partner: '', space: 'own' };
+  await saveAcc(env, acc);
+  await logAct(env, 'نظام', 'تسجيل جديد: ' + login);
+  return json({ ok: true, pending: acc.status === 'pending' });
 }
 
 /* ---------- النسخ الاحتياطي اليومي ---------- */
@@ -225,10 +304,12 @@ export default {
 
     try {
       if (p === '/api/login' && request.method === 'POST') return await login(request, env);
+      if (p === '/api/signup' && request.method === 'GET') { await ensureSeed(env); const c = (await getCfg(env)).signup; return json({ open: !!c.open, approve: !!c.approve, note: c.open ? '' : (c.note || '') }); }
+      if (p === '/api/signup' && request.method === 'POST') return await signup(request, env);
 
       if (p === '/api/me' && request.method === 'GET') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
-        return json({ ok: true, me: await getProfile(env, uidOf(request)), now: Date.now() });
+        if (!(await authed(request, env))) return deny(request);
+        return json({ ok: true, me: await getProfile(env, uidOf(request)), policy: policyFor(accOf(request), await getCfg(env)), now: Date.now() });
       }
 
       if (p === '/api/logout' && request.method === 'POST') {
@@ -239,22 +320,23 @@ export default {
 
       /* ---------- حالة التطبيق (المرحلة 2ب) ---------- */
       if (p === '/api/state' && request.method === 'GET') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
-        const rs = await env.DB.prepare("SELECT k, v, u FROM kv WHERE k NOT LIKE 'rt\\_%' ESCAPE '\\' AND k NOT LIKE 'ses\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'msg\\_%' ESCAPE '\\' AND k NOT LIKE 'seen\\_%' ESCAPE '\\' AND k NOT LIKE 'typ\\_%' ESCAPE '\\' AND k NOT LIKE 'pres\\_%' ESCAPE '\\' AND k NOT LIKE 'sub\\_%' ESCAPE '\\'").all();
+        if (!(await authed(request, env))) return deny(request);
+        const ns = nsOf(request);
+        const rs = ns
+          ? await env.DB.prepare("SELECT k, v, u FROM kv WHERE k LIKE ? ESCAPE '\\' AND k NOT LIKE ? ESCAPE '\\'").bind(ns.replace(/_/g, '\\_') + '%', ns.replace(/_/g, '\\_') + 'rt\\_%').all()
+          : await env.DB.prepare("SELECT k, v, u FROM kv WHERE k NOT LIKE 'rt\\_%' ESCAPE '\\' AND k NOT LIKE 'ses\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'msg\\_%' ESCAPE '\\' AND k NOT LIKE 'seen\\_%' ESCAPE '\\' AND k NOT LIKE 'typ\\_%' ESCAPE '\\' AND k NOT LIKE 'pres\\_%' ESCAPE '\\' AND k NOT LIKE 'sub\\_%' ESCAPE '\\' AND k NOT LIKE 'acc\\_%' ESCAPE '\\' AND k NOT LIKE 'sys\\_%' ESCAPE '\\' AND k NOT LIKE 'ns\\_%' ESCAPE '\\'").all();
         const out = {};
-        for (const r of rs.results) out[r.k] = { v: r.v, u: r.u };
+        for (const r of rs.results) out[ns ? r.k.slice(ns.length) : r.k] = { v: r.v, u: r.u };
         return json(out);
       }
 
-
-
       if (p === '/api/push/key' && request.method === 'GET') return json({ key: VAPID.pub });
       if (p === '/api/push' && request.method === 'POST') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
         const uid = uidOf(request);
         if (typeof b.fcm === 'string' && b.fcm.length >= 40 && b.fcm.length <= 400 && /^[A-Za-z0-9_:\-.]+$/.test(b.fcm)) {
-          await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(b.fcm)).slice(0, 24), JSON.stringify({ fcm: b.fcm }), Date.now()).run();
+          await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(b.fcm)).slice(0, 24), JSON.stringify({ fcm: b.fcm, ch: (b.ch && typeof b.ch === 'object') ? Object.fromEntries(['msg', 'ping', 'touch'].filter(k => typeof b.ch[k] === 'string' && /^[a-z0-9_]{3,40}$/.test(b.ch[k])).map(k => [k, b.ch[k]])) : {} }), Date.now()).run();
           return json({ ok: true });
         }
         if (b.off) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('sub_' + uid + '_' + (await sha256(String(b.off))).slice(0, 24)).run(); return json({ ok: true }); }
@@ -267,19 +349,21 @@ export default {
 
       /* ---------- الأشخاص والدردشة الحقيقية ---------- */
       if (p === '/api/people' && request.method === 'GET') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
-        const out = {}; for (const id of Object.keys(USERS)) out[id] = await getProfile(env, id);
-        return json({ people: out, me: uidOf(request), now: Date.now() });
+        if (!(await authed(request, env))) return deny(request);
+        const out = {}, me = uidOf(request), pt = await partnerOf(env, me);
+        out[me] = await getProfile(env, me); if (pt) out[pt] = await getProfile(env, pt);
+        return json({ people: out, me, partner: pt, now: Date.now() });
       }
       if (p === '/api/profile' && request.method === 'POST') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request, 400000); } catch { return json({ error: 'bad_request' }, 400); }
         const uid = uidOf(request), cur = await getProfile(env, uid), n = { ...cur };
         const str = (x, max) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
         if ('name' in b) { n.name = str(b.name, 24) || cur.name; }
         if ('bio' in b) n.bio = str(b.bio, 120);
         if ('gender' in b) n.gender = ['f', 'm'].includes(b.gender) ? b.gender : '';
-        if ('age' in b) { const a = Math.floor(Number(b.age)); n.age = a >= 10 && a <= 100 ? a : 0; }
+        if ('birth' in b) { if (!validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); const ac = await getAcc(env, uid); ac.birth = String(b.birth); await saveAcc(env, ac); }
+        else if ('age' in b) { const a = Math.floor(Number(b.age)); n.age = a >= 10 && a <= 100 ? a : 0; }
         if ('theme' in b) n.theme = str(b.theme, 16);
         if ('photo' in b) {
           if (b.photo === '') n.photo = '';
@@ -287,23 +371,26 @@ export default {
           else return json({ error: 'bad_photo' }, 400);
         }
         if (b.done === true) n.done = true;
-        delete n.id; delete n.u;
+        delete n.id; delete n.u; delete n.login; delete n.role; delete n.created; delete n.birth;
         await putProfile(env, uid, n);
         return json({ ok: true, me: await getProfile(env, uid) });
       }
 
       if (p === '/api/msg' && request.method === 'POST') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
-        let b; try { b = await readBody(request, 260000); } catch { return json({ error: 'bad_request' }, 400); }
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request, 620000); } catch { return json({ error: 'bad_request' }, 400); }
         const uid = uidOf(request), t = Date.now();
         const room = b.room === 'cine' ? 'cine' : 'main';
+        { const lk = await pageLocked(env, request, 'pchat'); if (lk) return json({ error: 'page_locked', note: lk.n }, 403); }
+        const pt = await partnerOf(env, uid), myPk = pt ? pairKey(uid, pt) : '';
         if (b.del || b.react !== undefined) {                      // حذف رسالتي أو تفاعل على أي رسالة
           const id = String(b.del || b.id || '');
           if (!/^msg_\d{13}_[a-z0-9]{4}$/.test(id)) return json({ error: 'bad_request' }, 400);
           const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(id).first();
           if (!r) return json({ error: 'not_found' }, 404);
           let m = {}; try { m = JSON.parse(r.v); } catch (e) {}
-          if (b.del) { if (m.from !== uid) return json({ error: 'forbidden' }, 403); m = { id, from: uid, t: m.t, room: m.room, del: 1 }; }
+          if (!msgVisible(m, myPk)) return json({ error: 'forbidden' }, 403);
+          if (b.del) { if (m.from !== uid) return json({ error: 'forbidden' }, 403); m = { id, from: uid, t: m.t, room: m.room, pk: m.pk, del: 1 }; }
           else { m.r = m.r || {}; const e = String(b.react || '').slice(0, 8); if (e) m.r[uid] = e; else delete m.r[uid]; }
           await env.DB.prepare('UPDATE kv SET v = ?, u = ? WHERE k = ?').bind(JSON.stringify(m), t, id).run();
           return json({ ok: true });
@@ -311,32 +398,46 @@ export default {
         const text = String(b.text == null ? '' : b.text).slice(0, 2000);
         let img = '';
         if (b.img) { if (typeof b.img === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img) && b.img.length <= 220000) img = b.img; else return json({ error: 'bad_photo' }, 400); }
-        if (!text.trim() && !img) return json({ error: 'empty' }, 400);
+        let aud = '', dur = 0;
+        if (b.aud) { if (typeof b.aud === 'string' && /^data:audio\/(webm|ogg|mp4|mpeg|aac|x-m4a|wav)(;codecs=[a-z0-9.,]+)?;base64,[A-Za-z0-9+/=]+$/.test(b.aud) && b.aud.length <= 560000) { aud = b.aud; dur = Math.max(0, Math.min(180, Math.round(Number(b.dur) || 0))); } else return json({ error: 'bad_audio' }, 400); }
+        if (!text.trim() && !img && !aud) return json({ error: 'empty' }, 400);
+        if (!myPk) return json({ error: 'no_partner' }, 403);
         const id = 'msg_' + String(t).padStart(13, '0') + '_' + randHex(2).slice(0, 4);
         const rep = /^msg_\d{13}_[a-z0-9]{4}$/.test(b.reply || '') ? b.reply : '';
-        const m = { id, from: uid, t, room, text, ...(img ? { img } : {}), ...(rep ? { reply: rep } : {}) };
+        const m = { id, from: uid, t, room, pk: myPk, text, ...(img ? { img } : {}), ...(aud ? { aud, dur } : {}), ...(rep ? { reply: rep } : {}) };
         await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?)').bind(id, JSON.stringify(m), t).run();
-        if (room === 'main') { const me = await getProfile(env, uid); await bg(pushTo(env, otherOf(uid), { kind: 'msg', title: me.name, body: text ? text.slice(0, 90) : '📷 صورة', go: 'pchat' })); }
+        if (room === 'main') { const me = await getProfile(env, uid); await bg(pushTo(env, pt, { kind: 'msg', title: me.name, body: text ? text.slice(0, 90) : aud ? '🎤 رسالة صوتية' : '📷 صورة', go: 'pchat' })); }
         return json({ ok: true, id, t });
       }
       if (p === '/api/msgs' && request.method === 'GET') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        if (!(await authed(request, env))) return deny(request);
+        { const lk = await pageLocked(env, request, 'pchat'); if (lk) return json({ error: 'page_locked', note: lk.n }, 403); }
         const since = Number(url.searchParams.get('since')) || 0;
         const room = url.searchParams.get('room') === 'cine' ? 'cine' : 'main';
+        const me0 = uidOf(request), pt0 = await partnerOf(env, me0), myPk = pt0 ? pairKey(me0, pt0) : '';
         const lim = Math.min(300, Number(url.searchParams.get('limit')) || 120);
         let rs;
         if (since) rs = await env.DB.prepare("SELECT v, u FROM kv WHERE k LIKE 'msg\\_%' ESCAPE '\\' AND u > ? ORDER BY u LIMIT 300").bind(since).all();
         else rs = await env.DB.prepare("SELECT v, u FROM kv WHERE k LIKE 'msg\\_%' ESCAPE '\\' ORDER BY u DESC LIMIT ?").bind(lim * 2).all();
         const items = [];
-        for (const r of rs.results) { try { const m = JSON.parse(r.v); if (m.room === room) items.push({ ...m, u: r.u }); } catch (e) {} }
+        for (const r of rs.results) { try { const m = JSON.parse(r.v); if (m.room === room && msgVisible(m, myPk)) { if (m.aud) m.aud = 1; items.push({ ...m, u: r.u }); } } catch (e) {} }
         if (!since) items.reverse();
         const ks = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'seen\\_%' ESCAPE '\\' OR k LIKE 'typ\\_%' ESCAPE '\\' OR k LIKE 'pres\\_%' ESCAPE '\\'").all();
         const seen = {}, typing = {}, pres = {};
-        for (const r of ks.results) { if (r.k.startsWith('seen_')) seen[r.k.slice(5)] = Number(r.v) || 0; else if (r.k.startsWith('pres_')) pres[r.k.slice(5)] = Number(r.v) || 0; else typing[r.k.slice(4)] = Number(r.v) || 0; }
+        for (const r of ks.results) { const who = r.k.slice(r.k.indexOf('_') + 1); if (who !== me0 && who !== pt0) continue; if (r.k.startsWith('seen_')) seen[who] = Number(r.v) || 0; else if (r.k.startsWith('pres_')) pres[who] = Number(r.v) || 0; else typing[who] = Number(r.v) || 0; }
         return json({ items: items.slice(-lim), seen, typing, pres, now: Date.now(), me: uidOf(request) });
       }
+      if (p === '/api/aud' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const id = url.searchParams.get('id') || '';
+        if (!/^msg_\d{13}_[a-z0-9]{4}$/.test(id)) return json({ error: 'bad_request' }, 400);
+        const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(id).first();
+        let m = {}; try { m = JSON.parse(r ? r.v : '{}'); } catch (e) {}
+        { const me1 = uidOf(request), pt1 = await partnerOf(env, me1); if (!msgVisible(m, pt1 ? pairKey(me1, pt1) : '')) return json({ error: 'not_found' }, 404); }
+        return m.aud ? json({ aud: m.aud }) : json({ error: 'not_found' }, 404);
+      }
       if (p === '/api/seen' && request.method === 'POST') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
         const uid = uidOf(request), key = (b.pres ? 'pres_' : b.typing ? 'typ_' : 'seen_') + uid;
         const v = (b.typing || b.pres) ? Date.now() : Math.min(Number(b.t) || 0, Date.now());
@@ -346,24 +447,28 @@ export default {
 
       /* ---------- قنوات اللحظة الحيّة: سينما، لمسة، رسم (مفاتيح rt_*) ---------- */
       if (p === '/api/rt' && request.method === 'GET') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        if (!(await authed(request, env))) return deny(request);
         const keys = (url.searchParams.get('k') || '').split(',').filter(x => /^rt_[A-Za-z0-9_]{1,40}$/.test(x)).slice(0, 8);
-        const out = {};
-        for (const k of keys) { const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind(k).first(); if (r) out[k] = { v: r.v, u: r.u }; }
+        const out = {}, ns = nsOf(request);
+        for (const k of keys) { const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind(ns + k).first(); if (r) out[k] = { v: r.v, u: r.u }; }
         return json({ now: Date.now(), items: out });
       }
 
       /* ---------- الملفات: صور وأغاني وأصوات (المرحلة 2ج) ---------- */
       if (p === '/api/blobs' && request.method === 'GET') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        if (!(await authed(request, env))) return deny(request);
         const since = Number(url.searchParams.get('since')) || 0;
-        const rs = await env.DB.prepare('SELECT s, k, size, u, d FROM blobs WHERE u >= ? ORDER BY u LIMIT 5000').bind(since).all();
-        return json({ items: rs.results, now: Date.now() });
+        const ns = nsOf(request);
+        const rs = ns
+          ? await env.DB.prepare("SELECT s, k, size, u, d FROM blobs WHERE u >= ? AND k LIKE ? ESCAPE '\\' ORDER BY u LIMIT 5000").bind(since, ns.replace(/_/g, '\\_') + '%').all()
+          : await env.DB.prepare("SELECT s, k, size, u, d FROM blobs WHERE u >= ? AND k NOT LIKE 'ns\\_%' ESCAPE '\\' ORDER BY u LIMIT 5000").bind(since).all();
+        return json({ items: rs.results.map(r => ns ? { ...r, k: r.k.slice(ns.length) } : r), now: Date.now() });
       }
       if (p === '/api/blob') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
-        const s = url.searchParams.get('s') || '', k = url.searchParams.get('k') || '';
-        if (!BLOB_STORES.has(s) || k.length < 1 || k.length > 300) return json({ error: 'bad_request' }, 400);
+        if (!(await authed(request, env))) return deny(request);
+        const s = url.searchParams.get('s') || '', k0 = url.searchParams.get('k') || '';
+        if (!BLOB_STORES.has(s) || k0.length < 1 || k0.length > 300) return json({ error: 'bad_request' }, 400);
+        const k = nsOf(request) + k0;
 
         if (request.method === 'PUT') {
           const cl = Number(request.headers.get('content-length')) || 0;
@@ -391,9 +496,132 @@ export default {
         }
       }
 
+      /* ---------- كلمة المرور الشخصية ---------- */
+      if (p === '/api/password' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const a = accOf(request), np = String(b.new || '');
+        if (np.length < 6 || np.length > 60) return json({ error: 'bad_pass' }, 400);
+        if (!safeEq(await pbk(String(b.old || ''), a.salt), a.hash)) return json({ error: 'wrong_old' }, 403);
+        a.salt = randHex(16); a.hash = await pbk(np, a.salt); await saveAcc(env, a);
+        return json({ ok: true });
+      }
+
+      /* ---------- لوحة المسؤول ---------- */
+      if (p.startsWith('/api/admin/')) {
+        if (!(await authed(request, env))) return deny(request);
+        if (!isAdmin(request)) return json({ error: 'forbidden' }, 403);
+        const me = accOf(request), str = (x, n) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+        const revoke = async uid => {
+          await env.DB.prepare("DELETE FROM sessions WHERE token_hash IN (SELECT substr(k, 5) FROM kv WHERE k LIKE 'ses\\_%' ESCAPE '\\' AND v = ?)").bind(uid).run();
+          await env.DB.prepare("DELETE FROM kv WHERE k LIKE 'ses\\_%' ESCAPE '\\' AND v = ?").bind(uid).run();
+        };
+        if (p === '/api/admin/overview' && request.method === 'GET') {
+          const all = await listAccs(env), t = Date.now(), c = { total: all.length, active: 0, pending: 0, disabled: 0, suspended: 0, banned: 0, admins: 0, online: 0 };
+          const pr = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'pres\\_%' ESCAPE '\\'").all(), pres = {};
+          for (const r of pr.results) pres[r.k.slice(5)] = Number(r.v) || 0;
+          for (const a of all) { c[effStatus(a)]++; if (a.role === 'admin') c.admins++; if (t - (pres[a.id] || 0) < 120000) c.online++; }
+          return json({ counts: c, cfg: await getCfg(env), log: await kvGet(env, 'sys_log', []), now: t });
+        }
+        if (p === '/api/admin/users' && request.method === 'GET') {
+          const q = (url.searchParams.get('q') || '').trim().toLowerCase(), st = url.searchParams.get('status') || '';
+          let all = await listAccs(env);
+          const prs = {}; (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'usr\\_%' ESCAPE '\\'").all()).results.forEach(r => { try { prs[r.k.slice(4)] = JSON.parse(r.v); } catch (e) { } });
+          const pr = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'pres\\_%' ESCAPE '\\'").all(), pres = {};
+          for (const r of pr.results) pres[r.k.slice(5)] = Number(r.v) || 0;
+          all = all.map(a => { const x = pubAcc(a), pf = prs[a.id] || {}; return { ...x, name: pf.name || a.name, bio: pf.bio || '', gender: pf.gender || '', hasPhoto: !!pf.photo, age: ageOf(a.birth), seen: pres[a.id] || 0 }; });
+          if (st && STATUSES.includes(st)) all = all.filter(a => a.status === st);
+          if (q) all = all.filter(a => (a.login + ' ' + a.name + ' ' + a.id).toLowerCase().includes(q));
+          all.sort((a, b) => (b.created || 0) - (a.created || 0));
+          return json({ users: all.slice(0, 300), total: all.length, now: Date.now() });
+        }
+        if (p === '/api/admin/config' && request.method === 'POST') {
+          let b; try { b = await readBody(request, 8000); } catch { return json({ error: 'bad_request' }, 400); }
+          const cfg = await getCfg(env);
+          if (b.signup && typeof b.signup === 'object') { const g = b.signup; if ('open' in g) cfg.signup.open = !!g.open; if ('approve' in g) cfg.signup.approve = !!g.approve; if ('note' in g) cfg.signup.note = str(g.note, 160); }
+          if (b.pages && typeof b.pages === 'object') for (const [id, v] of Object.entries(b.pages)) {
+            if (!PAGE_IDS.includes(id)) continue;
+            if (!v || !['suspended', 'hidden'].includes(v.mode)) delete cfg.pages[id]; else cfg.pages[id] = { mode: v.mode, note: str(v.note, 160) };
+          }
+          await kvPut(env, 'sys_cfg', cfg);
+          await logAct(env, me.login, 'تعديل إعدادات الموقع');
+          return json({ ok: true, cfg });
+        }
+        if (p === '/api/admin/user' && request.method === 'POST') {
+          let b; try { b = await readBody(request, 8000); } catch { return json({ error: 'bad_request' }, 400); }
+          const act = String(b.act || ''), all = await listAccs(env);
+          if (act === 'create') {
+            const name = str(b.name, 24), login = str(b.login, 20).toLowerCase(), pass = String(b.pass || '');
+            if (name.length < 2) return json({ error: 'bad_name' }, 400);
+            if (!/^[a-z][a-z0-9_]{1,19}$/.test(login)) return json({ error: 'bad_user' }, 400);
+            if (pass.length < 4 || pass.length > 60) return json({ error: 'bad_pass' }, 400);
+            if (b.birth && !validBirth(b.birth)) return json({ error: 'bad_birth' }, 400);
+            if (all.some(a => a.login === login)) return json({ error: 'user_taken' }, 409);
+            const id = 'u' + randHex(4), salt = randHex(16);
+            const acc = { id, login, name, birth: b.birth || '', salt, hash: await pbk(pass, salt), role: b.role === 'admin' ? 'admin' : 'user', status: 'active', note: '', created: Date.now(), pages: [], partner: '', space: b.space === 'shared' ? 'shared' : 'own' };
+            await saveAcc(env, acc); await logAct(env, me.login, 'إنشاء حساب ' + login);
+            return json({ ok: true, user: pubAcc(acc) });
+          }
+          const a = all.find(x => x.id === b.id);
+          if (!a) return json({ error: 'not_found' }, 404);
+          const self = a.id === me.id, adminsLeft = all.filter(x => x.role === 'admin' && effStatus(x) === 'active' && x.id !== a.id).length;
+          if (act === 'edit') {
+            if ('name' in b) { const n = str(b.name, 24); if (n.length < 2) return json({ error: 'bad_name' }, 400); a.name = n; }
+            if ('login' in b) { const l = str(b.login, 20).toLowerCase(); if (!/^[a-z][a-z0-9_]{1,19}$/.test(l)) return json({ error: 'bad_user' }, 400); if (all.some(x => x.login === l && x.id !== a.id)) return json({ error: 'user_taken' }, 409); a.login = l; }
+            if ('birth' in b) { if (b.birth && !validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); a.birth = b.birth || ''; }
+            if ('role' in b) { const r = b.role === 'admin' ? 'admin' : 'user'; if (r !== 'admin' && a.role === 'admin' && adminsLeft < 1) return json({ error: 'last_admin' }, 400); a.role = r; }
+            if ('space' in b) a.space = b.space === 'shared' ? 'shared' : 'own';
+            if ('partner' in b) {
+              const np = b.partner ? all.find(x => x.id === b.partner && x.id !== a.id) : null;
+              if (b.partner && !np) return json({ error: 'bad_partner' }, 400);
+              for (const x of all) if (x.id !== a.id && x.partner === a.id) { x.partner = ''; await saveAcc(env, x); }
+              if (a.partner) { const old = all.find(x => x.id === a.partner); if (old && old.partner === a.id) { old.partner = ''; await saveAcc(env, old); } }
+              a.partner = np ? np.id : '';
+              if (np) { if (np.partner && np.partner !== a.id) { const o2 = all.find(x => x.id === np.partner); if (o2 && o2.partner === np.id) { o2.partner = ''; await saveAcc(env, o2); } } np.partner = a.id; await saveAcc(env, np); }
+            }
+            await saveAcc(env, a);
+            if ('bio' in b || 'gender' in b || b.clearPhoto) {
+              const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind('usr_' + a.id).first(); let pf = {}; try { pf = r ? JSON.parse(r.v) : {}; } catch (e) { }
+              if ('bio' in b) pf.bio = str(b.bio, 120); if ('gender' in b) pf.gender = ['f', 'm'].includes(b.gender) ? b.gender : ''; if (b.clearPhoto) pf.photo = '';
+              await putProfile(env, a.id, pf);
+            }
+            await logAct(env, me.login, 'تعديل بيانات ' + a.login);
+          } else if (act === 'pass') {
+            const np = String(b.pass || ''); if (np.length < 4 || np.length > 60) return json({ error: 'bad_pass' }, 400);
+            a.salt = randHex(16); a.hash = await pbk(np, a.salt); await saveAcc(env, a); if (!self) await revoke(a.id);
+            await logAct(env, me.login, 'تغيير كلمة سر ' + a.login);
+          } else if (act === 'status') {
+            const st = String(b.status || '');
+            if (!STATUSES.includes(st)) return json({ error: 'bad_status' }, 400);
+            if (st !== 'active' && self) return json({ error: 'self' }, 400);
+            if (st !== 'active' && a.role === 'admin' && adminsLeft < 1) return json({ error: 'last_admin' }, 400);
+            a.status = st; a.note = str(b.note, 160); a.until = 0;
+            if (st === 'suspended') { const h = Math.max(1, Math.min(24 * 365, Number(b.hours) || 24)); a.until = Date.now() + h * 3600 * 1000; }
+            await saveAcc(env, a);
+            await logAct(env, me.login, 'حالة ' + a.login + ' ← ' + st + (a.note ? ' (' + a.note + ')' : ''));
+          } else if (act === 'pages') {
+            a.pages = (Array.isArray(b.pages) ? b.pages : []).filter(x => PAGE_IDS.includes(x)); a.charOff = !!b.charOff;
+            await saveAcc(env, a); await logAct(env, me.login, 'صلاحيات صفحات ' + a.login);
+          } else if (act === 'kick') {
+            await revoke(a.id); await logAct(env, me.login, 'إخراج ' + a.login + ' من كل الأجهزة');
+          } else if (act === 'delete') {
+            if (self) return json({ error: 'self' }, 400);
+            if (a.role === 'admin' && adminsLeft < 1) return json({ error: 'last_admin' }, 400);
+            await revoke(a.id);
+            for (const x of all) if (x.partner === a.id) { x.partner = ''; await saveAcc(env, x); }
+            await env.DB.prepare("DELETE FROM kv WHERE k = ? OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\'").bind('acc_' + a.id, 'usr_' + a.id, 'sub\\_' + a.id + '\\_%', 'ns\\_' + a.id + '\\_%', '%\\_' + a.id).run();
+            await logAct(env, me.login, 'حذف حساب ' + a.login);
+            return json({ ok: true, deleted: true });
+          } else return json({ error: 'bad_request' }, 400);
+          const fresh = (await getAcc(env, a.id)) || a;
+          return json({ ok: true, user: pubAcc(fresh) });
+        }
+        return json({ error: 'not_found' }, 404);
+      }
+
       const m = /^\/api\/state\/([A-Za-z0-9_.-]{1,60})$/.exec(p);
       if (m && request.method === 'PUT') {
-        if (!(await authed(request, env))) return json({ error: 'unauthorized' }, 401);
+        if (!(await authed(request, env))) return deny(request);
         if (PRIVATE_KEY.test(m[1])) return json({ error: 'forbidden' }, 403);
         let body;
         try { body = await readBody(request, 1000000); } catch { return json({ error: 'bad_request' }, 400); }
@@ -406,11 +634,11 @@ export default {
         // الأحدث يفوز: لا يُستبدل المحفوظ إلا بقيمة أحدث أو مساوية
         await env.DB.prepare(
           'INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u WHERE excluded.u >= kv.u'
-        ).bind(m[1], v, u).run();
+        ).bind(nsOf(request) + m[1], v, u).run();
         if (m[1] === 'rt_ping' || m[1] === 'rt_touch') {
           const uid = uidOf(request), me = await getProfile(env, uid); let msg = '';
           try { msg = String(JSON.parse(v).msg || '').slice(0, 90); } catch (e) { }
-          await bg(pushTo(env, otherOf(uid), m[1] === 'rt_ping' ? { kind: 'ping', title: me.name + ' يفكر فيك 💭', body: msg || 'يفكر فيك الآن', go: 'home' } : { kind: 'touch', title: me.name + ' لمسك 💓', body: 'لمسة عن بُعد', go: 'home' }));
+          await bg(pushTo(env, await partnerOf(env, uid), m[1] === 'rt_ping' ? { kind: 'ping', title: me.name + ' يفكر فيك 💭', body: msg || 'يفكر فيك الآن', go: 'home' } : { kind: 'touch', title: me.name + ' لمسك 💓', body: 'لمسة عن بُعد', go: 'home' }));
         }
         return json({ ok: true });
       }

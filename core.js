@@ -190,19 +190,80 @@ function applyCfg() {
 const TOKEN_KEY = 'lana_token';
 function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
 function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
-function showBlocked(msg) {
-  const h = document.querySelector('#blocked h1');
-  if (h) h.textContent = msg || 'تم تعطيل التطبيق';
+const BL_T = { disabled: ['⏸', 'تم تعطيل حسابك'], suspended: ['⏱', 'حسابك محظور مؤقتًا'], banned: ['⛔', 'تم حظر حسابك نهائيًا'], pending: ['⏳', 'حسابك بانتظار موافقة المسؤول'] };
+function showBlocked(info) {
+  info = typeof info === 'string' ? { note: info } : (info || {});
+  const t = BL_T[info.status] || ['⛔', 'تم تعطيل التطبيق'];
+  $('blIc').textContent = t[0]; $('blT').textContent = t[1];
+  $('blN').textContent = info.note ? 'الملاحظة: ' + info.note : '';
+  $('blU').textContent = info.status === 'suspended' && info.until ? 'ينتهي الحظر: ' + new Date(info.until).toLocaleString(LOC, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
   $('blocked').classList.add('show');
 }
+let blockedOn = false;
+function onAccountBlocked(info) {
+  if (blockedOn) return; blockedOn = true;
+  try { stopCelebration(); stopSpeaking(); pausePlayer(); } catch (e) {}
+  setToken(''); try { localStorage.removeItem('lana_me'); } catch (e) {}
+  document.body.classList.remove('in', 'chk'); document.documentElement.classList.remove('pre');
+  showBlocked(info);
+}
+(function () {                                   // أي رد 403 «blocked» من السيرفر يُظهر شاشة الحظر فورًا
+  const of = window.fetch.bind(window);
+  window.fetch = async function (...a) {
+    const r = await of(...a);
+    try {
+      const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+      if (r.status === 403 && u.indexOf('/api/') >= 0 && u.indexOf('/api/login') < 0) r.clone().json().then(j => { if (j && j.error === 'blocked') onAccountBlocked(j); }).catch(() => {});
+    } catch (e) {}
+    return r;
+  };
+})();
 const cachedMe = () => { try { return JSON.parse(localStorage.getItem('lana_me') || 'null'); } catch (e) { return null; } };
+/* ===== سياسة الصفحات (إيقاف/حجب) ===== */
+const ASAL_PAGES = ['kidroom', 'kidalbum', 'asalgarden'];
+const acct = (() => {
+  let pol = store.get('lana_policy', {});
+  const st = document.createElement('style'); document.head.appendChild(st);
+  const lock = name => pol[name] || (ASAL_PAGES.includes(name) ? pol.asal : null) || null;
+  const grp = id => id === 'asal' ? ASAL_PAGES : [id];
+  const isAdmin = () => ((cachedMe() || {}).role === 'admin');
+  let el = null;
+  function show(name, L) {
+    if (el) el.remove(); el = document.createElement('div'); el.id = 'pgLock';
+    const ic = L.m === 'suspended' ? '⏸' : L.m === 'hidden' ? '🙈' : '🚫', t = L.m === 'suspended' ? 'هذه الصفحة موقوفة مؤقتًا' : L.m === 'hidden' ? 'هذه الصفحة غير متاحة' : 'هذه الصفحة محجوبة عن حسابك';
+    el.innerHTML = `<div class="glass pgl-box"><div class="pgl-i">${ic}</div><h3>${t}</h3>${L.n ? `<p>${esc(L.n)}</p>` : ''}<button type="button" class="btn" id="pglOk">حسنًا</button></div>`;
+    document.body.appendChild(el); el.onclick = e => { if (e.target === el || e.target.id === 'pglOk') { el.remove(); el = null; } };
+  }
+  function apply() {
+    const hide = [];
+    for (const [id, v] of Object.entries(pol)) if (v.m === 'hidden' || id === 'asal') grp(id).forEach(g => hide.push('[data-go="' + g + '"]'));
+    st.textContent = (hide.length ? hide.join(',') + '{display:none!important}' : '');
+    document.body.classList.toggle('pl-asal', !!pol.asal);
+    const cur = (document.querySelector('.view.on') || {}).id; const name = cur ? cur.slice(2) : '';
+    if (name && name !== 'home' && lock(name)) { go('home'); }
+  }
+  function paint() {
+    const b = $('adminBtn'); if (!b) return;
+    let on = false; try { on = isAdmin() && localStorage.getItem('lana_admin_btn') !== '0' && document.body.classList.contains('in'); } catch (e) {}
+    b.hidden = !on;
+  }
+  function setPolicy(p) { if (!p || typeof p !== 'object') return; pol = p; store.set('lana_policy', pol); apply(); }
+  async function refresh() {
+    if (!isIn() || !getToken() || document.hidden) return;
+    try { const r = await fetch('/api/me', { headers: { authorization: 'Bearer ' + getToken() } }); if (r.ok) { const d = await r.json(); if (d.me) { try { localStorage.setItem('lana_me', JSON.stringify(d.me)); } catch (e) {} if (window.people) people.setMe(d.me); } setPolicy(d.policy || {}); } } catch (e) {}
+  }
+  setInterval(refresh, 45000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  return { lock, show, apply, paint, setPolicy, refresh, isAdmin };
+})();
 function enterApp(me) {
   try { if (window.people) people.setMe(me || cachedMe()); } catch (e) {}
   document.body.classList.add('in'); go('home'); petals.sync();
+  try { acct.apply(); acct.paint(); } catch (e) {}
   try { if (window.people) people.afterEnter(); } catch (e) {}
+  try { if (acct.isAdmin() && localStorage.getItem('lana_admin_auto') === '1') go('admin'); } catch (e) {}
 }
 function lgErr(msg) {
-  const f = $('lgForm'); $('lgErr').textContent = msg || '';
+  const f = $('lgForm'); $('lgErr').textContent = msg || ''; if (msg) $('lgOk').textContent = '';
   if (msg) { f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); }
 }
 let checking = false, lockTimer = 0;
@@ -225,6 +286,7 @@ $('lgForm').addEventListener('submit', async e => {
     if (r.ok) {
       const d = await r.json();
       setToken(d.token); try { localStorage.setItem('lana_me', JSON.stringify(d.me)); } catch (e) {}
+      try { acct.setPolicy(d.policy || {}); } catch (e) {}
       $('lgPass').value = '';
       try {
         if (window.lanaSync) {
@@ -236,6 +298,9 @@ $('lgForm').addEventListener('submit', async e => {
     } else if (r.status === 429) {
       let j = {}; try { j = await r.json(); } catch (e) {}
       lgLock(Math.max(5, j.retry || 60));
+    } else if (r.status === 403) {
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      if (j.error === 'blocked') { $('lgPass').value = ''; showBlocked(j); } else lgErr('غير مسموح');
     } else if (r.status === 401) {
       lgErr('اسم المستخدم أو كلمة المرور غير صحيحة'); $('lgPass').value = ''; $('lgPass').focus();
     } else lgErr('صار خلل بالسيرفر، جرّب بعد شوي');
@@ -245,24 +310,56 @@ $('lgForm').addEventListener('submit', async e => {
     checking = false; $('lgGo').classList.remove('busy'); $('lgGo').firstElementChild.textContent = 'دخول';
   }
 });
+/* ===== إنشاء حساب (يفعّله المسؤول) ===== */
+let SU = { open: false, note: '' };
+async function loadSignup() { try { const r = await fetch('/api/signup'); if (r.ok) SU = await r.json(); } catch (e) {} }
+function showSignup(on) { $('lgForm').hidden = on; $('suForm').hidden = !on; if (on) { $('suErr').textContent = ''; $('suName').focus(); } else $('lgUser').focus(); }
+$('lgSignBtn').onclick = async () => {
+  await loadSignup();
+  if (!SU.open) { lgErr('🔒 إنشاء الحسابات معطّل حاليًا' + (SU.note ? ' — ' + SU.note : '')); return; }
+  showSignup(true);
+};
+$('suBack').onclick = () => showSignup(false);
+$('suBirth').max = dayKey(new Date()).split('-').map((x, i) => i ? x.padStart(2, '0') : x).join('-');
+const SU_ERR = { signup_closed: 'إنشاء الحسابات معطّل حاليًا', bad_name: 'الاسم من حرفين إلى 24 حرفًا', bad_user: 'اسم المستخدم: 3 إلى 20 حرفًا إنجليزيًا أو أرقامًا أو _ ويبدأ بحرف', bad_birth: 'تاريخ الميلاد غير صالح (العمر من 10 إلى 100)', bad_pass: 'كلمة السر من 6 إلى 60 حرفًا', user_taken: 'اسم المستخدم محجوز، جرّب غيره', locked: 'محاولات كثيرة، جرّب بعد قليل' };
+let suBusy = false;
+$('suForm').addEventListener('submit', async e => {
+  e.preventDefault(); if (suBusy) return;
+  const err = m => { $('suErr').textContent = m || ''; };
+  const name = $('suName').value.trim(), user = $('suUser').value.trim().toLowerCase(), birth = $('suBirth').value, pass = $('suPass').value;
+  if (!name || !user || !birth || !pass) return err('عبّئ كل الحقول');
+  if (pass !== $('suPass2').value) return err('كلمتا السر غير متطابقتين');
+  suBusy = true; err(''); $('suGo').disabled = true;
+  try {
+    const r = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, user, birth, pass }) });
+    let j = {}; try { j = await r.json(); } catch (x) {}
+    if (r.ok) { showSignup(false); $('lgUser').value = user; $('lgPass').value = ''; $('suForm').reset(); lgErr(''); $('lgOk').textContent = j.pending ? '✅ تم إنشاء حسابك وهو بانتظار موافقة المسؤول' : '✅ تم إنشاء حسابك. سجّل دخولك الآن'; }
+    else err(SU_ERR[j.error] || 'تعذّر إنشاء الحساب، جرّب لاحقًا');
+  } catch (x) { err('ما كدرنا نوصل للسيرفر… تأكد من الإنترنت'); }
+  suBusy = false; $('suGo').disabled = false;
+});
+loadSignup();
+
 /* دخول تلقائي لو الجلسة صالحة */
 async function authBoot() {
   let resume = false;
   try { resume = sessionStorage.getItem('lana_resume') === '1'; sessionStorage.removeItem('lana_resume'); } catch (e) {}
-  if (!getToken()) return;
-  if (resume) { enterApp(cachedMe()); return; }
+  if (!getToken()) { document.documentElement.classList.remove('pre'); return; }
+  if (resume) { enterApp(cachedMe()); document.documentElement.classList.remove('pre'); return; }
   document.body.classList.add('chk');
   try {
     const r = await fetch('/api/me', { headers: { authorization: 'Bearer ' + getToken() } });
     if (r.ok) {
       const d = await r.json();
       try { localStorage.setItem('lana_me', JSON.stringify(d.me)); } catch (e) {}
+      try { acct.setPolicy(d.policy || {}); } catch (e) {}
       try { if (window.lanaSync) { const res = await lanaSync.pull(); if (res && res.changed) { await lanaSync.reload(); return; } } } catch (e) {}
       enterApp(d.me);
     } else if (r.status === 401) setToken('');
+    else if (r.status === 403) { /* شاشة الحظر تظهر من المعترض */ }
     else if (cachedMe()) enterApp(cachedMe());
   } catch (e) { if (cachedMe()) enterApp(cachedMe()); }
-  finally { document.body.classList.remove('chk'); }
+  finally { document.body.classList.remove('chk'); if (!blockedOn) document.documentElement.classList.remove('pre'); }
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -274,7 +371,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'ArrowRight') $('lbPrev').click(); else if (e.key === 'ArrowLeft') $('lbNext').click();
   }
 });
-$('blockedBack').onclick = () => { $('blocked').classList.remove('show'); };
+$('blockedBack').onclick = () => { setToken(''); try { localStorage.removeItem('lana_me'); } catch (e) {} location.reload(); };
 $('lockBtn').onclick = async () => {
   if (!confirm('تسجيل الخروج من هذا الجهاز؟')) return;
   stopCelebration(); stopSpeaking(); stopMic(true); pausePlayer(); closeLightbox();
@@ -284,12 +381,15 @@ $('lockBtn').onclick = async () => {
   location.reload();
 };
 $('meBtn').onclick = () => go('profile');
+$('adminBtn').onclick = () => go('admin');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
-const SUBS = ['profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const VIEWS = ['admin','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const SUBS = ['admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 function go(name) {
   if (!VIEWS.includes(name)) return;
+  if (name === 'admin' && !acct.isAdmin()) return;
+  { const L = acct.lock(name); if (L && name !== 'home') { acct.show(name, L); return; } }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
   document.querySelectorAll('#nav button').forEach(b => {
     const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && name === 'pchat') || (b.dataset.nav === 'more' && SUBS.includes(name));
@@ -318,6 +418,7 @@ function go(name) {
   if (name === 'cinema' && window.liveCinema) liveCinema.open();
   if (name === 'draw' && window.liveDraw) liveDraw.open();
   if (name === 'asalgarden' && window.asalGarden) asalGarden.open();
+  if (name === 'admin' && window.adminUI) adminUI.open();
   if (window.liveOnGo) liveOnGo(name);
   if (window.people && people.onGo) people.onGo(name);
 }

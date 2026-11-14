@@ -18,23 +18,23 @@
   const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 
   /* ---------------- الحالة ---------------- */
-  const P = { me: lsGet('lana_me', null), people: lsGet('lana_people', {}) };
+  const P = { me: lsGet('lana_me', null), people: lsGet('lana_people', {}), partner: lsGet('lana_partner', '') };
   const meId = () => (P.me && P.me.id) || '';
-  const otherId = () => Object.keys(P.people).find(x => x !== meId()) || (meId() === 'g1' ? 'm1' : 'g1');
-  const prof = uid => P.people[uid] || (uid === meId() && P.me) || { id: uid, name: uid === 'g1' ? 'غدير' : 'مصطفى', photo: '', gender: '' };
-  const otherName = () => prof(otherId()).name;
+  const otherId = () => P.partner || '';
+  const prof = uid => P.people[uid] || (uid === meId() && P.me) || { id: uid, name: uid === 'g1' ? 'غدير' : uid === 'm1' ? 'مصطفى' : '—', photo: '', gender: '' };
+  const otherName = () => otherId() ? prof(otherId()).name : 'لا يوجد شريك';
   function avatar(uid, cls) {
     const p = prof(uid);
     if (p.photo) return `<img class="pav ${cls || ''}" src="${p.photo}" alt="${esc(p.name)}">`;
     const ini = (p.name || '؟').trim().charAt(0);
     return `<span class="pav ini ${p.gender === 'm' ? 'gm' : 'gf'} ${cls || ''}" aria-label="${esc(p.name)}">${esc(ini)}</span>`;
   }
-  function setMe(me) { if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); }
+  function setMe(me) { if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); try { window.acct && acct.paint(); } catch (e) { } }
   function savePeople() { lsSet('lana_people', P.people); }
   async function loadPeople() {
     const { ok, j } = await api('/api/people');
     if (!ok || !j) return;
-    P.people = j.people; if (j.people[j.me]) { P.me = j.people[j.me]; lsSet('lana_me', P.me); }
+    P.people = j.people; P.partner = j.partner || ''; lsSet('lana_partner', P.partner); if (j.people[j.me]) { P.me = j.people[j.me]; lsSet('lana_me', P.me); }
     savePeople(); paintMe(); paintStatus(); if (curV() === 'profile') paintProfile();
   }
 
@@ -147,15 +147,31 @@
   /* ---------------- التطبيق: عامل الخدمة + إشعارات الدفع + التثبيت ---------------- */
   const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   let FCM_L = 0;
+  const chId = (k, s) => 'h_' + k + '_' + s;
+  const chMap = () => { const o = {}; for (const k in KINDS) o[k] = chId(k, NC.kinds[k].sound); return o; };
+  async function ensureChannels(PN) {
+    for (const k in KINDS) {
+      const s = NC.kinds[k].sound, o = { id: chId(k, s), name: KINDS[k].l + ' — ' + SOUNDS[s][0], description: 'إشعارات حكاية اثنين', importance: s === 'none' ? 2 : 5, visibility: 1, vibration: true, lights: true };
+      if (s !== 'none') o.sound = 'snd_' + s + '.wav';
+      try { await PN.createChannel(o); } catch (e) { }
+    }
+  }
+  async function fcmSync() {                      // بعد تغيير الصوت: أنشئ القناة وأخبر السيرفر
+    try {
+      const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications, t = lsGet('lana_fcm', ''); if (!PN || !t) return;
+      await ensureChannels(PN); await post('/api/push', { fcm: t, ch: chMap() });
+    } catch (e) { }
+  }
   async function fcmInit() {
     try {
       const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications; if (!PN) return false;
       let pr = await PN.checkPermissions(); if (pr.receive !== 'granted') pr = await PN.requestPermissions();
       if (pr.receive !== 'granted') return false;
       try { await PN.createChannel({ id: 'hekaya', name: 'الرسائل واللمسات', description: 'إشعارات حكاية اثنين', importance: 5, visibility: 1, vibration: true, lights: true }); } catch (e) { }
+      await ensureChannels(PN);
       if (!FCM_L) {
         FCM_L = 1;
-        PN.addListener('registration', async t => { lsSet('lana_fcm', t.value); const { ok } = await post('/api/push', { fcm: t.value }); lsSet('lana_pushed', !!ok); if (curV() === 'profile') paintProfile(); });
+        PN.addListener('registration', async t => { lsSet('lana_fcm', t.value); const { ok } = await post('/api/push', { fcm: t.value, ch: chMap() }); lsSet('lana_pushed', !!ok); if (curV() === 'profile') paintProfile(); });
         PN.addListener('registrationError', () => lsSet('lana_pushed', false));
         PN.addListener('pushNotificationActionPerformed', a => { const d = a && a.notification && a.notification.data; if (d && d.go) setTimeout(() => window.go(d.go), 150); });
       }
@@ -230,12 +246,13 @@
     const mine = fresh.filter(m => m.from !== meId()); if (!mine.length) return;
     const last = mine[mine.length - 1], watching = curV() === 'pchat' && !document.hidden;
     if (watching) { playSound('pop', NC.vol * .4); return; }
-    fire('msg', { title: otherName(), body: last.text ? last.text.slice(0, 90) : '📷 صورة', go: 'pchat', uid: last.from });
+    fire('msg', { title: otherName(), body: last.text ? last.text.slice(0, 90) : last.aud ? '🎤 رسالة صوتية' : '📷 صورة', go: 'pchat', uid: last.from });
   };
 
   /* ---------------- حالة الاتصال ---------------- */
   function statusText() {
     const o = otherId(), now = MAIN.srvNow();
+    if (!o) return ['غير مرتبط بشريك', ''];
     if ((MAIN.typing[o] || 0) > now - 4500) return ['يكتب الآن…', 'typ'];
     const p = MAIN.pres[o] || 0; if (!p) return ['غير متصل', ''];
     if (now - p < 55000) return ['متصل الآن', 'on'];
@@ -299,9 +316,11 @@
       </header>
       <div class="log pc-log" id="pcLog" aria-live="polite"></div>
       <button type="button" class="pc-down" id="pcDown" hidden>⬇</button>
+      <div class="pc-rec" id="pcRec" hidden><button type="button" id="pcRecX" aria-label="إلغاء التسجيل">🗑</button><i class="rec-dot"></i><b id="pcRecT">0:00</b><span class="rec-lvl"><i id="pcRecL"></i></span><button type="button" class="btn send" id="pcRecOk" aria-label="إرسال التسجيل"><svg class="i flip"><use href="#i-send"/></svg></button></div>
       <div class="pc-reply" id="pcReply" hidden><span id="pcReplyT"></span><button type="button" id="pcReplyX" aria-label="إلغاء الرد">✕</button></div>
       <form class="composer pc-comp" id="pcForm" autocomplete="off">
         <button type="button" class="pc-att" id="pcImg" aria-label="إرسال صورة">📷</button>
+        <button type="button" class="pc-att" id="pcMic" aria-label="تسجيل رسالة صوتية">🎤</button>
         <textarea id="pcIn" rows="1" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea>
         <button type="submit" class="btn send" id="pcSend" aria-label="إرسال"><svg class="i flip"><use href="#i-send"/></svg></button>
       </form>
@@ -314,11 +333,12 @@
   function renderMain(force) {
     const log = $$('pcLog'); if (!log) return;
     const list = MAIN.list(), me = meId(), oSeen = MAIN.seen[otherId()] || 0;
-    const s = list.map(m => m.id + (m.u || '') + (m.tmp ? 't' : '') + (m.fail ? 'f' : '') + (m.t <= oSeen ? 's' : '')).join(',') + '|' + otherId() + (prof(otherId()).photo ? 1 : 0);
+    const s = PLAY.id + list.map(m => m.id + (m.u || '') + (m.tmp ? 't' : '') + (m.fail ? 'f' : '') + (m.t <= oSeen ? 's' : '')).join(',') + '|' + otherId() + (prof(otherId()).photo ? 1 : 0);
     if (!force && s === sig) return; sig = s;
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 140;
     let html = '', prev = '', lastFrom = '';
-    if (!list.length) html = `<div class="pc-empty"><div>💬</div><b>ابدأ المحادثة</b><small>رسالة صغيرة تكفي… اكتب أول كلمة لـ ${esc(otherName())} 💗</small></div>`;
+    if (!otherId()) html = `<div class="pc-empty"><div>🔗</div><b>لا يوجد شريك محادثة</b><small>لم يُربط حسابك بشريك بعد. اطلب من المسؤول ربط حسابك ليبدأ التراسل.</small></div>`;
+    else if (!list.length) html = `<div class="pc-empty"><div>💬</div><b>ابدأ المحادثة</b><small>رسالة صغيرة تكفي… اكتب أول كلمة لـ ${esc(otherName())} 💗</small></div>`;
     list.forEach(m => {
       const dk = new Date(m.t).toDateString(); if (dk !== prev) { html += `<div class="day">${dayLbl(m.t)}</div>`; prev = dk; lastFrom = ''; }
       const mine = m.from === me, grp = lastFrom === m.from; lastFrom = m.from;
@@ -326,7 +346,7 @@
       let q = ''; if (m.reply) { const r = MAIN.map.get(m.reply); q = `<div class="pb-q"><b>${r ? esc(prof(r.from).name) : ''}</b>${r && !r.del ? esc(r.text ? r.text.slice(0, 70) : '📷 صورة') : 'رسالة'}</div>`; }
       const tick = mine ? (m.tmp ? '<i class="tk">🕓</i>' : m.fail ? '<i class="tk fail">⚠</i>' : `<i class="tk${m.t <= oSeen ? ' sn' : ''}">${m.t <= oSeen ? '✓✓' : '✓'}</i>`) : '';
       const rx = m.r && Object.keys(m.r).length ? `<div class="pb-rx">${Object.values(m.r).join(' ')}</div>` : '';
-      html += `<div class="pb-row ${mine ? 'me' : 'th'}${grp ? ' grp' : ''}" data-id="${m.id}">${!mine ? `<span class="pb-av">${grp ? '' : avatar(m.from, 'pb-a')}</span>` : ''}<div class="pb">${q}${m.img ? `<img class="pb-img" src="${m.img}" alt="صورة" loading="lazy">` : ''}${m.text ? `<div class="pb-t">${linkify(m.text)}</div>` : ''}<span class="pb-m"><time>${tm(m.t)}</time>${tick}</span>${rx}</div></div>`;
+      html += `<div class="pb-row ${mine ? 'me' : 'th'}${grp ? ' grp' : ''}" data-id="${m.id}">${!mine ? `<span class="pb-av">${grp ? '' : avatar(m.from, 'pb-a')}</span>` : ''}<div class="pb">${q}${m.img ? `<img class="pb-img" src="${m.img}" alt="صورة" loading="lazy">` : ''}${m.aud ? audHtml(m) : ''}${m.text ? `<div class="pb-t">${linkify(m.text)}</div>` : ''}<span class="pb-m"><time>${tm(m.t)}</time>${tick}</span>${rx}</div></div>`;
     });
     log.innerHTML = html;
     if (force || near) log.scrollTop = log.scrollHeight;
@@ -340,11 +360,70 @@
   }
   MAIN.ls.push(() => { renderMain(); paintStatus(); paintBadges(); markSeen(); });
 
-  async function pcSend(text, img) {
-    text = (text || '').trim(); if (!text && !img) return;
-    const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text, img, reply: REPLY, tmp: 1 };
+  /* ---- مشغّل الرسائل الصوتية ---- */
+  const PLAY = { id: '', audio: null, cache: {} };
+  const fmtT = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  function audHtml(m) {
+    const on = PLAY.id === m.id;
+    return `<div class="pb-aud${on ? ' on' : ''}" data-aid="${m.id}"><button type="button" class="pb-play" aria-label="تشغيل">${on && PLAY.audio && !PLAY.audio.paused ? '⏸' : '▶'}</button><span class="pb-wave"><i style="width:0%"></i></span><span class="pb-dur">${fmtT(m.dur || 0)}</span></div>`;
+  }
+  async function audSrc(m) {
+    if (typeof m.aud === 'string') return m.aud;
+    if (PLAY.cache[m.id]) return PLAY.cache[m.id];
+    const { ok, j } = await api('/api/aud?id=' + encodeURIComponent(m.id)); if (!ok || !j || !j.aud) return '';
+    return (PLAY.cache[m.id] = j.aud);
+  }
+  async function playAud(id, row) {
+    const m = MAIN.map.get(id); if (!m) return;
+    if (PLAY.id === id && PLAY.audio) { if (PLAY.audio.paused) PLAY.audio.play().catch(() => { }); else PLAY.audio.pause(); return; }
+    if (PLAY.audio) { PLAY.audio.pause(); }
+    const btn = row.querySelector('.pb-play'); btn.textContent = '…';
+    const src = await audSrc(m); if (!src) { btn.textContent = '▶'; return toast('ما كدرت أحمّل التسجيل'); }
+    const a = new Audio(src); PLAY.audio = a; PLAY.id = id;
+    const bar = () => { const r = $$('pcLog').querySelector(`.pb-aud[data-aid="${id}"]`); return r; };
+    a.ontimeupdate = () => { const r = bar(); if (r && a.duration) { r.querySelector('.pb-wave i').style.width = (a.currentTime / a.duration * 100) + '%'; r.querySelector('.pb-dur').textContent = fmtT(a.currentTime); } };
+    const flip = () => { const r = bar(); if (r) r.querySelector('.pb-play').textContent = a.paused ? '▶' : '⏸'; };
+    a.onplay = flip; a.onpause = flip;
+    a.onended = () => { PLAY.id = ''; PLAY.audio = null; renderMain(true); };
+    document.querySelectorAll('.pb-aud.on').forEach(x => x.classList.remove('on')); row.classList.add('on');
+    a.play().catch(() => { btn.textContent = '▶'; });
+  }
+  /* ---- تسجيل صوتي ---- */
+  const REC = { mr: null, chunks: [], t0: 0, tm: 0, stream: null, cancel: false, mime: '', ctx: null };
+  async function recStart() {
+    if (REC.mr) return;
+    if (!navigator.mediaDevices || !window.MediaRecorder) return toast('التسجيل الصوتي غير مدعوم على هذا الجهاز');
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const mt = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+      const mr = new MediaRecorder(st, Object.assign({ audioBitsPerSecond: 24000 }, mt ? { mimeType: mt } : {}));
+      REC.mr = mr; REC.stream = st; REC.chunks = []; REC.cancel = false; REC.mime = (mr.mimeType || mt || 'audio/webm').split(';')[0] + ((mr.mimeType || mt || '').includes('codecs') ? ';codecs=' + (mr.mimeType || mt).split('codecs=')[1].replace(/"/g, '') : '');
+      mr.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
+      mr.onstop = recDone;
+      mr.start(250); REC.t0 = Date.now();
+      $$('pcForm').hidden = true; $$('pcRec').hidden = false; ac();
+      REC.tm = setInterval(() => { const s = (Date.now() - REC.t0) / 1000; $$('pcRecT').textContent = fmtT(s); $$('pcRecL').style.width = (30 + 60 * Math.abs(Math.sin(s * 5))) + '%'; if (s >= 90) recStop(false); }, 120);
+      try { navigator.vibrate && navigator.vibrate(30); } catch (e) { }
+    } catch (e) { toast('اسمح للتطبيق باستخدام المايك من إعدادات الجهاز 🎤'); }
+  }
+  function recStop(cancel) { if (!REC.mr) return; REC.cancel = !!cancel; try { REC.mr.stop(); } catch (e) { recDone(); } }
+  async function recDone() {
+    clearInterval(REC.tm); const dur = (Date.now() - REC.t0) / 1000, chunks = REC.chunks, mime = REC.mime, cancel = REC.cancel;
+    try { REC.stream && REC.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+    REC.mr = null; REC.stream = null; $$('pcRec').hidden = true; $$('pcForm').hidden = false;
+    if (cancel || !chunks.length || dur < 0.7) { if (!cancel && dur < .7) toast('التسجيل قصير جداً'); return; }
+    const blob = new Blob(chunks, { type: mime });
+    const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+    const fixed = url.replace(/^data:[^;,]*(;[^,]*)?;base64,/, 'data:' + mime + ';base64,');
+    if (fixed.length > 540000) return toast('التسجيل طويل جداً، اجعله أقصر');
+    pcSend('', '', fixed, Math.round(dur));
+  }
+  async function pcSend(text, img, aud, dur) {
+    text = (text || '').trim(); if (!text && !img && !aud) return;
+    if (!otherId()) { toast('لا يوجد شريك محادثة مرتبط بحسابك'); return; }
+    const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text, img, aud, dur, reply: REPLY, tmp: 1 };
     MAIN.map.set(tmp.id, tmp); setReply(''); renderMain(true);
-    const body = { text, room: 'main' }; if (img) body.img = img; if (tmp.reply) body.reply = tmp.reply;
+    const body = { text, room: 'main' }; if (img) body.img = img; if (aud) { body.aud = aud; body.dur = dur || 0; } if (tmp.reply) body.reply = tmp.reply;
     const { ok, j } = await post('/api/msg', body);
     MAIN.map.delete(tmp.id);
     if (ok && j) MAIN.map.set(j.id, Object.assign({}, tmp, { id: j.id, t: j.t, u: j.t, tmp: 0 }));
@@ -362,7 +441,7 @@
   }
   function openMenu(id) {
     const m = MAIN.map.get(id); if (!m || m.del) return;
-    if (m.fail) { MAIN.map.delete(m.id); pcSend(m.text, m.img); return; }
+    if (m.fail) { MAIN.map.delete(m.id); pcSend(m.text, m.img, typeof m.aud === 'string' ? m.aud : '', m.dur); return; }
     if (m.tmp) return;
     const mine = m.from === meId();
     const s = sheet(`<div class="pk-rx">${['❤️', '😂', '😮', '😢', '👍', '🔥'].map(e => `<button type="button" data-rx="${e}">${e}</button>`).join('')}</div>
@@ -405,6 +484,7 @@
   $$('pcIn').addEventListener('focus', () => { if (innerWidth < 760) document.body.classList.add('kb'); setTimeout(() => { $$('pcLog').scrollTop = $$('pcLog').scrollHeight; }, 250); });
   $$('pcIn').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $$('pcIn')) document.body.classList.remove('kb'); }, 120));
   $$('pcImg').onclick = () => $$('pcFile').click();
+  $$('pcMic').onclick = recStart; $$('pcRecX').onclick = () => recStop(true); $$('pcRecOk').onclick = () => recStop(false);
   $$('pcFile').onchange = async () => {
     const f = $$('pcFile').files[0]; $$('pcFile').value = ''; if (!f) return;
     toast('جارٍ تجهيز الصورة…'); const img = await fitImage(f, 200000, 1000).catch(() => '');
@@ -418,6 +498,7 @@
   $$('pcDown').onclick = () => { const l = $$('pcLog'); l.scrollTop = l.scrollHeight; $$('pcDown').hidden = true; };
   $$('pcLog').addEventListener('scroll', () => { const l = $$('pcLog'); if (l.scrollHeight - l.scrollTop - l.clientHeight < 90) $$('pcDown').hidden = true; });
   $$('pcLog').addEventListener('click', e => {
+    const au = e.target.closest('.pb-aud'); if (au) return playAud(au.dataset.aid, au);
     const im = e.target.closest('.pb-img'); if (im) return openViewer(im.src);
     if (e.target.closest('a')) return;
     const row = e.target.closest('.pb-row[data-id]'); if (row) openMenu(row.dataset.id);
@@ -466,13 +547,14 @@
   /* =====================================================================
      الملف الشخصي + الإعداد الأول
      ===================================================================== */
+  const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   function formHtml(p, setup) {
     return `
       <div class="pf-ph"><button type="button" class="pf-photo" id="pfPhotoBtn" aria-label="اختيار صورة">${p.photo ? `<img src="${p.photo}" alt="">` : `<span class="pf-ph0">📷<small>أضف صورتك</small></span>`}<i>✎</i></button>
         ${p.photo ? '<button type="button" class="pf-rm" id="pfRm">إزالة الصورة</button>' : ''}<input type="file" id="pfFile" accept="image/*" hidden></div>
       <label class="pf-f"><span>الاسم الظاهر</span><input id="pfName" maxlength="24" value="${esc(p.name || '')}" placeholder="اسمك" autocomplete="off"></label>
       <div class="pf-f"><span>الجنس</span><div class="pf-seg" id="pfGender"><button type="button" data-g="f" class="${p.gender === 'f' ? 'on' : ''}">👩 أنثى</button><button type="button" data-g="m" class="${p.gender === 'm' ? 'on' : ''}">👨 ذكر</button></div></div>
-      <label class="pf-f"><span>العمر</span><input id="pfAge" type="number" inputmode="numeric" min="10" max="100" value="${p.age || ''}" placeholder="مثال: 25"></label>
+      <label class="pf-f"><span>تاريخ الميلاد</span><input id="pfBirth" type="date" min="1920-01-01" max="${todayStr()}" value="${esc(p.birth || '')}" dir="ltr"></label>
       <label class="pf-f"><span>نبذة قصيرة <em>(اختياري)</em></span><input id="pfBio" maxlength="120" value="${esc(p.bio || '')}" placeholder="جملة تعرّف عنك أو حالتك"></label>
       <div class="lg-err" id="pfErr" role="alert"></div>`;
   }
@@ -490,14 +572,15 @@
       root.querySelectorAll('#pfGender button').forEach(b => b.onclick = () => { d.gender = b.dataset.g; root.querySelectorAll('#pfGender button').forEach(x => x.classList.toggle('on', x === b)); });
     }; rebind();
     return async function save(btn) {
-      const name = root.querySelector('#pfName').value.trim(), age = Math.floor(Number(root.querySelector('#pfAge').value)), bio = root.querySelector('#pfBio').value.trim();
+      const name = root.querySelector('#pfName').value.trim(), birth = root.querySelector('#pfBirth').value, bio = root.querySelector('#pfBio').value.trim();
       const err = m => { root.querySelector('#pfErr').textContent = m || ''; return false; };
-      if (!name) return err('اكتب اسمك'); if (!d.gender) return err('اختر الجنس'); if (!(age >= 10 && age <= 100)) return err('اكتب عمرك (من 10 إلى 100)');
+      if (!name) return err('اكتب اسمك'); if (!d.gender) return err('اختر الجنس'); if (!birth) return err('اختر تاريخ ميلادك');
       if (setup && !d.photo && !d.skipPhoto && !confirm('ما أضفت صورة شخصية. تكمل بدونها؟')) return false;
       err(''); btn.disabled = true; const t0 = btn.textContent; btn.textContent = 'جارٍ الحفظ…';
-      const body = { name, gender: d.gender, age, bio, done: true }; if (d.photoChanged) body.photo = d.photo;
+      const body = { name, gender: d.gender, birth, bio, done: true }; if (d.photoChanged) body.photo = d.photo;
       const { ok, j } = await post('/api/profile', body);
       btn.disabled = false; btn.textContent = t0;
+      if (!ok && j && j.error === 'bad_birth') return err('تاريخ الميلاد غير صالح (العمر من 10 إلى 100 سنة)');
       if (!ok || !j) return err('ما انحفظ الملف، تأكد من الإنترنت وجرّب مرة ثانية');
       setMe(j.me); await loadPeople(); toast('تم حفظ ملفك ✓'); if (onSaved) onSaved(); return true;
     };
@@ -507,7 +590,7 @@
     const o = document.createElement('div'); o.id = 'pfSetup';
     o.innerHTML = `<div class="glass pf-card"><div class="pf-step">خطوة أخيرة ✨</div><h2 class="gold">جهّز ملفك الشخصي</h2><p class="muted">تظهر هذه المعلومات في الدردشة وملفك الشخصي، وتتزامن عند الطرفين.</p><div id="pfBody">${formHtml(Object.assign({}, P.me || {}), true)}</div><button type="button" class="btn lg-go" id="pfSave"><span>ابدأ</span></button></div>`;
     document.body.appendChild(o); document.body.classList.add('pfopen');
-    const save = bindForm(o, true, () => { o.remove(); document.body.classList.remove('pfopen'); go('home'); });
+    const save = bindForm(o, true, () => { o.remove(); document.body.classList.remove('pfopen'); go('home'); setTimeout(ensureNotif, 400); });
     $$('pfSave').onclick = () => save($$('pfSave'));
   }
 
@@ -525,19 +608,36 @@
           <select data-vib="${k}" aria-label="اهتزاز ${v.l}">${Object.entries(VIBS).map(([id, s]) => `<option value="${id}" ${c.vib === id ? 'selected' : ''}>📳 ${s[0]}</option>`).join('')}</select>
         </div></div>`; }).join('');
   }
+  const fmtDate = ts => ts ? new Date(ts).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+  const fmtBirth = b => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'; };
   function paintProfile() {
     const root = $$('pfRoot'); if (!root || !P.me) return;
-    const me = P.me, ot = prof(otherId()), perm = NATIVE ? (lsGet('lana_pushed', false) ? 'granted' : 'default') : 'Notification' in window ? Notification.permission : 'unsupported';
-    const gtxt = g => g === 'f' ? 'أنثى' : g === 'm' ? 'ذكر' : '—';
+    const me = P.me, oid = otherId(), ot = prof(oid), perm = NATIVE ? (lsGet('lana_pushed', false) ? 'granted' : 'default') : 'Notification' in window ? Notification.permission : 'unsupported';
+    const gtxt = g => g === 'f' ? 'أنثى' : g === 'm' ? 'ذكر' : '—', adm = me.role === 'admin';
     root.innerHTML = `
       <div class="glass pf-hero"><div class="pf-cover"></div>
         <div class="pf-av">${avatar(me.id, 'pf-bigav')}</div>
-        <h3>${esc(me.name)}</h3><small class="pf-un">@${esc(me.id)}</small>
+        <h3>${esc(me.name)}</h3><small class="pf-un">@${esc(me.login || me.id)}</small>
+        <span class="pf-role${adm ? ' adm' : ''}">${adm ? '👑 مسؤول' : '🙂 مستخدم'}</span>
         <p class="pf-bio">${esc(me.bio || 'أضف نبذة عنك…')}</p>
-        <div class="pf-chips"><span>${me.gender === 'm' ? '👨' : '👩'} ${gtxt(me.gender)}</span><span>🎂 ${me.age || '—'} سنة</span></div>
         ${editing ? `<div class="pf-form" id="pfForm">${formHtml(me, false)}<div class="pf-btns"><button type="button" class="btn" id="pfOk">حفظ</button><button type="button" class="btn ghost" id="pfNo">إلغاء</button></div></div>` : '<button type="button" class="btn sm" id="pfEdit">✎ تعديل الملف الشخصي</button>'}
       </div>
-      <div class="glass pf-other"><div class="pf-ot">${avatar(ot.id, 'pf-smav')}<div><b>${esc(ot.name)}</b><small>${esc(ot.bio || '')}</small><div class="pf-chips sm"><span>${ot.gender === 'm' ? '👨' : '👩'} ${gtxt(ot.gender)}</span>${ot.age ? `<span>🎂 ${ot.age}</span>` : ''}</div></div></div><button type="button" class="btn sm" data-go="pchat">💬 دردشة</button></div>
+      <div class="pf-sec">معلوماتي</div>
+      <div class="glass pf-rows">
+        <div><span>👤 الاسم</span><b>${esc(me.name)}</b></div>
+        <div><span>🆔 اسم المستخدم</span><b dir="ltr">@${esc(me.login || me.id)}</b></div>
+        <div><span>🎂 تاريخ الميلاد</span><b>${fmtBirth(me.birth)}${me.age ? ` <em>(${me.age} سنة)</em>` : ''}</b></div>
+        <div><span>⚧ الجنس</span><b>${gtxt(me.gender)}</b></div>
+        <div><span>📅 عضو منذ</span><b>${fmtDate(me.created)}</b></div>
+      </div>
+      ${adm ? '<button type="button" class="glass pf-admin" data-go="admin"><span class="pa-i">🛡</span><span><b>لوحة الإدارة</b><small>المستخدمون · الصلاحيات · الحظر · الصفحات</small></span><svg class="i"><use href="#i-chev"/></svg></button>' : ''}
+      <div class="pf-sec">الشريك</div>
+      ${oid ? `<div class="glass pf-other"><div class="pf-ot">${avatar(ot.id, 'pf-smav')}<div><b>${esc(ot.name)}</b><small>${esc(ot.bio || '')}</small><div class="pf-chips sm"><span>${ot.gender === 'm' ? '👨' : '👩'} ${gtxt(ot.gender)}</span>${ot.age ? `<span>🎂 ${ot.age}</span>` : ''}</div></div></div><button type="button" class="btn sm" data-go="pchat">💬 دردشة</button></div>` : '<div class="glass pf-other empty"><small>لم يُربط حسابك بشريك محادثة بعد. يربطه المسؤول من لوحة الإدارة.</small></div>'}
+      <div class="pf-sec">الأمان</div>
+      <div class="glass nt-box"><h3>🔑 كلمة المرور</h3>
+        <div id="pfPwBox"><button type="button" class="btn ghost sm" id="pfPwOpen">تغيير كلمة المرور</button></div>
+      </div>
+      <div class="pf-sec">الإشعارات والتطبيق</div>
       <div class="glass nt-box"><h3>🔔 الإشعارات والأصوات</h3>
         <div class="nt-top"><span>تفعيل الإشعارات</span><label class="sw"><input type="checkbox" id="ntOn" ${NC.on ? 'checked' : ''}><i></i></label></div>
         <div class="nt-top"><span>مستوى الصوت</span><input type="range" id="ntVol" min="0" max="100" value="${Math.round(NC.vol * 100)}"></div>
@@ -553,8 +653,19 @@
         ${!isStandalone() && deferred ? '<button type="button" class="btn sm" id="pfInstall">📲 تثبيت التطبيق</button>' : ''}
         <small class="nt-perm">${lsGet('lana_pushed', false) && perm === 'granted' ? '✅ الإشعارات تصلك حتى لو كان التطبيق مغلقاً' : perm === 'granted' ? '⏳ جارٍ تفعيل الإشعارات الخلفية…' : 'فعّل إشعارات المتصفح (فوق) لتصلك الإشعارات والتطبيق مغلق.'}</small>
       </div>
+      <div class="pf-sec">المظهر</div>
       <div class="glass nt-box"><h3>🎨 الدردشة</h3><p class="muted">ثيم الفقاعات والخلفية وحجم الخط</p><button type="button" class="btn sm" id="pfLook">تخصيص الشكل</button></div>
       <button type="button" class="btn ghost danger" id="pfOut">تسجيل الخروج</button>`;
+    $$('pfPwOpen').onclick = () => {
+      $$('pfPwBox').innerHTML = `<label class="pf-f"><span>كلمة المرور الحالية</span><input id="pwOld" type="password" autocomplete="current-password" dir="ltr"></label><label class="pf-f"><span>كلمة المرور الجديدة (6 أحرف فأكثر)</span><input id="pwNew" type="password" autocomplete="new-password" dir="ltr"></label><div class="lg-err" id="pwErr"></div><div class="pf-btns"><button type="button" class="btn" id="pwOk">تغيير</button><button type="button" class="btn ghost" id="pwNo">إلغاء</button></div>`;
+      $$('pwNo').onclick = paintProfile;
+      $$('pwOk').onclick = async () => {
+        const o = $$('pwOld').value, n = $$('pwNew').value, e = m => { $$('pwErr').textContent = m; };
+        if (!o) return e('اكتب كلمة المرور الحالية'); if (n.length < 6) return e('الجديدة يجب أن تكون 6 أحرف على الأقل');
+        const { ok, j } = await post('/api/password', { old: o, new: n });
+        if (ok) { toast('تم تغيير كلمة المرور ✓'); paintProfile(); } else e(j && j.error === 'wrong_old' ? 'كلمة المرور الحالية غير صحيحة' : 'تعذّر التغيير، جرّب لاحقًا');
+      };
+    };
     if (editing) { saveFn = bindForm($$('pfForm'), false, () => { editing = false; paintProfile(); }); $$('pfOk').onclick = () => saveFn($$('pfOk')); $$('pfNo').onclick = () => { editing = false; paintProfile(); }; }
     else $$('pfEdit').onclick = () => { editing = true; paintProfile(); };
     $$('pfLook').onclick = openLook; $$('pfOut').onclick = () => $$('lockBtn').click();
@@ -566,7 +677,7 @@
     const ins = $$('pfInstall'); if (ins) ins.onclick = async () => { try { deferred.prompt(); await deferred.userChoice; } catch (e) { } deferred = null; paintProfile(); };
     const ask = $$('ntAsk'); if (ask) ask.onclick = () => askPerm(true).then(paintProfile);
     root.querySelectorAll('[data-on]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.on].on = i.checked; saveNC(); });
-    root.querySelectorAll('[data-snd]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.snd].sound = i.value; saveNC(); playSound(i.value, NC.vol); });
+    root.querySelectorAll('[data-snd]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.snd].sound = i.value; saveNC(); playSound(i.value, NC.vol); if (NATIVE) fcmSync(); });
     root.querySelectorAll('[data-vib]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.vib].vib = i.value; saveNC(); vibrate(i.value); });
     root.querySelectorAll('[data-test]').forEach(b => b.onclick = () => { const k = NC.kinds[b.dataset.test]; playSound(k.sound, NC.vol); vibrate(k.vib); });
     $$('ntTest').onclick = () => { const was = NC.on; NC.on = true; fire('msg', { title: 'إشعار تجريبي', body: 'هيك راح توصلك الإشعارات 💗' }); NC.on = was; };
@@ -600,13 +711,31 @@
     if (name === 'cinema') { CINE.pull().then(cineRender); cineRender(); }
     if (name === 'chat' && !window.__bot && document.body.classList.contains('in') && P.me && P.me.done !== false && window.__botGuard) { }
   }
+  async function notifGranted() {
+    if (NATIVE) { try { const PN = Capacitor.Plugins.PushNotifications; return (await PN.checkPermissions()).receive === 'granted'; } catch (e) { return true; } }
+    if (!('Notification' in window)) return true;          // الجهاز لا يدعمها (مثل آيفون خارج التثبيت)
+    return Notification.permission === 'granted';
+  }
+  async function ensureNotif() {
+    if (!isIn() || !P.me || !P.me.done || $$('pfSetup')) return;
+    if (await notifGranted()) { const g = $$('ntGate'); if (g) { g.remove(); document.body.classList.remove('pfopen'); } if (!lsGet('lana_pushed', false)) pushSub(); return; }
+    let g = $$('ntGate');
+    if (!g) {
+      g = document.createElement('div'); g.id = 'ntGate';
+      g.innerHTML = `<div class="glass pf-card"><div class="nt-gico">🔔</div><h2 class="gold">فعّل الإشعارات</h2><p class="muted">لا يمكن استخدام التطبيق بدونها، حتى تصلك الرسائل والتنبيهات حتى وأنت خارج التطبيق.</p><div class="lg-err" id="ntGateErr"></div><button type="button" class="btn lg-go" id="ntGateGo"><span>تفعيل الإشعارات</span></button><button type="button" class="btn ghost sm" id="ntGateChk">تحققت من الإعدادات، أعد المحاولة</button></div>`;
+      document.body.appendChild(g); document.body.classList.add('pfopen');
+      $$('ntGateGo').onclick = async () => { await askPerm(true); if (await notifGranted()) return ensureNotif(); $$('ntGateErr').textContent = NATIVE ? 'الإذن مرفوض. افتح إعدادات الجهاز ← التطبيقات ← حكاية اثنين ← الإشعارات، وفعّلها ثم ارجع واضغط «أعد المحاولة».' : 'الإذن محجوب. اضغط أيقونة القفل بجانب عنوان الموقع ← الإشعارات ← سماح، ثم أعد المحاولة.'; };
+      $$('ntGateChk').onclick = async () => { if (await notifGranted()) ensureNotif(); else $$('ntGateGo').click(); };
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ensureNotif(); });
   function afterEnter() {
     paintMe(); paintGreeting(); loadPeople(); loop();
     const hm = /go=([a-z]+)/.exec(location.hash); if (hm) { try { history.replaceState(null, '', location.pathname); } catch (e) { } setTimeout(() => window.go(hm[1]), 50); }
     if (NATIVE) setTimeout(fcmInit, 1500);
     else if ('Notification' in window && Notification.permission === 'granted') setTimeout(pushSub, 1500);
-    if (P.me && !P.me.done) setup();
-    api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); if (!j.me.done) setup(); } });
+    if (P.me && !P.me.done) setup(); else setTimeout(ensureNotif, 800);
+    api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
   }
   applyLook(); paintMe();
   window.people = { pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };

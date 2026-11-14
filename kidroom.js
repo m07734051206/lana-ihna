@@ -217,7 +217,7 @@ const kid = (() => {
         });
         clearTimeout(to); KV.status = res.status; (window.KST = window.KST || {})[key] = res.status;
         if (res.status === 429) { const ra = parseFloat(res.headers.get('retry-after')); KV.retry = ra > 0 ? Math.min(60000, ra * 1000) : 20000; KV.err = KVMSG[429]; window.kidKeyBad(key, KV.retry); if (n < 3 && window.kidKeyOK()) return kvFetch(clean, vn, voc, n + 1); return null; }
-        if (!res.ok) { KV.err = KVMSG[res.status] || ('خطأ ' + res.status); if ([401, 403].includes(res.status)) { window.kidKeyBad(key, 6e5); if (Date.now() - (window.__kt || 0) > 12e4) { window.__kt = Date.now(); toast('⚠️ مفتاح …' + key.slice(-4) + ' مرفوض (' + res.status + ')'); } } continue; }
+        if (!res.ok) { KV.err = KVMSG[res.status] || ('خطأ ' + res.status); if ([401, 403].includes(res.status)) { window.kidKeyBad(key, 6e5);  } continue; }
         const data = await res.json().catch(() => ({})), part = (((data.candidates || [])[0] || {}).content?.parts || []).find(p => p.inlineData);
         if (part) { KV.err = ''; return part.inlineData.data; } KV.err = 'ما رجع صوت من الموديل'; window.KST[key] = 'بدون صوت';
       } catch (e) { KV.status = 0; if (key) (window.KST = window.KST || {})[key] = 'انقطع'; KV.err = navigator.onLine ? 'انقطع الطلب (بطء الشبكة)' : KVMSG[0]; }
@@ -487,9 +487,10 @@ const kid = (() => {
     album: ['صوركم حلوة هواي 📸', 'هاي ذكرى حلوة 💗'], songs: ['أحب الأغاني 🎵', 'غنّوا وياي 🎶'], more: ['شنو نختار؟ 😃', 'كلها حلوة!'],
     garden: ['النبتة تريد ماي 💧', 'يلا نسقيها 🌱'], kidroom: ['هاي غرفتي! 🧸', 'يلا نلعب ماما 🛝'], _: ['أنا وياكم 🤍', 'هيه! 😄']
   };
-  async function arrive(view) {
+  async function arrive(view, force) {
     const tk = ++TOK; cancelMove(); K.emote = null; K.view = view;
-    if (!KD.on || (KD.only && view !== 'kidroom')) { K.vis = false; root.classList.remove('vis'); return; }
+    if (window.acct && acct.lock('asal')) { K.vis = false; root.classList.remove('vis'); return; }
+    if (!KD.on || (KD.only && view !== 'kidroom' && !force)) { K.vis = false; root.classList.remove('vis'); return; }
     if (sleepLocked()) { if (view === 'kidroom') { if (!K.want.sleep && !bedBusy) goBed(); } else { K.want.sleep = 0; K.want.sit = 0; root.classList.remove('sleeping', 'vis'); K.vis = false; } return; }
     if (K.vis && hiddenNow()) { K.vis = false; root.classList.remove('vis'); }
     for (let n = 0; hiddenNow() && n < 60; n++) { if (!await W(tk, 500)) return; }
@@ -801,7 +802,7 @@ const kid = (() => {
     }
     else if (t.id === 'ksAI') { KD.ai = KD.ai === false; t.classList.toggle('on', KD.ai !== false); saveK(); }
     else if (t.id === 'ksVoice') { KD.voice = KD.voice === false; t.classList.toggle('on', KD.voice !== false); saveK(); if (KD.voice !== false) say('هلا ماما! 🥰'); }
-    else if (t.id === 'ksAuto') { KD.autoAll = !KD.autoAll; t.classList.toggle('on', !!KD.autoAll); saveK(); }
+    else if (t.id === 'ksAuto') { KD.autoAll = !KD.autoAll; t.classList.toggle('on', !!KD.autoAll); saveK(); if (KD.autoAll && PEND) PEND.auto = Date.now() + 1200; }
     else if (t.id === 'ksReq') { KD.req = !KD.req; t.classList.toggle('on', KD.req); saveK(); if (!KD.req) closeReq(); }
     else if (t.id === 'ksTease') { document.body.classList.remove('hidetease'); store.set('hideTease', 0); miniGone = false; paint(); toast('رجع المشغّل 🎵'); }
     else if (t.id === 'ksUp') $('ksFile').click();
@@ -818,8 +819,8 @@ const kid = (() => {
     }
   });
   sheet.addEventListener('input', e => {
-    if (e.target.id === 'ksName') { KD.name = e.target.value.trim() || 'عسل'; sheet.querySelector('h3').textContent = KD.name + ' 👧'; }
-    if (e.target.id === 'ksVol') { KD.vol = e.target.value / 100; }
+    if (e.target.id === 'ksName') { KD.name = e.target.value.trim() || 'عسل'; sheet.querySelector('h3').textContent = KD.name + ' 👧'; saveK(); try { paintRoom(); } catch (x) { } }
+    if (e.target.id === 'ksVol') { KD.vol = e.target.value / 100; saveK(); }
   });
   sheet.addEventListener('change', async e => {
     if (e.target.id === 'ksFile') { for (const f of e.target.files) { if (f.size < 6e6) await kput({ id: 'u' + Date.now() + Math.random().toString(36).slice(2, 6), blob: f }); } await refreshReal(); toast('انضافت الأصوات 🎙️'); e.target.value = ''; }
@@ -2210,8 +2211,10 @@ const kid = (() => {
   async function ensureHere() {
     if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return false; }
     if (MIS) MIS = null;
-    if (!K.vis || K.x < -40 || K.x > innerWidth + 40) { arrive(curView()); for (let i = 0; i < 60 && !(K.vis && !K.moving && !M); i++) await wait(100); }
-    return K.vis && !hiddenNow();
+    if (!KD.on) { toast(KD.name + ' مطفأة من الإعدادات ⚙️'); return false; }
+    if (!K.vis || K.x < -40 || K.x > innerWidth + 40) { arrive(curView(), true); for (let i = 0; i < 25 && !(K.vis && K.x > -40 && K.x < innerWidth + 40); i++) await wait(80); }
+    if (!(K.vis && !hiddenNow())) { toast(KD.name + ' مو موجودة هنا هسه'); return false; }
+    return true;
   }
   const STORIES = [['كان يا ما كان، أرنب صغير 🐰', 'يحب الجزر هواي 🥕', 'ركض وركض بالحديقة', 'وبالأخير نام مرتاح 😴'], ['القطة الصغيرة تاهت 🐱', 'بكت شوية 😢', 'ماما القطة لقتها', 'وحضنتها وناموا سوا 💗'], ['نجمة صغيرة بالسما ⭐', 'تريد تلعب وياي', 'نزلت وسلمت علينا', 'وبعدين رجعت تنام بالغيم ☁️']];
   async function tellStory(tk) {
@@ -2239,7 +2242,8 @@ const kid = (() => {
     const f = el.querySelector('form'); if (f) f.addEventListener('submit', e => { e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return; closeCmd(); talkTo(v); });
   }
   async function talkTo(v) {
-    if (!await ensureHere() || PEND) { if (PEND) toast(KD.name + ' تنتظر ردكم على طلبها'); return; }
+    if (PEND) { PEND = null; paintAsk(); }
+    if (!await ensureHere()) return;
     { const m = /غن|اغني|غنّ/.test(v) ? 'sing' : /حكاي|قصة|قصه/.test(v) ? 'story' : /نكت|لغز/.test(v) ? 'joke' : /ارقص|رقص/.test(v) ? 'dance' : /العب|لعب/.test(v) ? 'play' : ''; if (m) { runCmd(m); return; } }
     if (hear(v, false)) return;
     const tk = ++TOK; cancelMove(); let L = null; try { L = await genFree(`ماما أو بابا قالوا لج: «${v.slice(0, 100)}». ردي عليهم بجملة وحدة قصيرة`, 1); } catch (e) { }
@@ -2251,14 +2255,14 @@ const kid = (() => {
     if (c === 'goher') { const pg = herePage(); if (pg && pg !== curView()) { go(pg); toast('👣 ' + KD.name + ' في ' + placeN(pg)); } else toast(KD.name + ' هنا… اضغط تعالي 🏃‍♀️'); return; }
     if (c === 'mute') { KD.voice = false; KD.snd = false; saveK(); stopVoice(); paintRoom(); toast('🔇 انكتم صوتها'); return; }
     if (c === 'unmute') { KD.voice = true; KD.snd = true; saveK(); paintRoom(); toast('🔊 رجع صوتها'); if (K.vis && !isAsleep()) sayNow('رجع صوتي! 🎤', 2200); return; }
-    if (PEND && c !== 'come') { toast(KD.name + ' تنتظر ردكم على طلبها'); return; }
+    if (PEND) { PEND = null; paintAsk(); }
     if (c.startsWith('go:')) { const pg = c.slice(3); if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } PEND = null; paintAsk(); startMission({ kind: 'visit', page: pg }); return; }
     if (c === 'baba') { if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } startMission({ kind: 'chat', page: 'chat' }); return; }
     if (c === 'play') { if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } startMission({ kind: 'play', page: Math.random() < .5 ? 'garden' : 'kidroom' }); return; }
     if (c === 'come') {
       if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } MIS = null; const tk = ++TOK; cancelMove();
       if (K.vis && K.x > -40 && K.x < innerWidth + 40) { K.want.sit = 0; K.perch = null; if (!await MV(tk, clamp(ptr.x, 60, innerWidth - 60), floorY(), 'run')) return; if (!PEND) { say('جيت! 🏃‍♀️', 2200); snd('giggle'); } K.want.sit = 1; idle(tk); }
-      else arrive(curView());
+      else arrive(curView(), true);
       return;
     }
     if (!await ensureHere()) return; const tk = ++TOK; cancelMove(); K.emote = null; K.want.sit = 0; K.perch = null;

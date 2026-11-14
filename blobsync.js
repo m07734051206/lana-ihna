@@ -142,7 +142,7 @@
         for (const k of L) { const s = S.get(k); if (!s) ups.push(k); else if (s.d) (M.has(k) ? ldel : ups).push(k); }
         for (const [k, s] of S) { if (s.d) { if (!L.has(k)) M.delete(k); continue; } if (L.has(k)) continue; (M.has(k) && !loss ? sdel : downs).push(k); }
 
-        if (!toasted && ups.length + downs.length >= 4 && typeof toast === 'function') { toast('جاري مزامنة الملفات…'); toasted = true; }
+        
         for (const k of ups) {
           if (tooBig.has(sid + '|' + k)) continue;
           try { if (await upload(def, name, sid, k)) { M.add(k); stat.up++; } else stat.fail++; } catch (e) { if (e.message === 'unauthorized') throw e; stat.fail++; }
@@ -160,7 +160,7 @@
       saveMan();
       firstDone = true; lastRun = Date.now();
       if (stat.down || stat.ldel) refreshViews();
-      if (toasted && typeof toast === 'function') toast('تمت مزامنة الملفات ✓');
+      
       return { ok: true, ...stat };
     } catch (e) {
       return { ok: false, error: e.message, ...stat };
