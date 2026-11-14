@@ -90,9 +90,30 @@ const VOICES = [
 ];
 const THEMES = [['rose', 'وردي', '#ff8fb8'], ['midnight', 'ليل', '#8fa6ff'], ['gold', 'ذهب', '#ffb066'], ['lavender', 'لافندر', '#d59cff']];
 const PEOPLE = {
-  g: { name: 'غدير', icon: '🎀', y: 1998, m: 4, d: 16 },
-  m: { name: 'مصطفى', icon: '🎩', y: 2001, m: 2, d: 25 }
+  g: { name: 'غدير', icon: '🎀', y: 1998, m: 4, d: 16, gender: 'f' },
+  m: { name: 'مصطفى', icon: '🎩', y: 2001, m: 2, d: 25, gender: 'm' }
 };
+const peopleList = () => Object.entries(PEOPLE).filter(([k, p]) => !p.hidden);
+/* يعيد بناء قائمة أعياد الميلاد: أنا + أصدقائي (الحسابان القديمان يحتفظان بأسمائهما) */
+function rebuildPeople(me, friends) {
+  const mk = u => { const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(u.birth || ''); if (!b) return null; return { name: u.name, icon: u.gender === 'f' ? '🎀' : u.gender === 'm' ? '🎩' : '🎂', y: +b[1], m: +b[2], d: +b[3], gender: u.gender || '', uid: u.id }; };
+  const legacy = me && (me.id === 'm1' || me.id === 'g1');
+  Object.keys(PEOPLE).forEach(k => { if (k !== 'g' && k !== 'm') delete PEOPLE[k]; });
+  const used = new Set();
+  if (legacy) { used.add('m1'); used.add('g1'); PEOPLE.g.hidden = false; PEOPLE.m.hidden = false; }
+  else {
+    const mm = me && mk(me); PEOPLE.m = mm || { name: me ? me.name : '', icon: '🎂', y: 2000, m: 1, d: 1, hidden: true }; if (me) used.add(me.id);
+    PEOPLE.g = { name: '', icon: '🎂', y: 2000, m: 1, d: 1, hidden: true };
+  }
+  (friends || []).forEach(f => { if (used.has(f.id)) return; const p = mk(f); if (!p) return; used.add(f.id); if (!legacy && PEOPLE.g.hidden) PEOPLE.g = p; else PEOPLE['f_' + f.id] = p; });
+}
+const bdGen = {
+  txt: p => { const f = p.gender === 'f', you = f ? 'ج' : 'ك'; return ['كل عام وإنت بخير يا ' + p.name + '…', 'اليوم يومك إنت، يوم خلّى الدنيا أحلى بوجودك.', f ? 'وجودج هدية حلوة بحياة كل اللي يحبونج.' : 'وجودك هدية حلوة بحياة كل اللي يحبّونك.', 'يا رب يحفظ' + you + ' ويطوّل عمر' + you + ' ويفرّح' + you + ' بكل شي.', 'تستاهل' + (f ? 'ين' : '') + ' كل الفرح اليوم وكل يوم.', 'كل سنة وأنت' + (f ? 'ِ' : '') + ' أحلى 🎂']; },
+  end: p => 'كل عام وإنت' + (p.gender === 'f' ? 'ِ' : '') + ' بألف خير يا ' + p.name + ' 🎉' };
+function bdSoon() { /* أعياد ميلاد غداً أو اليوم لأصدقائي */
+  return peopleList().filter(([k, p]) => p.uid && !(me_is(p.uid))).map(([k, p]) => ({ k, p, i: bdInfo(p) })).filter(x => x.i.left <= 1);
+}
+const me_is = id => { try { return window.people && people.me() && people.me().id === id; } catch (e) { return false; } };
 const MO = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 const MILES = [7, 30, 50, 100, 150, 200, 365, 500, 730, 1000, 1500, 2000];
 const DAY = 864e5;
@@ -385,7 +406,7 @@ $('meBtn').onclick = () => go('profile');
 $('adminBtn').onclick = () => go('admin');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['admin','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const VIEWS = ['admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 const SUBS = ['admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 function go(name) {
   if (!VIEWS.includes(name)) return;
@@ -420,6 +441,7 @@ function go(name) {
   if (name === 'draw' && window.liveDraw) liveDraw.open();
   if (name === 'asalgarden' && window.asalGarden) asalGarden.open();
   if (name === 'admin' && window.adminUI) adminUI.open();
+  if ((name === 'friends' || name === 'notifs') && window.friends) friends.onGo(name);
   if (window.liveOnGo) liveOnGo(name);
   if (window.people && people.onGo) people.onGo(name);
 }
@@ -450,7 +472,7 @@ function elapsed() {
     months: mo, extra: Math.max(0, Math.round((today0() - anchor) / DAY)) };
 }
 function nextOcc() {
-  return Object.entries(PEOPLE).map(([k, p]) => ({ k, p, i: bdInfo(p) })).sort((a, b) => a.i.left - b.i.left)[0];
+  return peopleList().map(([k, p]) => ({ k, p, i: bdInfo(p) })).sort((a, b) => a.i.left - b.i.left)[0];
 }
 const nextMile = d => MILES.find(x => x > d) ?? null;
 const prevMile = d => MILES.filter(x => x <= d).pop() || 0;

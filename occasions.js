@@ -24,10 +24,10 @@ function occList() {
   { const dt = nextDate(START.getMonth() + 1, START.getDate(), t), n = dt.getFullYear() - START.getFullYear();
     push({ id: 'ann', kind: 'ann', icon: '💍', name: 'سنة حبنا ' + ordF(n), date: dt, rgb: '244,200,110', span: 365, sub: `تكملون ${arCount(n, 'سنة', 'سنتين', 'سنوات', 'سنة')} على حبكم`, big: true }); }
   // الميلاد
-  Object.entries(PEOPLE).forEach(([k, p]) => {
+  peopleList().forEach(([k, p]) => {
     const dt = nextDate(p.m, p.d, t), age = dt.getFullYear() - p.y;
-    push({ id: 'bd' + k, kind: 'bd', icon: p.icon === '🎀' ? '🎂' : '🎁', name: 'عيد ميلاد ' + p.name, date: dt, rgb: k === 'g' ? '255,143,184' : '143,166,255', span: 365,
-      sub: `${p.name} يكمل ${age} سنة`.replace('يكمل', k === 'g' ? 'تكمل' : 'يكمل'), go: 'bd', big: true });
+    push({ id: 'bd' + k, kind: 'bd', icon: p.icon === '🎀' ? '🎂' : '🎁', name: 'عيد ميلاد ' + p.name, date: dt, rgb: p.gender === 'f' || k === 'g' ? '255,143,184' : '143,166,255', span: 365,
+      sub: `${p.name} يكمل ${age} سنة`.replace('يكمل', p.gender === 'f' || k === 'g' ? 'تكمل' : 'يكمل'), go: 'bd', big: true });
   });
   // الشهرية
   { const mn = e.months + 1;

@@ -20,7 +20,7 @@ async function pbk(pass, saltHex) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations: 100000 }, key, 256);
   return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
+const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
 const UIDS = new WeakMap();
 const ACCS = new WeakMap(), BLK = new WeakMap();
 const PAGE_IDS = ['pchat', 'chat', 'daily', 'album', 'songs', 'couple', 'bd', 'miles', 'occ', 'garden', 'news', 'cinema', 'draw', 'asal', 'settings', 'more'];
@@ -99,6 +99,37 @@ async function pushTo(env, uid, payload) {
 const pairKey = (a, b) => [a, b].sort().join('|');
 const msgVisible = (m, pk) => !!pk && (m.pk ? m.pk === pk : pk === 'g1|m1');
 async function partnerOf(env, uid) { const a = await getAcc(env, uid); if (!a || !a.partner) return ''; const o = await getAcc(env, a.partner); return o ? o.id : ''; }
+
+/* ---------- الأصدقاء والإشعارات ---------- */
+const frKey = (a, b) => 'fr_' + [a, b].sort().join('_');
+const canSee = (m, uid) => m.pk ? m.pk.split('|').includes(uid) : (uid === 'g1' || uid === 'm1');
+async function relOf(env, a, b) {
+  if (!a || !b) return 'none'; if (a === b) return 'self';
+  if (await kvGet(env, 'bl_' + a + '_' + b, 0) || await kvGet(env, 'bl_' + b + '_' + a, 0)) return 'blocked';
+  const A = await getAcc(env, a), B = await getAcc(env, b);
+  if (!A || !B) return 'none';
+  if (A.partner === b || B.partner === a) return 'ok';
+  const f = await kvGet(env, frKey(a, b), null);
+  if (!f) return 'none'; return f.st === 'ok' ? 'ok' : (f.by === a ? 'out' : 'in');
+}
+async function frRows(env, uid) {
+  const rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'fr\\_%' ESCAPE '\\'").all(), o = [];
+  for (const r of rs.results) { try { const f = JSON.parse(r.v); if (f.a === uid || f.b === uid) o.push(f); } catch (e) { } }
+  return o;
+}
+const other = (f, uid) => f.a === uid ? f.b : f.a;
+async function notify(env, uid, n, pushKind) {
+  try {
+    const k = 'nt_' + uid, l = await kvGet(env, k, []), t = Date.now();
+    const ex = n.k === 'msg' ? l.find(x => x.k === 'msg' && x.from === n.from && !x.r) : null;
+    if (ex) { ex.n = (ex.n || 1) + 1; ex.t = t; ex.body = n.body; l.sort((a, b) => b.t - a.t); }
+    else l.unshift({ id: t.toString(36) + randHex(1), t, r: 0, n: 1, ...n });
+    await kvPut(env, k, l.slice(0, 100));
+  } catch (e) { }
+  await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home' });
+}
+const TOUCH = { heart: ['💓', 'لمسك', 'touch'], kiss: ['😘', 'أرسل لك قبلة', 'touch'], miss: ['🥺', 'اشتاق لك', 'touch'], morning: ['☀️', 'يقول لك صباح الخير', 'touch'], think: ['💭', 'يفكر فيك الآن', 'ping'] };
+const miniProf = async (env, id, withPhoto) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { birth: a.birth || '' } : {}) }; };
 
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), {
   status,
@@ -325,7 +356,7 @@ export default {
         const ns = nsOf(request);
         const rs = ns
           ? await env.DB.prepare("SELECT k, v, u FROM kv WHERE k LIKE ? ESCAPE '\\' AND k NOT LIKE ? ESCAPE '\\'").bind(ns.replace(/_/g, '\\_') + '%', ns.replace(/_/g, '\\_') + 'rt\\_%').all()
-          : await env.DB.prepare("SELECT k, v, u FROM kv WHERE k NOT LIKE 'rt\\_%' ESCAPE '\\' AND k NOT LIKE 'ses\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'msg\\_%' ESCAPE '\\' AND k NOT LIKE 'seen\\_%' ESCAPE '\\' AND k NOT LIKE 'typ\\_%' ESCAPE '\\' AND k NOT LIKE 'pres\\_%' ESCAPE '\\' AND k NOT LIKE 'sub\\_%' ESCAPE '\\' AND k NOT LIKE 'acc\\_%' ESCAPE '\\' AND k NOT LIKE 'sys\\_%' ESCAPE '\\' AND k NOT LIKE 'ns\\_%' ESCAPE '\\'").all();
+          : await env.DB.prepare("SELECT k, v, u FROM kv WHERE k NOT LIKE 'rt\\_%' ESCAPE '\\' AND k NOT LIKE 'ses\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'msg\\_%' ESCAPE '\\' AND k NOT LIKE 'seen\\_%' ESCAPE '\\' AND k NOT LIKE 'typ\\_%' ESCAPE '\\' AND k NOT LIKE 'pres\\_%' ESCAPE '\\' AND k NOT LIKE 'sub\\_%' ESCAPE '\\' AND k NOT LIKE 'acc\\_%' ESCAPE '\\' AND k NOT LIKE 'sys\\_%' ESCAPE '\\' AND k NOT LIKE 'ns\\_%' ESCAPE '\\' AND k NOT LIKE 'fr\\_%' ESCAPE '\\' AND k NOT LIKE 'bl\\_%' ESCAPE '\\' AND k NOT LIKE 'nt\\_%' ESCAPE '\\'").all();
         const out = {};
         for (const r of rs.results) out[ns ? r.k.slice(ns.length) : r.k] = { v: r.v, u: r.u };
         return json(out);
@@ -383,14 +414,16 @@ export default {
         const uid = uidOf(request), t = Date.now();
         const room = b.room === 'cine' ? 'cine' : 'main';
         { const lk = await pageLocked(env, request, 'pchat'); if (lk) return json({ error: 'page_locked', note: lk.n }, 403); }
-        const pt = await partnerOf(env, uid), myPk = pt ? pairKey(uid, pt) : '';
+        let pt = String(b.to || b.with || '') || await partnerOf(env, uid);
+        if (pt && (await relOf(env, uid, pt)) !== 'ok') return json({ error: 'not_friends' }, 403);
+        const myPk = pt ? pairKey(uid, pt) : '';
         if (b.del || b.react !== undefined) {                      // حذف رسالتي أو تفاعل على أي رسالة
           const id = String(b.del || b.id || '');
           if (!/^msg_\d{13}_[a-z0-9]{4}$/.test(id)) return json({ error: 'bad_request' }, 400);
           const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(id).first();
           if (!r) return json({ error: 'not_found' }, 404);
           let m = {}; try { m = JSON.parse(r.v); } catch (e) {}
-          if (!msgVisible(m, myPk)) return json({ error: 'forbidden' }, 403);
+          if (!canSee(m, uid)) return json({ error: 'forbidden' }, 403);
           if (b.del) { if (m.from !== uid) return json({ error: 'forbidden' }, 403); m = { id, from: uid, t: m.t, room: m.room, pk: m.pk, del: 1 }; }
           else { m.r = m.r || {}; const e = String(b.react || '').slice(0, 8); if (e) m.r[uid] = e; else delete m.r[uid]; }
           await env.DB.prepare('UPDATE kv SET v = ?, u = ? WHERE k = ?').bind(JSON.stringify(m), t, id).run();
@@ -407,7 +440,7 @@ export default {
         const rep = /^msg_\d{13}_[a-z0-9]{4}$/.test(b.reply || '') ? b.reply : '';
         const m = { id, from: uid, t, room, pk: myPk, text, ...(img ? { img } : {}), ...(aud ? { aud, dur } : {}), ...(rep ? { reply: rep } : {}) };
         await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?)').bind(id, JSON.stringify(m), t).run();
-        if (room === 'main') { const me = await getProfile(env, uid); await bg(pushTo(env, pt, { kind: 'msg', title: me.name, body: text ? text.slice(0, 90) : aud ? '🎤 رسالة صوتية' : '📷 صورة', go: 'pchat' })); }
+        if (room === 'main') { const me = await getProfile(env, uid); await bg(notify(env, pt, { k: 'msg', from: uid, title: me.name, body: text ? text.slice(0, 90) : aud ? '🎤 رسالة صوتية' : '📷 صورة', go: 'pchat' })); }
         return json({ ok: true, id, t });
       }
       if (p === '/api/msgs' && request.method === 'GET') {
@@ -415,7 +448,9 @@ export default {
         { const lk = await pageLocked(env, request, 'pchat'); if (lk) return json({ error: 'page_locked', note: lk.n }, 403); }
         const since = Number(url.searchParams.get('since')) || 0;
         const room = url.searchParams.get('room') === 'cine' ? 'cine' : 'main';
-        const me0 = uidOf(request), pt0 = await partnerOf(env, me0), myPk = pt0 ? pairKey(me0, pt0) : '';
+        const me0 = uidOf(request); let pt0 = url.searchParams.get('with') || await partnerOf(env, me0);
+        if (pt0 && (await relOf(env, me0, pt0)) !== 'ok') pt0 = '';
+        const myPk = pt0 ? pairKey(me0, pt0) : '';
         const lim = Math.min(300, Number(url.searchParams.get('limit')) || 120);
         let rs;
         if (since) rs = await env.DB.prepare("SELECT v, u FROM kv WHERE k LIKE 'msg\\_%' ESCAPE '\\' AND u > ? ORDER BY u LIMIT 300").bind(since).all();
@@ -423,9 +458,11 @@ export default {
         const items = [];
         for (const r of rs.results) { try { const m = JSON.parse(r.v); if (m.room === room && msgVisible(m, myPk)) { if (m.aud) m.aud = 1; items.push({ ...m, u: r.u }); } } catch (e) {} }
         if (!since) items.reverse();
-        const ks = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'seen\\_%' ESCAPE '\\' OR k LIKE 'typ\\_%' ESCAPE '\\' OR k LIKE 'pres\\_%' ESCAPE '\\'").all();
         const seen = {}, typing = {}, pres = {};
-        for (const r of ks.results) { const who = r.k.slice(r.k.indexOf('_') + 1); if (who !== me0 && who !== pt0) continue; if (r.k.startsWith('seen_')) seen[who] = Number(r.v) || 0; else if (r.k.startsWith('pres_')) pres[who] = Number(r.v) || 0; else typing[who] = Number(r.v) || 0; }
+        if (pt0) {
+          const ks = await env.DB.prepare('SELECT k, v FROM kv WHERE k IN (?, ?, ?, ?)').bind('seen_' + me0 + '_' + pt0, 'seen_' + pt0 + '_' + me0, 'typ_' + pt0 + '_' + me0, 'pres_' + pt0).all();
+          for (const r of ks.results) { const v = Number(r.v) || 0; if (r.k === 'seen_' + me0 + '_' + pt0) seen[me0] = v; else if (r.k === 'seen_' + pt0 + '_' + me0) seen[pt0] = v; else if (r.k.startsWith('typ_')) typing[pt0] = v; else pres[pt0] = v; }
+        }
         return json({ items: items.slice(-lim), seen, typing, pres, now: Date.now(), me: uidOf(request) });
       }
       if (p === '/api/aud' && request.method === 'GET') {
@@ -434,13 +471,14 @@ export default {
         if (!/^msg_\d{13}_[a-z0-9]{4}$/.test(id)) return json({ error: 'bad_request' }, 400);
         const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(id).first();
         let m = {}; try { m = JSON.parse(r ? r.v : '{}'); } catch (e) {}
-        { const me1 = uidOf(request), pt1 = await partnerOf(env, me1); if (!msgVisible(m, pt1 ? pairKey(me1, pt1) : '')) return json({ error: 'not_found' }, 404); }
+        if (!canSee(m, uidOf(request))) return json({ error: 'not_found' }, 404);
         return m.aud ? json({ aud: m.aud }) : json({ error: 'not_found' }, 404);
       }
       if (p === '/api/seen' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
-        const uid = uidOf(request), key = (b.pres ? 'pres_' : b.typing ? 'typ_' : 'seen_') + uid;
+        const uid = uidOf(request), w = /^[a-z0-9]{2,16}$/.test(b.with || '') ? b.with : '', key = (b.pres ? 'pres_' : b.typing ? 'typ_' : 'seen_') + uid + (!b.pres && w ? '_' + w : '');
+        if (!b.pres && !w) return json({ ok: true });
         const v = (b.typing || b.pres) ? Date.now() : Math.min(Number(b.t) || 0, Date.now());
         await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind(key, String(v), Date.now()).run();
         return json({ ok: true });
@@ -495,6 +533,85 @@ export default {
           await env.DB.prepare('UPDATE blobs SET d = 1, u = ? WHERE s = ? AND k = ?').bind(Date.now(), s, k).run();
           return json({ ok: true });
         }
+      }
+
+      /* ---------- الأصدقاء ---------- */
+      if (p === '/api/friends' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const me = uidOf(request), A = accOf(request), ids = new Set(), inc = [], out = [];
+        if (A.partner && (await getAcc(env, A.partner))) ids.add(A.partner);
+        for (const f of await frRows(env, me)) { const o = other(f, me); if (await kvGet(env, 'bl_' + o + '_' + me, 0)) continue; if (f.st === 'ok') ids.add(o); else if (f.by === me) out.push(o); else inc.push(o); }
+        const pr = (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'pres\\_%' ESCAPE '\\'").all()).results, pres = {}; pr.forEach(r => { pres[r.k.slice(5)] = Number(r.v) || 0; });
+        const fr = []; for (const id of ids) { if (await kvGet(env, 'bl_' + me + '_' + id, 0)) continue; const a = await getAcc(env, id); if (!a || effStatus(a) !== 'active') continue; fr.push({ ...(await miniProf(env, id, true)), pres: pres[id] || 0 }); }
+        const mk = async l => { const o = []; for (const id of l) { const a = await getAcc(env, id); if (a && effStatus(a) === 'active') o.push(await miniProf(env, id, false)); } return o; };
+        const bls = (await env.DB.prepare("SELECT k FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('bl\\_' + me + '\\_%').all()).results.map(r => r.k.split('_')[2]);
+        const blocked = []; for (const id of bls) { const a = await getAcc(env, id); if (a) blocked.push({ id, login: a.login, name: a.name }); }
+        return json({ friends: fr, incoming: await mk(inc), outgoing: await mk(out), blocked, now: Date.now() });
+      }
+      if (p === '/api/users/search' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase().replace(/^@/, ''), me = uidOf(request);
+        if (q.length < 3) return json({ users: [] });
+        const rs = [];
+        for (const a of await listAccs(env)) {
+          if (a.id === me || effStatus(a) !== 'active' || !a.login.startsWith(q)) continue;
+          const r = await relOf(env, me, a.id); if (r === 'blocked') continue;
+          rs.push({ ...(await miniProf(env, a.id, false)), rel: r });
+          if (rs.length >= 10) break;
+        }
+        return json({ users: rs });
+      }
+      if (p === '/api/friends' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const me = uidOf(request), id = String(b.id || ''), act = String(b.act || ''), tg = await getAcc(env, id);
+        if (!tg || id === me) return json({ error: 'not_found' }, 404);
+        const rel = await relOf(env, me, id), mp = await getProfile(env, me), t = Date.now();
+        const clearPartner = async () => { const A = accOf(request); if (A.partner === id) { A.partner = ''; await saveAcc(env, A); } if (tg.partner === me) { tg.partner = ''; await saveAcc(env, tg); } };
+        if (act === 'add') {
+          if (effStatus(tg) !== 'active' || rel === 'blocked') return json({ error: 'not_found' }, 404);
+          if (rel === 'ok' || rel === 'out') return json({ ok: true, rel });
+          if (rel === 'in') { await kvPut(env, frKey(me, id), { a: [me, id].sort()[0], b: [me, id].sort()[1], st: 'ok', by: id, t }); await bg(notify(env, id, { k: 'accept', from: me, title: mp.name, body: 'قبل طلب صداقتك 🎉', go: 'friends' }, 'friend')); return json({ ok: true, rel: 'ok' }); }
+          if ((await frRows(env, me)).filter(f => f.st !== 'ok' && f.by === me).length >= 30) return json({ error: 'too_many' }, 429);
+          await kvPut(env, frKey(me, id), { a: [me, id].sort()[0], b: [me, id].sort()[1], st: 'pending', by: me, t });
+          await bg(notify(env, id, { k: 'friend', from: me, title: mp.name, body: 'أرسل لك طلب صداقة', go: 'friends' }, 'friend'));
+          return json({ ok: true, rel: 'out' });
+        }
+        if (act === 'accept' && rel === 'in') { await kvPut(env, frKey(me, id), { a: [me, id].sort()[0], b: [me, id].sort()[1], st: 'ok', by: id, t }); await bg(notify(env, id, { k: 'accept', from: me, title: mp.name, body: 'قبل طلب صداقتك 🎉', go: 'friends' }, 'friend')); return json({ ok: true, rel: 'ok' }); }
+        if ((act === 'decline' && rel === 'in') || (act === 'cancel' && rel === 'out') || act === 'remove') { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(frKey(me, id)).run(); if (act === 'remove') await clearPartner(); return json({ ok: true, rel: 'none' }); }
+        if (act === 'block') { await kvPut(env, 'bl_' + me + '_' + id, 1); await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(frKey(me, id)).run(); await clearPartner(); return json({ ok: true, rel: 'blocked' }); }
+        if (act === 'unblock') { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('bl_' + me + '_' + id).run(); return json({ ok: true, rel: 'none' }); }
+        return json({ error: 'bad_request' }, 400);
+      }
+      if (p === '/api/chats' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const me = uidOf(request), rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'msg\\_%' ESCAPE '\\' ORDER BY u DESC LIMIT 500").all(), out = {};
+        for (const r of rs.results) { try { const m = JSON.parse(r.v); if (m.room !== 'main' || !canSee(m, me)) continue; const o = m.pk ? m.pk.split('|').find(x => x !== me) : (me === 'g1' ? 'm1' : 'g1'); if (o && !out[o]) out[o] = { from: m.from, t: m.t, text: m.del ? '' : (m.text || '').slice(0, 60), img: !!m.img, aud: !!m.aud, del: !!m.del }; } catch (e) { } }
+        return json({ chats: out });
+      }
+      if (p === '/api/touch' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const me = uidOf(request), to = String(b.to || ''), T = TOUCH[b.kind];
+        if (!T) return json({ error: 'bad_request' }, 400);
+        if ((await relOf(env, me, to)) !== 'ok') return json({ error: 'not_friends' }, 403);
+        const mp = await getProfile(env, me);
+        await bg(notify(env, to, { k: 'touch', from: me, tk: b.kind, title: mp.name + ' ' + T[0], body: T[1], go: 'notifs' }, T[2]));
+        return json({ ok: true });
+      }
+      if (p === '/api/notifs' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const me = uidOf(request), l = await kvGet(env, 'nt_' + me, []), since = Number(url.searchParams.get('since')) || 0;
+        const msgUnread = {}; let unread = 0; for (const x of l) if (!x.r) { unread++; if (x.k === 'msg') msgUnread[x.from] = (msgUnread[x.from] || 0) + (x.n || 1); }
+        return json({ items: url.searchParams.get('full') ? l : l.filter(x => x.t > since), unread, msgUnread, now: Date.now() });
+      }
+      if (p === '/api/notifs' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const me = uidOf(request), k = 'nt_' + me; let l = await kvGet(env, k, []);
+        if (b.clear) l = []; else if (b.readAll) l.forEach(x => { x.r = 1; }); else if (b.readMsg) l.forEach(x => { if (x.k === 'msg' && x.from === b.readMsg) x.r = 1; }); else if (b.read) l.forEach(x => { if (x.id === b.read) x.r = 1; }); else if (b.del) l = l.filter(x => x.id !== b.del);
+        await kvPut(env, k, l);
+        return json({ ok: true });
       }
 
       /* ---------- كلمة المرور الشخصية ---------- */
@@ -610,7 +727,7 @@ export default {
             if (a.role === 'admin' && adminsLeft < 1) return json({ error: 'last_admin' }, 400);
             await revoke(a.id);
             for (const x of all) if (x.partner === a.id) { x.partner = ''; await saveAcc(env, x); }
-            await env.DB.prepare("DELETE FROM kv WHERE k = ? OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\'").bind('acc_' + a.id, 'usr_' + a.id, 'sub\\_' + a.id + '\\_%', 'ns\\_' + a.id + '\\_%', '%\\_' + a.id).run();
+            await env.DB.prepare("DELETE FROM kv WHERE k = ? OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k = ?").bind('acc_' + a.id, 'usr_' + a.id, 'sub\\_' + a.id + '\\_%', 'ns\\_' + a.id + '\\_%', '%\\_' + a.id, 'fr\\_' + a.id + '\\_%', 'bl\\_' + a.id + '\\_%', 'nt_' + a.id).run();
             await logAct(env, me.login, 'حذف حساب ' + a.login);
             return json({ ok: true, deleted: true });
           } else return json({ error: 'bad_request' }, 400);

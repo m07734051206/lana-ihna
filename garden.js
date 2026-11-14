@@ -67,7 +67,7 @@ function flowerMsg(n, ts, name) {
   if (n === 1) return FL_FIRST;
   let pool = null;
   if (near(2, 14)) pool = FL_OCC.val; else if (near(START.getMonth() + 1, START.getDate())) pool = FL_OCC.ann;
-  else if (near(PEOPLE.g.m, PEOPLE.g.d)) pool = FL_OCC.bdg; else if (near(PEOPLE.m.m, PEOPLE.m.d)) pool = FL_OCC.bdm;
+  else if (!PEOPLE.g.hidden && near(PEOPLE.g.m, PEOPLE.g.d)) pool = FL_OCC.bdg; else if (!PEOPLE.m.hidden && near(PEOPLE.m.m, PEOPLE.m.d)) pool = FL_OCC.bdm;
   if (pool) return pool[n % pool.length];
   const o = FL_OPEN[perm(n, FL_OPEN.length, 5)], b = FL_BODY[perm(n, FL_BODY.length, 7)], e = FL_END[perm(n, FL_END.length, 3)];
   const extra = (name && n % 5 === 0) ? `\nونبتتنا «${name}» تهديج هالزهرة وتسلّم عليج.` : '';
@@ -76,7 +76,7 @@ function flowerMsg(n, ts, name) {
 function flowerTone(ts) {
   const d = new Date(ts), near = (m, dd) => Math.abs(d - new Date(d.getFullYear(), m - 1, dd)) <= 3 * DAY;
   if (near(2, 14)) return ['#ff4f7e', 'عيد الحب']; if (near(START.getMonth() + 1, START.getDate())) return ['#f4c86e', 'سنة حبنا'];
-  if (near(PEOPLE.g.m, PEOPLE.g.d)) return ['#d59cff', 'ميلادج']; if (near(PEOPLE.m.m, PEOPLE.m.d)) return ['#8fa6ff', 'ميلاد مصطفى'];
+  if (!PEOPLE.g.hidden && near(PEOPLE.g.m, PEOPLE.g.d)) return ['#d59cff', 'ميلادج']; if (!PEOPLE.m.hidden && near(PEOPLE.m.m, PEOPLE.m.d)) return ['#8fa6ff', 'ميلاد مصطفى'];
   return [null, ''];
 }
 const FL_COLS = ['#ff8fb8', '#ffc0d8', '#f4d79f', '#ff7fae', '#c9a0ff', '#fff0f5', '#ffb7a0'];

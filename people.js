@@ -18,9 +18,9 @@
   const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 
   /* ---------------- الحالة ---------------- */
-  const P = { me: lsGet('lana_me', null), people: lsGet('lana_people', {}), partner: lsGet('lana_partner', '') };
+  const P = { chatWith: '', me: lsGet('lana_me', null), people: lsGet('lana_people', {}), partner: lsGet('lana_partner', '') };
   const meId = () => (P.me && P.me.id) || '';
-  const otherId = () => P.partner || '';
+  const otherId = () => P.chatWith || P.partner || '';
   const prof = uid => P.people[uid] || (uid === meId() && P.me) || { id: uid, name: uid === 'g1' ? 'غدير' : uid === 'm1' ? 'مصطفى' : '—', photo: '', gender: '' };
   const otherName = () => otherId() ? prof(otherId()).name : 'لا يوجد شريك';
   function avatar(uid, cls) {
@@ -29,7 +29,7 @@
     const ini = (p.name || '؟').trim().charAt(0);
     return `<span class="pav ini ${p.gender === 'm' ? 'gm' : 'gf'} ${cls || ''}" aria-label="${esc(p.name)}">${esc(ini)}</span>`;
   }
-  function setMe(me) { if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); try { window.acct && acct.paint(); } catch (e) { } }
+  function setMe(me) { try { if (me && window.rebuildPeople) { rebuildPeople(me, window.friends ? friends.list() : []); } } catch (e) { } if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); try { window.acct && acct.paint(); } catch (e) { } }
   function savePeople() { lsSet('lana_people', P.people); }
   async function loadPeople() {
     const { ok, j } = await api('/api/people');
@@ -225,9 +225,9 @@
     R.pull = async function () {
       if (R.busy || !getToken()) return; R.busy = true;
       try {
-        const first = !R.since;
-        const { ok, j } = await api('/api/msgs?room=' + name + (first ? '' : '&since=' + R.since));
-        if (ok && j) {
+        const first = !R.since, wk = R.name === 'main' ? otherId() : '';
+        const { ok, j } = await api('/api/msgs?room=' + name + (name === 'main' && otherId() ? '&with=' + encodeURIComponent(otherId()) : '') + (first ? '' : '&since=' + R.since));
+        if (ok && j && (R.name !== 'main' || wk === otherId())) {
           const fresh = [];
           for (const m of j.items) { const old = R.map.get(m.id); if (!old) { R.map.set(m.id, m); if (!first && !m.del) fresh.push(m); } else if ((m.u || 0) > (old.u || 0)) R.map.set(m.id, m); }
           R.since = Math.max(0, j.now - 2500); R.off = j.now - Date.now();
@@ -240,7 +240,7 @@
     return R;
   }
   const MAIN = Room('main'), CINE = Room('cine');
-  const unread = () => { const s = MAIN.seen[meId()] || 0; return MAIN.list().filter(m => m.from !== meId() && !m.del && m.t > s).length; };
+  const unread = () => { if (window.friends) return friends.msgUnread(); const s = MAIN.seen[meId()] || 0; return MAIN.list().filter(m => m.from !== meId() && !m.del && m.t > s).length; };
 
   MAIN.onNew = fresh => {
     const mine = fresh.filter(m => m.from !== meId()); if (!mine.length) return;
@@ -263,7 +263,7 @@
   }
   function paintStatus() {
     const [t, k] = statusText(), o = otherId();
-    const n = $$('hhPtN'); if (n) { n.textContent = otherName(); $$('hhPtS').textContent = t; $$('hhPtS').className = k; $$('hhPtAv').innerHTML = avatar(o, 'hh-pav'); $$('hhPt').classList.toggle('online', k === 'on'); }
+    if (window.friends) { friends.paintChip(); } else { const n = $$('hhPtN'); if (n) { n.textContent = otherName(); $$('hhPtS').textContent = t; $$('hhPtS').className = k; $$('hhPtAv').innerHTML = avatar(o, 'hh-pav'); $$('hhPt').classList.toggle('online', k === 'on'); } }
     const w = $$('pcWho'); if (w) { w.querySelector('.pc-av').innerHTML = avatar(o, 'pc-pav') + `<i class="on-dot${k === 'on' || k === 'typ' ? ' show' : ''}"></i>`; w.querySelector('b').textContent = otherName(); const s = w.querySelector('small'); s.textContent = t; s.className = k; }
     const cs = $$('cnChMode'); if (cs) { /* لا شيء */ }
   }
@@ -307,7 +307,7 @@
   mk('pchat', `
     <div class="chat-wrap pc">
       <header class="chat-head pc-head">
-        <button type="button" class="ico" data-go="home" aria-label="رجوع"><svg class="i"><use href="#i-back"/></svg></button>
+        <button type="button" class="ico" data-go="friends" aria-label="رجوع"><svg class="i"><use href="#i-back"/></svg></button>
         <button type="button" class="pc-who" id="pcWho" aria-label="ملف الطرف الآخر"><span class="av-wrap pc-av"></span><span class="ch-t"><b>…</b><small></small></span></button>
         <div class="ch-acts">
           <button type="button" class="ico" id="pcLook" aria-label="شكل الدردشة" title="شكل الدردشة وثيماتها">🎨</button>
@@ -356,7 +356,7 @@
     if (curV() !== 'pchat' || document.hidden) return;
     const last = MAIN.list().filter(m => m.from !== meId() && !m.del).pop(); if (!last) return;
     if ((MAIN.seen[meId()] || 0) >= last.t) return;
-    MAIN.seen[meId()] = last.t; post('/api/seen', { t: last.t }); paintBadges();
+    MAIN.seen[meId()] = last.t; post('/api/seen', { t: last.t, with: otherId() }); post('/api/notifs', { readMsg: otherId() }).then(() => { try { window.friends && friends.refresh(); } catch (e) { } }); paintBadges();
   }
   MAIN.ls.push(() => { renderMain(); paintStatus(); paintBadges(); markSeen(); });
 
@@ -423,7 +423,7 @@
     if (!otherId()) { toast('لا يوجد شريك محادثة مرتبط بحسابك'); return; }
     const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text, img, aud, dur, reply: REPLY, tmp: 1 };
     MAIN.map.set(tmp.id, tmp); setReply(''); renderMain(true);
-    const body = { text, room: 'main' }; if (img) body.img = img; if (aud) { body.aud = aud; body.dur = dur || 0; } if (tmp.reply) body.reply = tmp.reply;
+    const body = { text, room: 'main', to: otherId() }; if (img) body.img = img; if (aud) { body.aud = aud; body.dur = dur || 0; } if (tmp.reply) body.reply = tmp.reply;
     const { ok, j } = await post('/api/msg', body);
     MAIN.map.delete(tmp.id);
     if (ok && j) MAIN.map.set(j.id, Object.assign({}, tmp, { id: j.id, t: j.t, u: j.t, tmp: 0 }));
@@ -480,7 +480,7 @@
   const grow = () => { const t = $$('pcIn'); t.style.height = 'auto'; t.style.height = Math.min(130, t.scrollHeight) + 'px'; };
   $$('pcForm').addEventListener('submit', e => { e.preventDefault(); const t = $$('pcIn'), v = t.value; if (!v.trim()) return; t.value = ''; grow(); pcSend(v); t.focus(); });
   $$('pcIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && innerWidth > 760) { e.preventDefault(); $$('pcForm').requestSubmit(); } });
-  $$('pcIn').addEventListener('input', () => { grow(); if (Date.now() - lastTyping > 2500) { lastTyping = Date.now(); post('/api/seen', { typing: 1 }); } });
+  $$('pcIn').addEventListener('input', () => { grow(); if (Date.now() - lastTyping > 2500) { lastTyping = Date.now(); post('/api/seen', { typing: 1, with: otherId() }); } });
   $$('pcIn').addEventListener('focus', () => { if (innerWidth < 760) document.body.classList.add('kb'); setTimeout(() => { $$('pcLog').scrollTop = $$('pcLog').scrollHeight; }, 250); });
   $$('pcIn').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $$('pcIn')) document.body.classList.remove('kb'); }, 120));
   $$('pcImg').onclick = () => $$('pcFile').click();
@@ -738,7 +738,7 @@
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
   }
   applyLook(); paintMe();
-  window.people = { pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
+  window.people = { addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
   window.notif = { fire, feel, play: playSound, askPerm, cfg: () => NC };
   if (document.body.classList.contains('in')) afterEnter();
 })();

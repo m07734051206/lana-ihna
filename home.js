@@ -37,7 +37,7 @@ const sky = (() => {
     // إنجازات الأيام
     MILES.filter(m => m <= e.days).forEach(m => out.push({ id: 'd' + m, t: 'mile', ico: '🏆', title: `${m} يوم وياج`, sub: new Date(START.getTime() + m * DAY).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }), col: COL.white, r: 4.8 }));
     // أعياد الميلاد
-    Object.entries(PEOPLE).forEach(([k, p]) => out.push({ id: 'bd' + k, t: 'bd', ico: k === 'g' ? '🎂' : '🎁', title: 'عيد ميلاد ' + p.name, sub: `${p.d} ${MO[p.m - 1]}`, col: k === 'g' ? COL.pink : COL.blue, r: 5.6 }));
+    peopleList().forEach(([k, p]) => out.push({ id: 'bd' + k, t: 'bd', ico: p.gender === 'f' || k === 'g' ? '🎂' : '🎁', title: 'عيد ميلاد ' + p.name, sub: `${p.d} ${MO[p.m - 1]}`, col: p.gender === 'f' || k === 'g' ? COL.pink : COL.blue, r: 5.6 }));
     // الأغاني المحفوظة
     sgSaved().slice(0, 14).forEach(s => out.push({ id: 's' + s.id, t: 'song', ico: '🎵', title: s.title || 'أغنية', sub: s.artist || 'من أغانينا', col: COL.blue, r: 3.6 }));
     // الرسائل المحفوظة

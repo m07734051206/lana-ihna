@@ -42,7 +42,7 @@ function trialsUsed(k) { return (store.get('bdTry', {}))[k] || 0; }
 function nextBdDate(p) { const t = today0(); let nx = new Date(t.getFullYear(), p.m - 1, p.d); if (nx < t) nx = new Date(t.getFullYear() + 1, p.m - 1, p.d); return nx; }
 function tickBd() {
   const now = new Date();
-  Object.entries(PEOPLE).forEach(([k, p]) => {
+  peopleList().forEach(([k, p]) => {
     if (!$('bdD-' + k)) return;
     let ms = Math.max(0, nextBdDate(p) - now);
     $('bdD-' + k).textContent = Math.floor(ms / DAY);
@@ -54,12 +54,12 @@ function tickBd() {
 function renderBd() {
   const W = wishes(), n = nextOcc();
   const nextCard = `<div class="glass bd-next"><span class="ico">${ic('cal')}</span><div><b>${n.i.isDay ? 'اليوم عيد ميلاد ' + n.p.name + ' 🎉' : 'الأقرب: عيد ميلاد ' + n.p.name}</b><small>${nextBdDate(n.p).toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}${n.i.isDay ? '' : ' · بعد ' + n.i.left + ' يوم'}</small></div></div>`;
-  $('bdCards').innerHTML = nextCard + Object.entries(PEOPLE).map(([k, p]) => {
+  $('bdCards').innerHTML = nextCard + peopleList().map(([k, p]) => {
     const i = bdInfo(p), left = 5 - trialsUsed(k), pct = i.isDay ? 1 : (365 - i.left) / 365;
     const z = zodiac(p.m, p.d), ageDays = Math.floor((today0() - new Date(p.y, p.m - 1, p.d)) / DAY);
     const wd = nextBdDate(p).toLocaleDateString(LOC, { weekday: 'long' }), mine = (W[k] || '');
     const cell = (id, label) => `<div><b id="${id}-${k}">0</b><small>${label}</small></div>`;
-    return `<article class="glass bd-card live ${k === 'm' ? 'm' : ''} ${i.isDay ? 'today' : ''}">
+    return `<article class="glass bd-card live ${k === 'm' || (PEOPLE[k].gender === 'm') ? 'm' : ''} ${i.isDay ? 'today' : ''}">
       <i class="confetti-bg"></i>
       <div class="bd-top">
         <button type="button" class="bd-av" data-pop="1" aria-label="احتفال">${i.isDay ? '<span class="crown">👑</span>' : ''}${p.icon}</button>
@@ -86,7 +86,7 @@ function renderBd() {
         <textarea data-wish="${k}" maxlength="240" rows="3" placeholder="اكتب شي من گلبك…" aria-label="كلمة شخصية">${esc(mine)}</textarea></div></details>
     </article>`;
   }).join('');
-  Object.keys(PEOPLE).forEach(k => {
+  peopleList().forEach(([k]) => {
     const i = bdInfo(PEOPLE[k]); if (!i.isDay) setRing('bdRing-' + k, (365 - i.left) / 365);
   });
   tickBd();
@@ -243,7 +243,7 @@ function blow(k, my) {
   cd();
 }
 function finale(k, my) {
-  const w = (wishes()[k] || '').trim(), lines = TXT[k].concat(w ? [w] : []);
+  const w = (wishes()[k] || '').trim(), lines = ((!PEOPLE[k].uid && TXT[k]) || bdGen.txt(PEOPLE[k])).concat(w ? [w] : []);
   balloons(10); confetti.burst(innerWidth / 2, innerHeight * .6, 120);
   stage(`<div class="typed" id="typed"></div>
     <div class="end" id="endLine"></div>
@@ -252,7 +252,7 @@ function finale(k, my) {
   const next = () => {
     if (my !== cel.id) return;
     if (i >= lines.length) {
-      $('endLine').textContent = END[k]; $('endLine').classList.add('show');
+      $('endLine').textContent = (!PEOPLE[k].uid && END[k]) || bdGen.end(PEOPLE[k]); $('endLine').classList.add('show');
       $('celDone').style.opacity = 1; fwStart(true); confetti.burst(innerWidth * .25, innerHeight * .7, 80); confetti.burst(innerWidth * .75, innerHeight * .7, 80); return;
     }
     const p = document.createElement('p'); $('typed').appendChild(p);

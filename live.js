@@ -59,8 +59,8 @@
   }
   sub('ping', (o, first) => { if (o.by === DEV) return; if (first && nowS() - o.u > 36e5 * 12) return; if (first && o.u <= (LV().seen.ping || 0)) return; const S = LV(); S.seen.ping = o.u; LS(S); setBadge(o.u); if (!first || nowS() - o.u < 6e4) { heartBurst(5); if (window.notif) notif.fire('ping', { title: (window.people ? people.otherName() : 'حبيبك') + ' يفكر فيك 💭', body: o.msg || 'يفكر فيك الآن', go: 'home' }); else { buzz([40, 60, 40]); toast('💭 ' + (o.msg || 'يفكر فيك الآن')); } } });
   sub('touch', (o, first) => { if (o.by === DEV) return; if (nowS() - o.u > 25000) return; if (window.notif) notif.fire('touch', { title: (window.people ? people.otherName() : 'حبيبك') + ' لمسك 💓', body: 'لمسة عن بُعد', go: 'home', banner: false }); else buzz([30, 70, 30, 70, 120]); heartBurst(9); const el = document.getElementById('lxPulseFx') || (() => { const e = document.createElement('div'); e.id = 'lxPulseFx'; document.body.appendChild(e); return e; })(); el.className = ''; void el.offsetWidth; el.className = 'on'; setTimeout(() => el.className = '', 1800); });
-  async function sendPing() { bump('ping'); if (window.notif) notif.feel('ping'); await rtPut('ping', { msg: pick(['أفكر فيك الآن 💭', 'اشتقتلك 💗', 'ابتسمتي/ابتسمت وأنا أفكر فيك 😊', 'أنت/ي ببالي هسه 💞']) }); toast('وصلت رسالتك 💭'); heartBurst(4); paintHome(); }
-  async function sendTouch() { bump('touch'); if (window.notif) notif.feel('touch'); else buzz([20, 40, 20]); heartBurst(6); await rtPut('touch', { n: Date.now() }); }
+  function sendPing() { if (window.friends) friends.think(); }
+  function sendTouch() { if (window.friends) friends.touchQuick(); }
 
   /* ---------- الرئيسية الجديدة: خلفية الوقت + بطاقة اللمس + نبض اليوم ---------- */
   function timeLayer() {
@@ -91,27 +91,14 @@
     mountHome(); const p = $('lxPulse'); if (!p) return; const items = [];
     if (pingBadge && nowS() - pingBadge < 864e5 * 2) items.push(['💭', 'يفكر فيك الآن', 'lxClear']);
     try { if (typeof kid !== 'undefined' && kid.PEND) items.push(['🧸', ((kid.KD && kid.KD.name) || 'عسل') + ' تطلب شيئاً', 'kidroom']); } catch (e) { }
-    try { const S = LV(), d = S.d === dKey(), n = d ? Object.keys(S.done).length : 0; const t = todayChallenges().length; items.push(['🎯', 'تحدّي اليوم ' + Math.min(n, t) + '/' + t, 'more']); } catch (e) { }
+    try { (window.friends ? friends.pulse() : []).forEach(c => items.push(c)); } catch (e) { }
     try { const pl = plGet(); if (watersToday(pl) < 1) items.push(['💧', 'نبتتنا تنتظر سقايتك', 'garden']); } catch (e) { }
     p.innerHTML = '<span class="lx-pt">نبض اليوم</span>' + items.map(([i, t, g]) => `<button type="button" class="lx-chip${g === 'lxClear' ? ' glow' : ''}" data-lxgo="${g}">${i} ${eh(t)}</button>`).join('');
     p.querySelectorAll('[data-lxgo="lxClear"]').forEach(b => b.onclick = e => { e.stopPropagation(); setBadge(0); });
   }
   setInterval(() => { if (curV() === 'home') paintHome(); }, 20000);
 
-  /* ---------- التحديات اليومية والأوسمة ---------- */
-  const CH_POOL = [
-    { id: 'water', ico: '💧', t: 'اسقي نبتتنا', ok: () => { try { return watersToday(plGet()) >= 1; } catch (e) { return false; } }, go: 'garden' },
-    { id: 'ping', ico: '💭', t: 'قولي «أفكر فيك الآن»', go: 'home' },
-    { id: 'touch', ico: '💓', t: 'أرسلي لمسة عن بُعد', go: 'home' },
-    { id: 'cine', ico: '🎬', t: 'ادخلوا ليلة سينما', go: 'cinema' },
-    { id: 'draw', ico: '🎨', t: 'العبوا جولة رسم', go: 'draw' }
-  ];
-  function todayChallenges() { const s = [...dKey()].reduce((a, c) => a + c.charCodeAt(0), 0); const a = CH_POOL.slice(); const out = []; for (let i = 0; i < 3; i++) out.push(a.splice((s * (i + 3)) % a.length, 1)[0]); return out; }
-  function chDone(c) { const S = LV(); return c.ok ? c.ok() : (S.d === dKey() && S.done[c.id]); }
-  function claimCh(id) {
-    const S = LV(); if (S.d !== dKey()) { S.d = dKey(); S.done = {}; S.claimed = {}; } const list = todayChallenges(), c = list.find(x => x.id === id); if (!c || !chDone(c) || S.claimed[id]) return;
-    S.claimed[id] = 1; let g = 30; if (list.every(x => S.claimed[x.id])) g += 50; LS(S); addHearts(g); toast('🎁 +' + g + ' 💗 للمتجر'); heartBurst(6); paintMore();
-  }
+  /* ---------- الأوسمة ---------- */
   const days = () => Math.max(0, Math.floor((Date.now() - START) / DAY));
   const BADGES = [
     ['🌱', 'بداية الحكاية', '30 يوماً معاً', () => days() >= 30], ['💞', 'مئة يوم', '100 يوم معاً', () => days() >= 100], ['🌙', 'مئتا يوم', '200 يوم معاً', () => days() >= 200], ['🎂', 'سنة كاملة', '365 يوماً معاً', () => days() >= 365],
@@ -128,12 +115,10 @@
     const first = m.querySelector('.more-sec'); while (sec.firstChild) m.insertBefore(sec.firstChild, first);
   }
   function paintMore() {
-    mountMore(); const box = $('lxMore'); if (!box) return; const S = LV(), hearts = (() => { try { return plGet().hearts; } catch (e) { return 0; } })(), list = todayChallenges(), cl = S.d === dKey() ? S.claimed : {};
+    mountMore(); const box = $('lxMore'); if (!box) return; const S = LV(), hearts = (() => { try { return plGet().hearts; } catch (e) { return 0; } })();
     const bs = BADGES.map(([i, n, d, f]) => { let ok = false; try { ok = !!f(); } catch (e) { } return `<div class="lx-bd${ok ? ' on' : ''}" title="${eh(d)}"><i>${ok ? i : '🔒'}</i><b>${eh(n)}</b><small>${eh(d)}</small></div>`; });
     box.innerHTML = `<div class="lx-wallet glass"><div><small>رصيد المتجر</small><b>💗 ${hearts}</b></div><div><small>أوسمتكم</small><b>🏅 ${bs.filter(x => x.includes(' on')).length}/${BADGES.length}</b></div></div>
-    <div class="more-sec"><h3>تحدّيات اليوم 🎯</h3></div><div class="lx-ch">${list.map(c => { const d = chDone(c), k = cl[c.id]; return `<div class="lx-c glass${d ? ' done' : ''}"><i>${c.ico}</i><b>${c.t}</b>${k ? '<span class="ok">✓ استلمتم</span>' : d ? `<button type="button" class="btn sm" data-lxc="${c.id}">🎁 استلام 30 💗</button>` : `<button type="button" class="btn ghost sm" data-go="${c.go}">اذهبوا</button>`}</div>`; }).join('')}<small class="lx-note">أنجزوا الثلاثة كلها وخذوا +50 💗 إضافية</small></div>
     <div class="more-sec"><h3>الأوسمة 🏅</h3></div><div class="lx-bds">${bs.join('')}</div>`;
-    box.querySelectorAll('[data-lxc]').forEach(b => b.onclick = () => claimCh(b.dataset.lxc));
   }
 
   /* ---------- مساعد: إنشاء صفحة ---------- */
@@ -274,7 +259,7 @@
 
   /* ---------- تهيئة ---------- */
   function init() { mountHome(); mountMore(); paintHome(); if (curV() === 'more') paintMore(); }
-  window.live = { DEV, rtPut, rtGet, bump, addHearts, paintHome, paintMore, sendPing, sendTouch, BADGES, todayChallenges, mkView, head };
+  window.live = { DEV, rtPut, rtGet, bump, addHearts, paintHome, paintMore, sendPing, sendTouch, BADGES, heartBurst, mkView, head };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   setTimeout(init, 1500);
 })();

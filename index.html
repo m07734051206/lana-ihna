@@ -113,6 +113,7 @@
 <main id="app">
   <header class="topbar">
     <div class="brand gold"><span>حكاية</span><span class="h" style="-webkit-text-fill-color:var(--b)">♡</span><span>اثنين</span></div>
+    <button type="button" class="ico bell-btn" id="bellBtn" aria-label="الإشعارات" title="الإشعارات" data-go="notifs">🔔</button>
     <button type="button" class="ico adm-btn" id="adminBtn" aria-label="لوحة الإدارة" title="لوحة الإدارة" hidden><svg class="i"><use href="#i-shield"/></svg></button>
     <button type="button" class="ico me-btn" id="meBtn" aria-label="ملفي الشخصي"><svg class="i"><use href="#i-user"/></svg></button>
     <button type="button" class="ico" id="lockBtn" aria-label="تسجيل الخروج" title="تسجيل الخروج"><svg class="i"><use href="#i-lock"/></svg></button>
@@ -123,7 +124,7 @@
     <header class="hh">
       <button type="button" class="hh-av" id="hhAv" data-go="profile" aria-label="ملفي الشخصي"></button>
       <div class="hh-t"><small id="greetD"></small><h2 class="gold" id="greetT">أهلًا</h2></div>
-      <button type="button" class="hh-pt" id="hhPt" data-go="pchat" aria-label="دردشة"><span id="hhPtAv"></span><i><b id="hhPtN">…</b><small id="hhPtS"></small></i></button>
+      <button type="button" class="hh-pt" id="hhPt" data-go="friends" aria-label="دردشة"><span id="hhPtAv"></span><i><b id="hhPtN">…</b><small id="hhPtS"></small></i></button>
     </header>
     <div class="stack">
       <div class="glass hero live">
@@ -143,7 +144,7 @@
       <!-- (live.js يضع هنا: أفكر فيك + لمسة + نبض اليوم) -->
       <div class="hsec" id="hsGo"><h3>إلى أين؟</h3><small>اختصارات سريعة</small></div>
       <div class="qgrid" id="qgrid">
-        <button type="button" data-go="pchat"><span>💬</span><b>الدردشة</b><i class="qb" id="qbChat"></i></button>
+        <button type="button" data-go="friends"><span>💬</span><b>الأصدقاء</b><i class="qb" id="qbChat"></i></button>
         <button type="button" data-go="album"><span>📸</span><b>الألبوم</b></button>
         <button type="button" data-go="garden"><span>🌱</span><b>نبتتنا</b></button>
         <button type="button" data-go="occ"><span>🎁</span><b>مناسباتنا</b></button>
@@ -503,6 +504,7 @@
 <script src="kid-extras.js"></script>
 <script src="live.js"></script>
 <script src="people.js"></script>
+<script src="friends.js"></script>
 <script src="admin.js"></script>
 <script src="boot.js"></script>
 </body>
