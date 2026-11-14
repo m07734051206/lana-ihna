@@ -445,6 +445,7 @@ function go(name) {
   if (name === 'admin' && window.adminUI) adminUI.open();
   if ((name === 'friends' || name === 'notifs') && window.friends) friends.onGo(name);
   if (name === 'movies' && window.cinema) cinema.onGo(name);
+  if (window.neutralView) neutralView(name);
   if (window.liveOnGo) liveOnGo(name);
   if (window.people && people.onGo) people.onGo(name);
 }

@@ -20,7 +20,7 @@ async function pbk(pass, saltHex) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations: 100000 }, key, 256);
   return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt|cr|ytc|st)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
+const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt|cr|ytc|st|sh)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
 const UIDS = new WeakMap();
 const ACCS = new WeakMap(), BLK = new WeakMap();
 const PAGE_IDS = ['pchat', 'chat', 'daily', 'album', 'songs', 'couple', 'bd', 'miles', 'occ', 'garden', 'news', 'cinema', 'draw', 'asal', 'settings', 'more'];
@@ -628,6 +628,42 @@ export default {
         return json({ ok: true });
       }
 
+
+      if (p === '/api/share' || p === '/api/space' || p === '/api/space/blob') {
+        if (!(await authed(request, env))) return deny(request);
+        if (await pageLocked(env, request, 'friends')) return json({ error: 'page_locked' }, 403);
+        const me = uidOf(request), SEC = ['album', 'songs', 'occ', 'garden'];
+        if (p === '/api/share' && request.method === 'GET') {
+          const rs = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'sh\\_%' ESCAPE '\\'").all(), out = {}, inn = [];
+          for (const r of rs.results) { const [, o, v] = r.k.split('_'); let g; try { g = JSON.parse(r.v); } catch (e) { continue; } if (o === me) out[v] = g.sections; if (v === me && g.sections.length) { const a = await getAcc(env, o); if (a && effStatus(a) === 'active' && (await relOf(env, me, o)) === 'ok') inn.push({ id: o, name: a.name, sections: g.sections }); } }
+          return json({ out, in: inn });
+        }
+        if (p === '/api/share' && request.method === 'POST') {
+          let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+          const to = String(b.to || ''), secs = (Array.isArray(b.sections) ? b.sections : []).filter(x => SEC.includes(x));
+          if ((await relOf(env, me, to)) !== 'ok') return json({ error: 'not_friends' }, 403);
+          const k = 'sh_' + me + '_' + to, old = await kvGet(env, k, null);
+          if (!secs.length) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(k).run(); else await kvPut(env, k, { sections: secs, t: Date.now() });
+          const prev = (old && old.sections) || [], added = secs.filter(x => !prev.includes(x));
+          if (added.length) { const mp = await getProfile(env, me); await bg(notify(env, to, { k: 'share', from: me, title: mp.name + ' شاركك مساحته', body: 'يمكنك الاطلاع عليها من صفحة الأصدقاء', go: 'friends' }, 'ping')); }
+          return json({ ok: true, sections: secs });
+        }
+        const owner = String(url.searchParams.get('u') || '').replace(/[^a-z0-9]/g, ''), sec = String(url.searchParams.get('sec') || '');
+        const grant = await kvGet(env, 'sh_' + owner + '_' + me, null), oa = await getAcc(env, owner);
+        if (!grant || !grant.sections.includes(sec) || !oa || oa.space === 'shared' || (await relOf(env, me, owner)) !== 'ok') return json({ error: 'forbidden' }, 403);
+        const ns = 'ns_' + owner + '_', stv = async k => { const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(ns + k).first(); try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } };
+        if (p === '/api/space/blob') {
+          if (sec !== 'album') return json({ error: 'forbidden' }, 403);
+          const k = ns + String(url.searchParams.get('k') || ''), row = await env.DB.prepare("SELECT r, d FROM blobs WHERE s = 'lna-album/photos' AND k = ?").bind(k).first();
+          if (!row || row.d) return json({ error: 'not_found' }, 404); const obj = await env.FILES.get(row.r); if (!obj) return json({ error: 'not_found' }, 404);
+          return new Response(obj.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=3600' } });
+        }
+        if (sec === 'album') { const rs = await env.DB.prepare("SELECT k, size, u FROM blobs WHERE s = 'lna-album/photos' AND d = 0 AND k LIKE ? ESCAPE '\\' ORDER BY u DESC LIMIT 200").bind(ns.replace(/_/g, '\\_') + '%').all(); return json({ items: rs.results.map(r => ({ k: r.k.slice(ns.length), size: r.size, u: r.u })) }); }
+        if (sec === 'songs') { const l = (await stv('songsSaved')) || []; return json({ items: l.slice(0, 200).map(x => ({ title: String(x.title || '').slice(0, 120), artist: String(x.artist || '').slice(0, 80), art: String(x.art || '').slice(0, 300) })) }); }
+        if (sec === 'occ') return json({ items: ((await stv('occCustom')) || []).slice(0, 100), birth: oa.birth || '' });
+        if (sec === 'garden') { const g = (await stv('plant')) || {}; return json({ name: String(g.name || ''), born: g.born || 0, hearts: g.hearts || 0, flowers: (g.flowers || []).length, fruits: (g.fruits || []).length, waters: (g.waters || []).length, G: g.G || 0 }); }
+        return json({ error: 'bad_request' }, 400);
+      }
       if (p === '/api/stories' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
         const me = uidOf(request), t = Date.now(), ids = [me, ...(await frRows(env, me)).filter(r => r.st === 'ok').map(r => r.a === me ? r.b : r.a)];
@@ -856,7 +892,7 @@ export default {
             if (a.role === 'admin' && adminsLeft < 1) return json({ error: 'last_admin' }, 400);
             await revoke(a.id);
             for (const x of all) if (x.partner === a.id) { x.partner = ''; await saveAcc(env, x); }
-            await env.DB.prepare("DELETE FROM kv WHERE k = ? OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k = ? OR k LIKE ? ESCAPE '\\'").bind('acc_' + a.id, 'usr_' + a.id, 'sub\\_' + a.id + '\\_%', 'ns\\_' + a.id + '\\_%', '%\\_' + a.id, 'fr\\_' + a.id + '\\_%', 'bl\\_' + a.id + '\\_%', 'nt_' + a.id, 'st\\_' + a.id + '\\_%').run();
+            await env.DB.prepare("DELETE FROM kv WHERE k = ? OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\'").bind('acc_' + a.id, 'usr_' + a.id, 'sub\\_' + a.id + '\\_%', 'ns\\_' + a.id + '\\_%', '%\\_' + a.id, 'fr\\_' + a.id + '\\_%', 'bl\\_' + a.id + '\\_%', 'nt_' + a.id, 'st\\_' + a.id + '\\_%', 'sh\\_' + a.id + '\\_%').run();
             await logAct(env, me.login, 'حذف حساب ' + a.login);
             return json({ ok: true, deleted: true });
           } else return json({ error: 'bad_request' }, 400);

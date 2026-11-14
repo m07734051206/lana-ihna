@@ -33,6 +33,7 @@
     if (eb) eb.textContent = me && !legacy(me) ? 'مساحتك الخاصة' : 'مساحتنا الخاصة'; if (un) un.textContent = me && !legacy(me) ? 'يوم معنا' : 'يوم من حكايتنا';
     const O = JSON.parse(orig.daily);
     if (!me || legacy(me)) { Object.keys(O).forEach(k => Object.assign(DAILY[k], O[k])); loveLines.splice(0, loveLines.length, ...orig.love); postMsgs.splice(0, postMsgs.length, ...orig.post); window.SIGN = 'من مصطفى إلى غدير ❤️'; window.greeting = orig.greet; return; }
+    setTimeout(() => window.neutralView && neutralView('home'), 300);
     const G = gen(me);
     Object.keys(G.daily).forEach(k => Object.assign(DAILY[k], G.daily[k]));
     loveLines.splice(0, loveLines.length, ...G.love); postMsgs.splice(0, postMsgs.length, ...G.post);
@@ -41,5 +42,16 @@
     window.greeting = h => { const y = nm ? ' يا ' + nm : ''; if (h >= 5 && h < 12) return 'صباح الخير' + y; if (h >= 12 && h < 17) return (f ? 'يومج' : 'يومك') + ' حلو' + y; if (h >= 17 && h < 22) return 'مساء الخير' + y; return (f ? 'ليلتج' : 'ليلتك') + ' حلوة' + y; };
     try { renderDaily && renderDaily(); } catch (e) { }
   }
+  /* صياغة المفرد: نصوص الصفحات مكتوبة للثنائي، فنحوّلها لمن ليس له حساب مرتبط */
+  const RULES = [['ذكرياتنا', 'ذكرياتي'], ['أغانينا', 'أغنياتي'], ['أغنياتنا', 'أغنياتي'], ['مناسباتنا', 'مناسباتي'], ['حكايتنا', 'حكايتي'], ['نبتتنا', 'نبتتي'], ['أوسمتكم', 'أوسمتك'], ['ألبومكم', 'ألبومك'], ['ابدأوا', 'ابدأ'], ['أضيفوا', 'أضف'], ['خلّوا', 'خلّي'], ['جهازكم', 'جهازك'], ['صوركم', 'صورك'], ['مساحتنا', 'مساحتك'], ['قصتنا', 'قصتي'], ['وياكم', 'وياك'], ['على حبنا', 'معنا'], ['سنتكم', 'سنتك'], ['رصيد المتجر', 'رصيدك'], ['لحظاتنا', 'لحظاتي'], ['مشاعرنا', 'مشاعري'], ['صورنا', 'صوري'], ['كل يوم حلو ننتظره سوا', 'كل يوم حلو ننتظره'], ['حديقتنا', 'حديقتي'], ['أحلامنا', 'أحلامي'], ['رسائلنا', 'رسائلي'], ['من مصطفى إلج. ', ''], ['رسالة صوتية طويلة من مصطفى', 'رسالة صوتية طويلة'], ['وقصتها من مصطفى', 'وقصتها']];
+  const ATTR = ['placeholder', 'title', 'aria-label'];
+  function neutral(root) {
+    if (!document.body.classList.contains('nolegacy') || !root) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { let t = n.nodeValue; if (!t || !/[\u0600-\u06FF]/.test(t)) continue; let o = t; for (const [a, b] of RULES) if (o.includes(a)) o = o.split(a).join(b); if (o !== t) n.nodeValue = o; }
+    root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e => ATTR.forEach(a => { const v = e.getAttribute(a); if (!v) return; let o = v; for (const [x, y] of RULES) if (o.includes(x)) o = o.split(x).join(y); if (o !== v) e.setAttribute(a, o); }));
+  }
+  window.neutralize = neutral;
+  window.neutralView = name => { if (!document.body.classList.contains('nolegacy')) return; const el = document.getElementById('v-' + name); [0, 500, 1800].forEach(t => setTimeout(() => neutral(el), t)); const nb = document.querySelector('[data-nav="chat"]'); if (nb) for (const n of nb.childNodes) if (n.nodeType === 3 && n.nodeValue.trim() === 'الرسائل') n.nodeValue = 'الرفيق'; };
   window.applyIdentity = apply;
 })();

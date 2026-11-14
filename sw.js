@@ -1,6 +1,6 @@
 /* حكاية اثنين — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
 const CACHE = 'lana-shell-v3';
-const SHELL = ['/', 'index.html', 'style.css', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'manifest.json', 'icon-192.png', 'bot.jpg'];
+const SHELL = ['/', 'index.html', 'style.css', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'manifest.json', 'icon-192.png', 'bot.jpg'];
 const VIB = { msg: [70], ping: [70, 80, 70], touch: [90, 70, 90, 420, 90, 70, 90] };
 
 self.addEventListener('install', e => {
