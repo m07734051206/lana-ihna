@@ -64,7 +64,8 @@ jobs:
           mkdir -p $RES/drawable
           convert -size 96x96 xc:none -fill white -draw "path 'M48 84 C10 56 6 36 6 28 C6 14 17 6 28 6 C37 6 44 11 48 18 C52 11 59 6 68 6 C79 6 90 14 90 28 C90 36 86 56 48 84 Z'" $RES/drawable/ic_stat_hekaya.png
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application#' $M
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' $M
+          mkdir -p android/app/src/main/res/raw && cp ../snd_*.wav android/app/src/main/res/raw/ 2>/dev/null || true
           sed -i 's#</application>#    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_hekaya" />\n        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@android:color/white" />\n    </application>#' $M
           cat $M
 
