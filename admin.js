@@ -15,7 +15,7 @@
 
   const PAGES = [['pchat', '💬 المحادثة'], ['chat', '🤖 الدردشة الذكية'], ['daily', '💌 رسالة اليوم'], ['album', '📸 الألبوم'], ['songs', '🎵 الأغاني'], ['couple', '💞 أنا وحبيبي'], ['bd', '🎂 عيد الميلاد'], ['miles', '🏆 مسار أيامنا'], ['occ', '📅 المناسبات'], ['garden', '🌱 الحديقة'], ['news', '📰 النشرة'], ['cinema', '🎬 السينما'], ['draw', '🎨 الرسم'], ['asal', '👧 شخصية عسل'], ['settings', '⚙️ الإعدادات'], ['more', '☰ المزيد']];
   const ST = { active: ['نشط', 'ok'], pending: ['بانتظار الموافقة', 'wait'], disabled: ['معطّل', 'off'], suspended: ['حظر مؤقت', 'tmp'], banned: ['حظر دائم', 'ban'] };
-  const ERR = { bad_name: 'الاسم من حرفين إلى 24 حرفًا', bad_user: 'اسم المستخدم: حرف إنجليزي في البداية ثم أحرف/أرقام/_ (2–20)', bad_pass: 'كلمة السر من 4 إلى 60 حرفًا', bad_birth: 'تاريخ الميلاد غير صالح (العمر 10–100)', user_taken: 'اسم المستخدم مستخدم من قبل', self: 'لا يمكنك تنفيذ هذا على حسابك', last_admin: 'لا يمكن إزالة آخر مسؤول', bad_partner: 'الشريك غير صالح', forbidden: 'غير مسموح' };
+  const ERR = { bad_name: 'الاسم من حرفين إلى 24 حرفًا', bad_user: 'اسم المستخدم: أحرف إنجليزية/أرقام/_ فقط (1–20)', bad_pass: 'كلمة السر من 1 إلى 60 حرفًا (والمستخدم العادي يحتاج 8 خانات)', bad_birth: 'تاريخ الميلاد غير صالح (العمر 10–100)', user_taken: 'اسم المستخدم مستخدم من قبل', self: 'لا يمكنك تنفيذ هذا على حسابك', last_admin: 'لا يمكن إزالة آخر مسؤول', bad_partner: 'الشريك غير صالح', forbidden: 'غير مسموح' };
   const tabs = [['ov', '📊', 'نظرة عامة'], ['us', '👥', 'المستخدمون'], ['pg', '🚧', 'الصفحات'], ['sg', '📝', 'التسجيل'], ['lg', '📜', 'السجل'], ['me', '⚙️', 'إعداداتي']];
   const S = { tab: 'ov', ov: null, users: [], total: 0, q: '', flt: '', cfg: null, busy: false, pend: [] };
   const fdate = ts => ts ? new Date(ts).toLocaleDateString(LOC, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
@@ -175,7 +175,7 @@
   }
   function passForm(u) {
     sub(u, '🔑 تعيين كلمة سر جديدة', `<p class="muted">سيُخرَج المستخدم من أجهزته ويحتاج الدخول بالكلمة الجديدة.</p>
-      <label class="pf-f"><span>كلمة السر الجديدة</span><input id="pNew" type="text" autocomplete="off" dir="ltr" maxlength="60" placeholder="4 أحرف على الأقل"></label>
+      <label class="pf-f"><span>كلمة السر الجديدة</span><input id="pNew" type="text" autocomplete="off" dir="ltr" maxlength="60" placeholder="أي طول (حتى حرف واحد)"></label>
       <button type="button" class="btn lg-go" id="adGo"><span>تغيير كلمة السر</span></button>`, el => {
       el.querySelector('#adGo').onclick = async () => { const r = await act(el, { act: 'pass', id: u.id, pass: el.querySelector('#pNew').value }, 'تم تغيير كلمة السر ✓'); if (r) openUser(u.id); };
     });
@@ -203,8 +203,8 @@
   function createForm() {
     sheet(`<h3 class="ad-t">＋ حساب جديد</h3>
       <label class="pf-f"><span>الاسم</span><input id="cName" maxlength="24" placeholder="الاسم الظاهر"></label>
-      <label class="pf-f"><span>اسم المستخدم</span><input id="cLogin" maxlength="20" dir="ltr" autocapitalize="none" placeholder="مثال: ali_90"></label>
-      <label class="pf-f"><span>كلمة السر</span><input id="cPass" type="text" dir="ltr" maxlength="60" autocomplete="off" placeholder="4 أحرف على الأقل"></label>
+      <label class="pf-f"><span>اسم المستخدم</span><input id="cLogin" maxlength="20" dir="ltr" autocapitalize="none" placeholder="أي اسم (حتى حرف واحد)"></label>
+      <label class="pf-f"><span>كلمة السر</span><input id="cPass" type="text" dir="ltr" maxlength="60" autocomplete="off" placeholder="أي طول (حتى حرف واحد)"></label>
       <label class="pf-f"><span>تاريخ الميلاد <em>(اختياري)</em></span><input id="cBirth" type="date" dir="ltr"></label>
       <label class="pf-f"><span>نوع الحساب</span><select id="cRole"><option value="user">مستخدم</option><option value="admin">مسؤول</option></select></label>
       <label class="pf-f"><span>المساحة</span><select id="cSpace"><option value="own">خاصة (فارغة)</option><option value="shared">المشتركة</option></select></label>
@@ -264,12 +264,12 @@
       <div class="ad-row"><div><b>فتح اللوحة تلقائيًا عند الدخول</b><small>تظهر لوحة الإدارة أول ما تفتح التطبيق</small></div><label class="sw"><input type="checkbox" id="meAuto" ${lsGet('lana_admin_auto') === '1' ? 'checked' : ''}><i></i></label></div></div>
       <div class="glass ad-card"><b>تغيير كلمة سر حسابك</b>
         <label class="pf-f"><span>الحالية</span><input id="mpOld" type="password" dir="ltr" autocomplete="current-password"></label>
-        <label class="pf-f"><span>الجديدة (6 أحرف فأكثر)</span><input id="mpNew" type="password" dir="ltr" autocomplete="new-password"></label>
+        <label class="pf-f"><span>الجديدة (8 خانات: حروف وأرقام)</span><input id="mpNew" type="password" dir="ltr" autocomplete="new-password"></label>
         <button type="button" class="btn" id="mpGo">تغيير</button><div class="ad-err" id="mpErr"></div></div>`;
     $$('meBtnOn').onchange = e => { lsSet('lana_admin_btn', e.target.checked ? '1' : '0'); acct.paint(); };
     $$('meAuto').onchange = e => lsSet('lana_admin_auto', e.target.checked ? '1' : '0');
     $$('mpGo').onclick = async () => {
-      const o = $$('mpOld').value, n = $$('mpNew').value; if (!o || n.length < 6) { $$('mpErr').textContent = 'اكتب الحالية والجديدة (6 أحرف فأكثر)'; return; }
+      const o = $$('mpOld').value, n = $$('mpNew').value; if (!o || (n.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(n) || !/[0-9٠-٩]/.test(n))) { $$('mpErr').textContent = 'الجديدة: 8 خانات على الأقل وتجمع حروفًا وأرقامًا'; return; }
       const { ok, j } = await api('/api/password', { old: o, new: n });
       if (ok) { toast('تم تغيير كلمة السر ✓'); $$('mpOld').value = $$('mpNew').value = ''; $$('mpErr').textContent = ''; } else $$('mpErr').textContent = j && j.error === 'wrong_old' ? 'الكلمة الحالية غير صحيحة' : 'تعذّر التغيير';
     };

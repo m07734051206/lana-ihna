@@ -157,6 +157,7 @@ function policyFor(a, cfg) {
   if (a.charOff) o.asal = { m: 'blocked', n: 'تم تعطيل هذه الشخصية في حسابك' };
   return o;
 }
+const strongPass = p => p.length >= 8 && p.length <= 60 && /[A-Za-z\u0600-\u06FF]/.test(p) && /[0-9٠-٩]/.test(p);
 const ageOf = b => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || ''); if (!m) return 0; const n = new Date(); let y = n.getFullYear() - +m[1]; if (n.getMonth() + 1 < +m[2] || (n.getMonth() + 1 === +m[2] && n.getDate() < +m[3])) y--; return y > 0 && y < 120 ? y : 0; };
 const validBirth = b => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b || '')); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return false; const a = ageOf(b); return a >= 10 && a <= 100; };
 
@@ -252,9 +253,9 @@ async function signup(request, env) {
   await env.DB.prepare('INSERT INTO login_fails (ip, ts) VALUES (?, ?)').bind(ip, t).run();
   const name = String(b.name || '').replace(/[\u0000-\u001f]/g, ' ').trim(), login = String(b.user || '').trim().toLowerCase(), pass = String(b.pass || ''), birth = String(b.birth || '');
   if (name.length < 2 || name.length > 24) return json({ error: 'bad_name' }, 400);
-  if (!/^[a-z][a-z0-9_]{2,19}$/.test(login)) return json({ error: 'bad_user' }, 400);
+  if (!/^[a-z][a-z0-9_]{3,19}$/.test(login)) return json({ error: 'bad_user' }, 400);
   if (!validBirth(birth)) return json({ error: 'bad_birth' }, 400);
-  if (pass.length < 6 || pass.length > 60) return json({ error: 'bad_pass' }, 400);
+  if (!strongPass(pass)) return json({ error: 'bad_pass' }, 400);
   const all = await listAccs(env);
   if (all.some(a => a.login === login) || ['admin', 'root', 'system', 'support'].includes(login)) return json({ error: 'user_taken' }, 409);
   const id = 'u' + randHex(4), salt = randHex(16);
@@ -501,7 +502,7 @@ export default {
         if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
         const a = accOf(request), np = String(b.new || '');
-        if (np.length < 6 || np.length > 60) return json({ error: 'bad_pass' }, 400);
+        if (!strongPass(np)) return json({ error: 'bad_pass' }, 400);
         if (!safeEq(await pbk(String(b.old || ''), a.salt), a.hash)) return json({ error: 'wrong_old' }, 403);
         a.salt = randHex(16); a.hash = await pbk(np, a.salt); await saveAcc(env, a);
         return json({ ok: true });
@@ -553,8 +554,8 @@ export default {
           if (act === 'create') {
             const name = str(b.name, 24), login = str(b.login, 20).toLowerCase(), pass = String(b.pass || '');
             if (name.length < 2) return json({ error: 'bad_name' }, 400);
-            if (!/^[a-z][a-z0-9_]{1,19}$/.test(login)) return json({ error: 'bad_user' }, 400);
-            if (pass.length < 4 || pass.length > 60) return json({ error: 'bad_pass' }, 400);
+            if (!/^[a-z0-9_]{1,20}$/.test(login)) return json({ error: 'bad_user' }, 400);
+            if (pass.length < 1 || pass.length > 60) return json({ error: 'bad_pass' }, 400);
             if (b.birth && !validBirth(b.birth)) return json({ error: 'bad_birth' }, 400);
             if (all.some(a => a.login === login)) return json({ error: 'user_taken' }, 409);
             const id = 'u' + randHex(4), salt = randHex(16);
@@ -567,7 +568,7 @@ export default {
           const self = a.id === me.id, adminsLeft = all.filter(x => x.role === 'admin' && effStatus(x) === 'active' && x.id !== a.id).length;
           if (act === 'edit') {
             if ('name' in b) { const n = str(b.name, 24); if (n.length < 2) return json({ error: 'bad_name' }, 400); a.name = n; }
-            if ('login' in b) { const l = str(b.login, 20).toLowerCase(); if (!/^[a-z][a-z0-9_]{1,19}$/.test(l)) return json({ error: 'bad_user' }, 400); if (all.some(x => x.login === l && x.id !== a.id)) return json({ error: 'user_taken' }, 409); a.login = l; }
+            if ('login' in b) { const l = str(b.login, 20).toLowerCase(); if (!/^[a-z0-9_]{1,20}$/.test(l)) return json({ error: 'bad_user' }, 400); if (all.some(x => x.login === l && x.id !== a.id)) return json({ error: 'user_taken' }, 409); a.login = l; }
             if ('birth' in b) { if (b.birth && !validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); a.birth = b.birth || ''; }
             if ('role' in b) { const r = b.role === 'admin' ? 'admin' : 'user'; if (r !== 'admin' && a.role === 'admin' && adminsLeft < 1) return json({ error: 'last_admin' }, 400); a.role = r; }
             if ('space' in b) a.space = b.space === 'shared' ? 'shared' : 'own';
@@ -587,7 +588,7 @@ export default {
             }
             await logAct(env, me.login, 'تعديل بيانات ' + a.login);
           } else if (act === 'pass') {
-            const np = String(b.pass || ''); if (np.length < 4 || np.length > 60) return json({ error: 'bad_pass' }, 400);
+            const np = String(b.pass || ''); if (np.length < 1 || np.length > 60) return json({ error: 'bad_pass' }, 400);
             a.salt = randHex(16); a.hash = await pbk(np, a.salt); await saveAcc(env, a); if (!self) await revoke(a.id);
             await logAct(env, me.login, 'تغيير كلمة سر ' + a.login);
           } else if (act === 'status') {

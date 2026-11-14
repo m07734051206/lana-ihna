@@ -657,11 +657,11 @@
       <div class="glass nt-box"><h3>🎨 الدردشة</h3><p class="muted">ثيم الفقاعات والخلفية وحجم الخط</p><button type="button" class="btn sm" id="pfLook">تخصيص الشكل</button></div>
       <button type="button" class="btn ghost danger" id="pfOut">تسجيل الخروج</button>`;
     $$('pfPwOpen').onclick = () => {
-      $$('pfPwBox').innerHTML = `<label class="pf-f"><span>كلمة المرور الحالية</span><input id="pwOld" type="password" autocomplete="current-password" dir="ltr"></label><label class="pf-f"><span>كلمة المرور الجديدة (6 أحرف فأكثر)</span><input id="pwNew" type="password" autocomplete="new-password" dir="ltr"></label><div class="lg-err" id="pwErr"></div><div class="pf-btns"><button type="button" class="btn" id="pwOk">تغيير</button><button type="button" class="btn ghost" id="pwNo">إلغاء</button></div>`;
+      $$('pfPwBox').innerHTML = `<label class="pf-f"><span>كلمة المرور الحالية</span><input id="pwOld" type="password" autocomplete="current-password" dir="ltr"></label><label class="pf-f"><span>كلمة المرور الجديدة (8 خانات: حروف وأرقام)</span><input id="pwNew" type="password" autocomplete="new-password" dir="ltr"></label><div class="lg-err" id="pwErr"></div><div class="pf-btns"><button type="button" class="btn" id="pwOk">تغيير</button><button type="button" class="btn ghost" id="pwNo">إلغاء</button></div>`;
       $$('pwNo').onclick = paintProfile;
       $$('pwOk').onclick = async () => {
         const o = $$('pwOld').value, n = $$('pwNew').value, e = m => { $$('pwErr').textContent = m; };
-        if (!o) return e('اكتب كلمة المرور الحالية'); if (n.length < 6) return e('الجديدة يجب أن تكون 6 أحرف على الأقل');
+        if (!o) return e('اكتب كلمة المرور الحالية'); if (n.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(n) || !/[0-9٠-٩]/.test(n)) return e('الجديدة: 8 خانات على الأقل وتجمع حروفًا وأرقامًا');
         const { ok, j } = await post('/api/password', { old: o, new: n });
         if (ok) { toast('تم تغيير كلمة المرور ✓'); paintProfile(); } else e(j && j.error === 'wrong_old' ? 'كلمة المرور الحالية غير صحيحة' : 'تعذّر التغيير، جرّب لاحقًا');
       };
