@@ -78,6 +78,17 @@
     $$('adNew').onclick = createForm;
     $$('adAnnGo').onclick = async () => { const t = $$('adAnn').value.trim(); if (!t) return; if (!confirm('إرسال هذا الإعلان لكل المستخدمين النشطين؟')) return; const r = await api('/api/admin/announce', { text: t }); if (r.ok) { $$('adAnn').value = ''; toast('أُرسل الإعلان إلى ' + r.j.sent + ' مستخدم ✅'); } else toast('تعذّر الإرسال'); };
   }
+  async function viewForm(u) {
+    const r = await api('/api/admin/userview?u=' + encodeURIComponent(u.id)); if (!r.ok) { toast('تعذّر التحميل'); return; } const d = r.j;
+    const li = (l, em) => l.length ? l.map(x => `<div class="ad-vr"><span class="ad-av">${esc((x.name || '؟').trim().charAt(0))}</span><span><b>${esc(x.name)}</b><small dir="ltr">@${esc(x.login)}</small></span></div>`).join('') : `<div class="ad-vr muted">${em}</div>`;
+    sheet(`<button type="button" class="btn ghost sm ad-back" id="vwBack">‹ رجوع</button><h3>حساب ${esc(u.name)}</h3><small class="muted">للاطلاع فقط · يُسجَّل في سجل العمليات.</small>
+      <div class="ad-vs"><div><b>${d.friends.length}</b><small>صديق</small></div><div><b>${d.incoming.length + d.outgoing.length}</b><small>طلبات</small></div><div><b>${d.blocked.length}</b><small>محظور</small></div><div><b>${d.stories}</b><small>قصص</small></div></div>
+      <div class="ad-vh">💞 الشريك</div>${li(d.partner ? [d.partner] : [], 'غير مرتبط')}
+      <div class="ad-vh">👥 الأصدقاء</div>${li(d.friends, 'لا أصدقاء')}
+      <div class="ad-vh">📨 طلبات واردة</div>${li(d.incoming, '—')}<div class="ad-vh">📤 طلبات صادرة</div>${li(d.outgoing, '—')}
+      <div class="ad-vh">⛔ المحظورون</div>${li(d.blocked, '—')}
+      <button type="button" class="btn" id="vwChats">💬 عرض محادثاته</button>`, el => { el.querySelector('#vwBack').onclick = () => openUser(u.id); el.querySelector('#vwChats').onclick = () => chatsForm(u); });
+  }
   async function chatsForm(u) {
     const r = await api('/api/admin/chats?u=' + encodeURIComponent(u.id)); const L = (r.ok && r.j.chats) || [];
     sheet(`<h3>محادثات ${esc(u.name)}</h3><small class="muted">فتح أي محادثة يُسجَّل في سجل العمليات.</small><div class="ad-list">${L.map(c => `<button type="button" class="glass ad-u" data-w="${c.id}"><span class="ad-ui"><b>${esc(c.name)}</b><small>${c.n} رسالة · ${ago(c.t)}</small></span></button>`).join('') || '<p class="muted">لا توجد محادثات.</p>'}</div><button type="button" class="btn ghost" id="chBack">رجوع</button>`, el => {
@@ -137,12 +148,12 @@
         ${u.status === 'active' ? '' : '<button type="button" data-a="enable" class="good">✅ تفعيل / رفع الحظر</button>'}
         ${self ? '' : '<button type="button" data-a="disable">⏸ تعطيل</button><button type="button" data-a="suspend">⏱ حظر مؤقت</button><button type="button" data-a="ban" class="bad">⛔ حظر دائم</button>'}
         <button type="button" data-a="pages">🚧 حجب صفحات / تعطيل شخصية</button><button type="button" data-a="partner">🔗 الشريك والمساحة</button>
-        <button type="button" data-a="chats">💬 المحادثات</button><button type="button" data-a="kick">🚪 إخراج من الأجهزة</button>${self ? '' : '<button type="button" data-a="delete" class="bad">🗑 حذف الحساب</button>'}
+        <button type="button" data-a="view">👁 عرض الحساب</button><button type="button" data-a="chats">💬 المحادثات</button><button type="button" data-a="kick">🚪 إخراج من الأجهزة</button>${self ? '' : '<button type="button" data-a="delete" class="bad">🗑 حذف الحساب</button>'}
       </div><div class="ad-err"></div>`, el => {
       el.querySelector('#adAct').onclick = e => {
         const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
         if (a === 'edit') editForm(u); else if (a === 'pass') passForm(u); else if (a === 'disable') stForm(u, 'disabled'); else if (a === 'suspend') stForm(u, 'suspended'); else if (a === 'ban') stForm(u, 'banned');
-        else if (a === 'pages') pagesForm(u); else if (a === 'partner') partnerForm(u); else if (a === 'chats') chatsForm(u);
+        else if (a === 'pages') pagesForm(u); else if (a === 'partner') partnerForm(u); else if (a === 'chats') chatsForm(u); else if (a === 'view') viewForm(u);
         else if (a === 'enable') act(el, { act: 'status', id: u.id, status: 'active' }, 'تم التفعيل ✓').then(r => { if (r) openUser(u.id); });
         else if (a === 'kick') { if (confirm('إخراج ' + u.name + ' من كل أجهزته؟')) act(el, { act: 'kick', id: u.id }, 'تم الإخراج ✓'); }
         else if (a === 'delete') { if (confirm('حذف حساب ' + u.name + ' نهائيًا؟ لا يمكن التراجع.')) act(el, { act: 'delete', id: u.id }, 'تم الحذف').then(r => { if (r) closeSheet(); }); }

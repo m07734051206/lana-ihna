@@ -5,9 +5,9 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const H = () => ({ authorization: 'Bearer ' + getToken(), 'content-type': 'application/json' });
   async function api(p, body) { try { const r = await fetch(p, body ? { method: 'POST', headers: H(), body: JSON.stringify(body) } : { headers: H() }); let j = null; try { j = await r.json(); } catch (e) { } return { ok: r.ok, j }; } catch (e) { return { ok: false, j: null }; } }
-  const SEC = [['album', '📸', 'الألبوم'], ['songs', '🎵', 'الأغاني'], ['occ', '🎉', 'المناسبات'], ['garden', '🌱', 'الحديقة']];
+  const SEC = [['songs', '🎵', 'الأغاني'], ['garden', '🌱', 'الحديقة']];
   const S = { out: {}, inn: [] };
-  async function load() { const r = await api('/api/share'); if (r.ok) { S.out = r.j.out || {}; S.inn = r.j.in || []; } paint(); }
+  async function load() { const r = await api('/api/share'); if (r.ok) { S.out = r.j.out || {}; S.inn = (r.j.in || []).map(u => ({ ...u, sections: u.sections.filter(x => SEC.some(z => z[0] === x)) })).filter(u => u.sections.length); } paint(); }
   function paint() {
     const b = $$('frSpaces'); if (!b) return;
     b.innerHTML = S.inn.length ? '<div class="fr-sec">🗂 مساحات شاركها أصدقاؤك معك</div>' + S.inn.map(u => `<button type="button" class="fr-row" data-space="${u.id}"><span class="fr-avw">${people.avatar(u.id, 'fr-av')}</span><span class="fr-t"><b>${esc(u.name)}</b><small>${u.sections.map(x => (SEC.find(s => s[0] === x) || [0, '', x])[2]).join(' · ')}</small></span><span class="fr-m">عرض ›</span></button>`).join('') : '';

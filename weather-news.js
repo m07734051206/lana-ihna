@@ -88,7 +88,7 @@ const NW_CAT = {
   plant: ['🌱', 'أخبار الحديقة'], streak: ['🔥', 'السلسلة اليومية'], weather: ['⛅', 'النشرة الجوية'], occ: ['🎉', 'المناسبات'],
   album: ['📸', 'الأرشيف الوطني'], songs: ['🎵', 'الفن والطرب'], chat: ['💬', 'قاعة الرسائل'], love: ['💗', 'الشأن العام'],
   iq: ['🇮🇶', 'أخبار العراق'], world: ['🌍', 'أخبار العالم'], sport: ['⚽', 'الرياضة'], eco: ['💰', 'الاقتصاد'], tech: ['💡', 'التقنية'], health: ['🩺', 'الصحة'],
-  joke: ['😂', 'نكتة'], gazal: ['💘', 'غزل'], funny: ['🤪', 'خبر مزح']
+  friends: ['👥', 'أصدقاؤك'], joke: ['😂', 'نكتة'], gazal: ['💘', 'غزل'], funny: ['🤪', 'خبر مزح']
 };
 let nwAlbumN = store.get('nwAlbumN', null);
 function nwAlbumSync() {
@@ -101,6 +101,23 @@ const nwPickB = (a, s) => a[Math.floor(hsh(nwBlk() + '|' + s) * a.length) % a.le
 
 /* ---- أخبار التطبيق الداخلية (بلهجة عراقية) ---- */
 function nwBase() {
+  const L = nwBase0(); if (!document.body.classList.contains('nolegacy')) return L;
+  return nwLive().concat(L.filter(x => !['love', 'album', 'occ', 'songs'].includes(x.cat))).sort((a, b) => b.pr - a.pr);
+}
+/* أخبار حيّة من نشاطك الفعلي: رسائل، أصدقاء، دعوات، أعياد ميلاد */
+function nwLive() {
+  const L = [], add = (cat, pr, h, b) => L.push({ cat, pr, h, b });
+  try {
+    const f = window.friends, fl = f ? f.list() : [], un = f ? f.msgUnread() : 0, on = fl.filter(x => Date.now() - (x.pres || 0) < 55000);
+    if (un) add('chat', 9, `عندك ${un} ${un > 10 ? 'رسالة' : 'رسائل'} جديدة بانتظارك`, 'افتح الأصدقاء وردّ عليهم، تأخير الرد يصير حچاية 💬');
+    if (on.length) add('friends', 6, on.length === 1 ? `${on[0].name} متصل هسه` : `${on.length} من أصدقائك متصلين هسه`, 'فرصة حلوة لدردشة سريعة أو «فكّرت بك» 💭');
+    if (fl.length) add('friends', 2, `قائمة أصدقائك بيها ${fl.length} ${fl.length > 10 ? 'صديق' : 'أصدقاء'}`, 'كل صديق جديد يضيف حچاية جديدة ✨'); else add('friends', 3, 'ما عندك أصدقاء بعد', 'ابحث عن صديقك باسم المستخدم وأرسل له طلب صداقة 🔎');
+    bdSoon().slice(0, 2).forEach(x => add('occ', 10, x.i.isDay ? `🎂 اليوم عيد ميلاد ${x.p.name}` : `🎁 غداً عيد ميلاد ${x.p.name}`, x.i.isDay ? 'لا تنسى تبارك له' : 'جهّز تهنئتك من هسه'));
+    const pt = window.people && people.partnerId && people.partnerId(); if (pt) add('friends', 1, 'أنت مرتبط بشريك داخل التطبيق', 'الدردشة وبعض المزايا الخاصة تجمعكما 💞');
+  } catch (e) { }
+  return L;
+}
+function nwBase0() {
   const e = elapsed(), L = [], add = (cat, pr, h, b) => L.push({ cat, pr, h, b });
   const p = plGet(), pn = p.name || 'نبتتنا', st = store.get('streak', { last: '', n: 0 });
   if (!p.born) add('plant', 3, nwPickB(['بذرة تنتظر أول سقية… والتربة جاهزة', 'عاجل: بذرة جديدة بالحديقة تنتظر منو يسقيها'], 'pl0'), 'مصادر مطلعة: ماكو شي ناقص غير قلب حنون وتبدي الحكاية 🌰');
@@ -276,33 +293,36 @@ const NW_ADS = [
 ];
 function renderNews() {
   nwAlbumSync();
+  if (document.body.classList.contains('nolegacy')) { const m = document.querySelector('#v-news .nw-mast'); if (m && !m.dataset.nl) { m.dataset.nl = 1; const t = m.querySelector('.nw-title'); if (t) t.textContent = 'نشرة اليوم'; const sm = m.querySelector('small'); if (sm) sm.textContent = ''; const by = m.querySelector('.nw-by'); if (by) by.textContent = 'أخبار حقيقية، ونشاطك، وضحك… بلهجتنا ✦'; const h2 = document.querySelector('#v-news .page-head h2'); if (h2) h2.textContent = 'نشرة اليوم'; } }
   const body = $('nwBody'), first = !body.children.length, e = elapsed(), base = nwBase(), cat = c => NW_CAT[c] || ['📰', 'عام'];
   const card = (x, i) => { const f = nwFresh.has(x.id); return `<div class="glass nw-card${f || first ? '' : ' old'}" style="--i:${i}"><div class="nw-ic">${cat(x.cat)[0]}</div><div><small>${cat(x.cat)[1]}${x.kd === 'news' ? ' · من الإنترنت' : ''}${f ? '<em class="nw-new">جديد</em>' : ''}</small><h4>${esc(x.h)}</h4><p>${esc(x.b)}</p></div></div>`; };
   const news = nwKind('news'), jokes = nwKind('joke').concat(nwKind('funny')).sort((a, b) => b.t - a.t), gz = nwKind('gazal'), wxa = nwKind('wx')[0];
   const lead = news[0] || base[0], wb = base.filter(x => x.cat === 'weather'), app = base.filter(x => x.cat !== 'weather').slice(0, 5);
   $('nwSub').textContent = new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · العدد ' + e.days;
   $('nwTicker').innerHTML = `<div class="nw-tk-in">${nwAll().map(i => `<span>${esc(i.h)}</span>`).join('').repeat(2)}</div>`;
-  const zg = zodiac(PEOPLE.g.m, PEOPLE.g.d), zm = zodiac(PEOPLE.m.m, PEOPLE.m.d), zi = Math.floor(hsh(nwBlk() + '|z') * NW_ZOD.length), zp = 90 + Math.round(hsh(nwBlk() + '|zc') * 10);
+  const zg = zodiac(PEOPLE.g.m, PEOPLE.g.d), zm = zodiac(PEOPLE.m.m, PEOPLE.m.d), nl = document.body.classList.contains('nolegacy'), meB = nl && window.people && (people.me() || {}).birth, mb = /^\d{4}-(\d\d)-(\d\d)$/.exec(meB || ''), zme = mb ? zodiac(+mb[1], +mb[2]) : null, zi = Math.floor(hsh(nwBlk() + '|z') * NW_ZOD.length), zp = 90 + Math.round(hsh(nwBlk() + '|zc') * 10);
   const wi = nwPickB(NW_WIS, 'w'), ai = Math.floor(hsh(nwBlk() + '|ad') * NW_ADS.length), ads = [NW_ADS[ai], NW_ADS[(ai + 5) % NW_ADS.length]];
-  const none = news.length ? '' : `<div class="glass nw-card"><div class="nw-ic">📡</div><div style="width:100%"><small>${nwBusy ? 'المحرّر يدوّر على الأخبار…' : 'ماكو أخبار هسه'}</small>${nwBusy ? '<div class="nw-sk"><i></i><i></i><i></i></div>' : '<p>المحرّر بالاستراحة شوية… دوسي «جدّدي هسه» وجرّبي ☕</p>'}</div></div>`;
+  const none = news.length ? '' : `<div class="glass nw-card"><div class="nw-ic">📡</div><div style="width:100%"><small>${nwBusy ? 'المحرّر يدوّر على الأخبار…' : 'ماكو أخبار هسه'}</small>${nwBusy ? '<div class="nw-sk"><i></i><i></i><i></i></div>' : '<p>المحرّر بالاستراحة شوية… دوسي «جدّد هسه» وجرّبي ☕</p>'}</div></div>`;
+  const FL = window.__nwF || 'all', sh = k => FL === 'all' || FL === k;
   body.innerHTML = `
-    <div class="glass nw-lead"><span class="bigic" aria-hidden="true">${cat(lead.cat)[0]}</span><span class="nw-chip">الخبر الرئيسي · ${cat(lead.cat)[1]}</span><h3>${esc(lead.h)}</h3><p>${esc(lead.b)}</p></div>
-    <div class="more-sec"><h3>🔴 عاجل من الإنترنت</h3></div>${none}${news.slice(1, 6).map(card).join('')}
-    <div class="more-sec"><h3>⛅ طقس بغداد والنجف</h3></div>${wb.map(card).join('')}${wxa ? card(wxa, wb.length) : ''}
-    <div class="more-sec"><h3>🌿 أخبار تطبيقنا</h3></div>${app.map(card).join('')}
-    <div class="more-sec"><h3>😂 ركن الضحك</h3></div>${jokes.length ? jokes.slice(0, 5).map(card).join('') : '<div class="nw-note">النكت قيد التحضير… ☕</div>'}
-    <div class="more-sec"><h3>💘 ركن الغزل</h3></div>${gz.length ? gz.slice(0, 4).map(x => `<div class="nw-letter"><small>💘 ${esc(x.h)}${nwFresh.has(x.id) ? '<em class="nw-new">جديد</em>' : ''}</small><p>${esc(x.b)}</p></div>`).join('') : '<div class="nw-note">الغزل قيد الكتابة… 💗</div>'}
-    <div class="more-sec"><h3>حكمة الساعة</h3></div>
+    <div class="nw-filt" id="nwFilt">${[['all', 'الكل'], ['news', '🔴 عاجل'], ['app', '📱 تطبيقك'], ['fun', '😂 ضحك'], ['wx', '⛅ طقس']].map(x => `<button type="button" data-nf="${x[0]}" class="${FL === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+    ${sh('news') ? `<div class="glass nw-lead"><span class="bigic" aria-hidden="true">${cat(lead.cat)[0]}</span><span class="nw-chip">الخبر الرئيسي · ${cat(lead.cat)[1]}</span><h3>${esc(lead.h)}</h3><p>${esc(lead.b)}</p></div>
+    <div class="more-sec"><h3>🔴 عاجل من الإنترنت</h3></div>${none}${news.slice(1, 6).map(card).join('')}` : ''}
+    ${sh('wx') ? `<div class="more-sec"><h3>⛅ الطقس</h3></div>${wb.map(card).join('')}${wxa ? card(wxa, wb.length) : ''}` : ''}
+    ${sh('app') ? `<div class="more-sec"><h3>🌿 أخبار تطبيقك</h3></div>${app.map(card).join('')}` : ''}
+    ${sh('fun') ? `<div class="more-sec"><h3>😂 ركن الضحك</h3></div>${jokes.length ? jokes.slice(0, 5).map(card).join('') : '<div class="nw-note">النكت قيد التحضير… ☕</div>'}
+    <div class="more-sec"><h3>💘 ركن الغزل</h3></div>${gz.length ? gz.slice(0, 4).map(x => `<div class="nw-letter"><small>💘 ${esc(x.h)}${nwFresh.has(x.id) ? '<em class="nw-new">جديد</em>' : ''}</small><p>${esc(x.b)}</p></div>`).join('') : '<div class="nw-note">الغزل قيد الكتابة… 💗</div>'}` : ''}
+    ${FL === 'all' || FL === 'fun' ? `<div class="more-sec"><h3>حكمة الساعة</h3></div>
     <div class="glass nw-wis"><div class="orn">✦ ✦ ✦</div><q>${esc(wi[0])}</q><p>${esc(wi[1])}</p></div>
     <div class="more-sec"><h3>برج الساعة</h3></div>
     <div class="glass nw-zod">
-      <div class="z"><span class="zg">${zg[3]}</span><div><b>برج ${zg[2]} · غدير</b><p>${esc(NW_ZOD[zi])}</p></div></div>
-      <div class="z"><span class="zg">${zm[3]}</span><div><b>برج ${zm[2]} · مصطفى</b><p>${esc(NW_ZOD[(zi + 3) % NW_ZOD.length])}</p></div></div>
+      ${nl ? (zme ? `<div class="z"><span class="zg">${zme[3]}</span><div><b>برجك · ${zme[2]}</b><p>${esc(NW_ZOD[zi])}</p></div></div>` : '') : `<div class="z"><span class="zg">${zg[3]}</span><div><b>برج ${zg[2]} · غدير</b><p>${esc(NW_ZOD[zi])}</p></div></div>
+      <div class="z"><span class="zg">${zm[3]}</span><div><b>برج ${zm[2]} · مصطفى</b><p>${esc(NW_ZOD[(zi + 3) % NW_ZOD.length])}</p></div></div>`}
       <div class="nw-zc"><span>نسبة التوافق الفلكي هسه: <b>${zp}%</b></span><u><i style="width:${zp}%"></i></u></div>
     </div>
     <div class="more-sec"><h3>إعلانات مبوّبة</h3></div>
-    <div class="nw-ads">${ads.map(a => `<div class="nw-ad"><b>${a[0]}</b><p>${esc(a[1])}</p></div>`).join('')}</div>
-    <div class="nw-end"><div class="row"><button type="button" class="btn sm" data-nw="speak">${ic('speaker')}اسمعي النشرة</button><button type="button" class="btn ghost sm" data-nw="ai">${ic('refresh')}جدّدي هسه</button></div>
+    <div class="nw-ads">${ads.map(a => `<div class="nw-ad"><b>${a[0]}</b><p>${esc(a[1])}</p></div>`).join('')}</div>` : ''}
+    <div class="nw-end"><div class="row"><button type="button" class="btn sm" data-nw="speak">${ic('speaker')}اسمع النشرة</button><button type="button" class="btn ghost sm" data-nw="ai">${ic('refresh')}جدّد هسه</button></div>
       ${nwFeed.src && nwFeed.src.length ? `<div class="nw-src">مصادر آخر دفعة: ${nwFeed.src.map(esc).join(' · ')}</div>` : ''}
       <small>الأخبار تنجاب من الإنترنت بالذكاء الاصطناعي وممكن تحتاج تدقيق، والنكت والغزل من خيال المحرّر 💗</small></div>`;
   nwTick(false);
@@ -312,6 +332,7 @@ function nwSpeak() {
   speak('هنا نشرة أخبارنا. ' + t.slice(0, 650));
 }
 $('v-news').addEventListener('click', e => {
+  const nf = e.target.closest('[data-nf]'); if (nf) { window.__nwF = nf.dataset.nf; $('nwBody').innerHTML = ''; renderNews(); return; }
   const b = e.target.closest('[data-nw]'); if (!b) return; tap();
   if (b.dataset.nw === 'speak') nwSpeak(); else if (b.dataset.nw === 'ai') nwTick(true);
 });

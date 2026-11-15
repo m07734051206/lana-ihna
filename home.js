@@ -29,7 +29,6 @@ const sky = (() => {
   async function collect() {
     const now = new Date(), e = elapsed(), out = [];
     // مسار الشهور: نجمة البداية + نجمة لكل شهر
-    out.push({ id: 'start', t: 'start', ico: '🌱', title: 'أول نجمة… بداية حكايتنا', sub: START.toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }), col: COL.gold, r: 6.5, tl: 1 });
     for (let n = 1; n <= e.months; n++) {
       const dt = addMonths(START, n);
       out.push({ id: 'm' + n, t: 'mon', ico: '🌙', title: n % 12 === 0 ? `سنة كاملة وياج! (${n} شهر)` : `الشهر ${n} من حكايتنا`, sub: dt.toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }), col: n % 12 === 0 ? COL.pink : COL.gold, r: n % 12 === 0 ? 7.5 : 4.4, tl: 1 });

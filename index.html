@@ -146,9 +146,7 @@
       <div class="hsec" id="hsGo"><h3>إلى أين؟</h3><small>اختصارات سريعة</small></div>
       <div class="qgrid" id="qgrid">
         <button type="button" data-go="friends"><span>💬</span><b>الأصدقاء</b><i class="qb" id="qbChat"></i></button>
-        <button type="button" data-go="album"><span>📸</span><b>الألبوم</b></button>
         <button type="button" data-go="garden"><span>🌱</span><b>نبتتنا</b></button>
-        <button type="button" data-go="occ"><span>🎁</span><b>مناسباتنا</b></button>
         <button type="button" data-go="cinema"><span>🎬</span><b>السينما</b></button>
         <button type="button" data-go="draw"><span>🎨</span><b>الرسم</b></button>
         <button type="button" data-go="kidroom"><span>🧸</span><b>عسل</b></button>
@@ -287,13 +285,8 @@
   </section>
   <section class="view" id="v-more">
     <div class="page-head"><div><h2 class="gold">المزيد</h2><p>أكثر من حكايتنا</p></div></div>
-    <button type="button" class="mg-hero" data-go="garden" aria-label="افتحي نبتتنا">
-      <div id="mGarden"></div>
-      <div class="mg-t"><small>لعبتنا الصغيرة</small><b id="mgName">نبتتنا</b><em id="mgStatus"></em><span class="btn sm">افتحيها 🌱</span></div>
-    </button>
     <div class="more-sec"><h3>أيامنا الحلوة</h3></div>
     <div class="more-grid">
-      <button type="button" class="tile" data-go="occ" style="--t:255,95,140"><span class="ti"><svg class="i"><use href="#i-cal"/></svg></span><span><b>مناسباتنا</b><small>عيد الحب، الذكرى، الميلاد</small></span></button>
       <button type="button" class="tile" data-go="bd" style="--t:255,127,174"><span class="ti"><svg class="i"><use href="#i-cake"/></svg></span><span><b>عيد الميلاد</b><small>عدّ تنازلي ومفاجأة اليوم</small></span></button>
       <button type="button" class="tile feat" data-go="daily" style="--t:244,215,159"><span class="ti"><svg class="i"><use href="#i-mail"/></svg></span><span><b>رسالة اليوم</b><small>كلمة حلوة لكل وقت: صباح، مساء، وليل</small></span></button>
       <button type="button" class="tile feat" data-go="news" style="--t:255,95,122"><span class="ti"><svg class="i"><use href="#i-news"/></svg></span><span><b>نشرة أخبارنا</b><small>أخبار حكايتنا بطريقة ظريفة، تتجدد كل يوم</small></span></button>
@@ -449,7 +442,6 @@
   <button type="button" data-go="home" data-nav="home"><svg class="i"><use href="#i-home"/></svg>الرئيسية</button>
   <button type="button" data-go="chat" data-nav="chat"><svg class="i"><use href="#i-chat"/></svg>الرسائل</button>
   <button type="button" class="fab" data-go="songs" data-nav="songs" aria-label="الأغاني"><span class="orb"><svg class="i"><use href="#i-music"/></svg></span>أغاني</button>
-  <button type="button" data-go="album" data-nav="album"><svg class="i"><use href="#i-image"/></svg>الألبوم</button>
   <button type="button" data-go="more" data-nav="more"><svg class="i"><use href="#i-spark"/></svg>المزيد</button>
 </nav>
 
@@ -508,6 +500,7 @@
 <script src="people.js"></script>
 <script src="identity.js"></script>
 <script src="friends.js"></script>
+<script src="perms.js"></script>
 <script src="spaces.js"></script>
 <script src="places.js"></script>
 <script src="cinema.js"></script>

@@ -117,8 +117,7 @@
   function paintMore() {
     mountMore(); const box = $('lxMore'); if (!box) return; const S = LV(), hearts = (() => { try { return plGet().hearts; } catch (e) { return 0; } })();
     const bs = BADGES.map(([i, n, d, f]) => { let ok = false; try { ok = !!f(); } catch (e) { } return `<div class="lx-bd${ok ? ' on' : ''}" title="${eh(d)}"><i>${ok ? i : '🔒'}</i><b>${eh(n)}</b><small>${eh(d)}</small></div>`; });
-    box.innerHTML = `<div class="lx-wallet glass"><div><small>رصيد المتجر</small><b>💗 ${hearts}</b></div><div><small>أوسمتكم</small><b>🏅 ${bs.filter(x => x.includes(' on')).length}/${BADGES.length}</b></div></div>
-    <div class="more-sec"><h3>الأوسمة 🏅</h3></div><div class="lx-bds">${bs.join('')}</div>`;
+    box.innerHTML = ''; box.hidden = true;
   }
 
   /* ---------- مساعد: إنشاء صفحة ---------- */

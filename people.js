@@ -316,7 +316,7 @@
       </header>
       <div class="log pc-log" id="pcLog" aria-live="polite"></div>
       <button type="button" class="pc-down" id="pcDown" hidden>⬇</button>
-      <div class="pc-rec" id="pcRec" hidden><button type="button" id="pcRecX" aria-label="إلغاء التسجيل">🗑</button><i class="rec-dot"></i><b id="pcRecT">0:00</b><span class="rec-lvl"><i id="pcRecL"></i></span><button type="button" class="btn send" id="pcRecOk" aria-label="إرسال التسجيل"><svg class="i flip"><use href="#i-send"/></svg></button></div>
+      <div class="pc-rec" id="pcRec" hidden><button type="button" id="pcRecX" aria-label="إلغاء التسجيل">🗑</button><i class="rec-dot"></i><b id="pcRecT">0:00</b><span class="rec-wv" id="pcRecL"></span><button type="button" class="btn send" id="pcRecOk" aria-label="إرسال التسجيل"><svg class="i flip"><use href="#i-send"/></svg></button></div>
       <div class="pc-reply" id="pcReply" hidden><span id="pcReplyT"></span><button type="button" id="pcReplyX" aria-label="إلغاء الرد">✕</button></div>
       <form class="composer pc-comp" id="pcForm" autocomplete="off">
         <button type="button" class="pc-att" id="pcImg" aria-label="إرسال صورة">📷</button>
@@ -361,11 +361,14 @@
   MAIN.ls.push(() => { renderMain(); paintStatus(); paintBadges(); markSeen(); });
 
   /* ---- مشغّل الرسائل الصوتية ---- */
-  const PLAY = { id: '', audio: null, cache: {} };
+  const PLAY = { id: '', audio: null, cache: {}, rate: 1 };
+  const fakeWave = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Array.from({ length: 32 }, (_, i) => { h = (h * 1103515245 + 12345) >>> 0; return 6 + ((h >> 8) % 22) * (0.55 + 0.45 * Math.sin(i / 4)); }).map(Math.round); };
+  const paintPlay = (r, frac) => { const n = r.querySelectorAll('.pb-wave b'), k = Math.round(frac * n.length); n.forEach((b, i) => b.classList.toggle('on', i < k)); };
   const fmtT = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
   function audHtml(m) {
     const on = PLAY.id === m.id;
-    return `<div class="pb-aud${on ? ' on' : ''}" data-aid="${m.id}"><button type="button" class="pb-play" aria-label="تشغيل">${on && PLAY.audio && !PLAY.audio.paused ? '⏸' : '▶'}</button><span class="pb-wave"><i style="width:0%"></i></span><span class="pb-dur">${fmtT(m.dur || 0)}</span></div>`;
+    const wv = (Array.isArray(m.wv) && m.wv.length ? m.wv : fakeWave(m.id)), bars = wv.map((v, i) => `<b style="height:${Math.max(12, Math.round((v + 2) / 33 * 100))}%"></b>`).join('');
+    return `<div class="pb-aud${on ? ' on' : ''}" data-aid="${m.id}"><button type="button" class="pb-play" aria-label="تشغيل">${on && PLAY.audio && !PLAY.audio.paused ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'}</button><span class="pb-mid"><span class="pb-wave" data-w="${wv.length}">${bars}</span><span class="pb-row"><span class="pb-dur">${fmtT(m.dur || 0)}</span><button type="button" class="pb-spd" aria-label="السرعة">${PLAY.rate || 1}×</button></span></span></div>`;
   }
   async function audSrc(m) {
     if (typeof m.aud === 'string') return m.aud;
@@ -377,19 +380,19 @@
     const m = MAIN.map.get(id); if (!m) return;
     if (PLAY.id === id && PLAY.audio) { if (PLAY.audio.paused) PLAY.audio.play().catch(() => { }); else PLAY.audio.pause(); return; }
     if (PLAY.audio) { PLAY.audio.pause(); }
-    const btn = row.querySelector('.pb-play'); btn.textContent = '…';
-    const src = await audSrc(m); if (!src) { btn.textContent = '▶'; return toast('ما كدرت أحمّل التسجيل'); }
-    const a = new Audio(src); PLAY.audio = a; PLAY.id = id;
+    const btn = row.querySelector('.pb-play'); btn.innerHTML = '<i class="pb-sp"></i>';
+    const src = await audSrc(m); if (!src) { btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'; return toast('ما كدرت أحمّل التسجيل'); }
+    const a = new Audio(src); a.playbackRate = PLAY.rate; PLAY.audio = a; PLAY.id = id;
     const bar = () => { const r = $$('pcLog').querySelector(`.pb-aud[data-aid="${id}"]`); return r; };
-    a.ontimeupdate = () => { const r = bar(); if (r && a.duration) { r.querySelector('.pb-wave i').style.width = (a.currentTime / a.duration * 100) + '%'; r.querySelector('.pb-dur').textContent = fmtT(a.currentTime); } };
-    const flip = () => { const r = bar(); if (r) r.querySelector('.pb-play').textContent = a.paused ? '▶' : '⏸'; };
+    a.ontimeupdate = () => { const r = bar(); if (r && a.duration) { paintPlay(r, a.currentTime / a.duration); r.querySelector('.pb-dur').textContent = fmtT(a.currentTime); } };
+    const flip = () => { const r = bar(); if (r) r.querySelector('.pb-play').innerHTML = a.paused ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'; };
     a.onplay = flip; a.onpause = flip;
     a.onended = () => { PLAY.id = ''; PLAY.audio = null; renderMain(true); };
     document.querySelectorAll('.pb-aud.on').forEach(x => x.classList.remove('on')); row.classList.add('on');
-    a.play().catch(() => { btn.textContent = '▶'; });
+    a.play().catch(() => { flip(); });
   }
   /* ---- تسجيل صوتي ---- */
-  const REC = { mr: null, chunks: [], t0: 0, tm: 0, stream: null, cancel: false, mime: '', ctx: null };
+  const REC = { wv: [], an: null, ctx2: null, mr: null, chunks: [], t0: 0, tm: 0, stream: null, cancel: false, mime: '', ctx: null };
   async function recStart() {
     if (REC.mr) return;
     if (!navigator.mediaDevices || !window.MediaRecorder) return toast('التسجيل الصوتي غير مدعوم على هذا الجهاز');
@@ -399,10 +402,11 @@
       const mr = new MediaRecorder(st, Object.assign({ audioBitsPerSecond: 24000 }, mt ? { mimeType: mt } : {}));
       REC.mr = mr; REC.stream = st; REC.chunks = []; REC.cancel = false; REC.mime = (mr.mimeType || mt || 'audio/webm').split(';')[0] + ((mr.mimeType || mt || '').includes('codecs') ? ';codecs=' + (mr.mimeType || mt).split('codecs=')[1].replace(/"/g, '') : '');
       mr.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
-      mr.onstop = recDone;
+      mr.onstop = recDone; REC.wv = [];
+      try { const AC = window.AudioContext || window.webkitAudioContext, cx = new AC(), src = cx.createMediaStreamSource(st), an = cx.createAnalyser(); an.fftSize = 512; src.connect(an); REC.an = an; REC.ctx2 = cx; } catch (e) { REC.an = null; }
       mr.start(250); REC.t0 = Date.now();
       $$('pcForm').hidden = true; $$('pcRec').hidden = false; ac();
-      REC.tm = setInterval(() => { const s = (Date.now() - REC.t0) / 1000; $$('pcRecT').textContent = fmtT(s); $$('pcRecL').style.width = (30 + 60 * Math.abs(Math.sin(s * 5))) + '%'; if (s >= 90) recStop(false); }, 120);
+      REC.tm = setInterval(() => { const s = (Date.now() - REC.t0) / 1000; $$('pcRecT').textContent = fmtT(s); let lv = 0; if (REC.an) { const d = new Uint8Array(REC.an.fftSize); REC.an.getByteTimeDomainData(d); let mx = 0; for (const v of d) mx = Math.max(mx, Math.abs(v - 128)); lv = Math.min(31, Math.round(mx / 128 * 40)); } else lv = Math.round(8 + 14 * Math.abs(Math.sin(s * 5))); REC.wv.push(lv); const L = $$('pcRecL'); L.innerHTML = REC.wv.slice(-34).map(v => `<b style="height:${Math.max(10, Math.round((v + 2) / 33 * 100))}%"></b>`).join(''); if (s >= 90) recStop(false); }, 100);
       try { navigator.vibrate && navigator.vibrate(30); } catch (e) { }
     } catch (e) { toast('اسمح للتطبيق باستخدام المايك من إعدادات الجهاز 🎤'); }
   }
@@ -410,20 +414,22 @@
   async function recDone() {
     clearInterval(REC.tm); const dur = (Date.now() - REC.t0) / 1000, chunks = REC.chunks, mime = REC.mime, cancel = REC.cancel;
     try { REC.stream && REC.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+    try { REC.ctx2 && REC.ctx2.close(); } catch (e) { } const wv0 = REC.wv.slice(); REC.an = null; REC.ctx2 = null;
     REC.mr = null; REC.stream = null; $$('pcRec').hidden = true; $$('pcForm').hidden = false;
     if (cancel || !chunks.length || dur < 0.7) { if (!cancel && dur < .7) toast('التسجيل قصير جداً'); return; }
     const blob = new Blob(chunks, { type: mime });
     const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
     const fixed = url.replace(/^data:[^;,]*(;[^,]*)?;base64,/, 'data:' + mime + ';base64,');
     if (fixed.length > 540000) return toast('التسجيل طويل جداً، اجعله أقصر');
-    pcSend('', '', fixed, Math.round(dur));
+    const N = 36, wv = Array.from({ length: N }, (_, i) => { const a = Math.floor(i * wv0.length / N), b = Math.max(a + 1, Math.floor((i + 1) * wv0.length / N)); let m = 0; for (let k = a; k < b && k < wv0.length; k++) m = Math.max(m, wv0[k]); return m; });
+    pcSend('', '', fixed, Math.round(dur), wv);
   }
-  async function pcSend(text, img, aud, dur) {
+  async function pcSend(text, img, aud, dur, wv) {
     text = (text || '').trim(); if (!text && !img && !aud) return;
     if (!otherId()) { toast('لا يوجد شريك محادثة مرتبط بحسابك'); return; }
-    const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text, img, aud, dur, reply: REPLY, tmp: 1 };
+    const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text, img, aud, dur, wv, reply: REPLY, tmp: 1 };
     MAIN.map.set(tmp.id, tmp); setReply(''); renderMain(true);
-    const body = { text, room: 'main', to: otherId() }; if (img) body.img = img; if (aud) { body.aud = aud; body.dur = dur || 0; } if (tmp.reply) body.reply = tmp.reply;
+    const body = { text, room: 'main', to: otherId() }; if (img) body.img = img; if (aud) { body.aud = aud; body.dur = dur || 0; if (wv) body.wv = wv; } if (tmp.reply) body.reply = tmp.reply;
     const { ok, j } = await post('/api/msg', body);
     MAIN.map.delete(tmp.id);
     if (ok && j) MAIN.map.set(j.id, Object.assign({}, tmp, { id: j.id, t: j.t, u: j.t, tmp: 0 }));
@@ -498,6 +504,8 @@
   $$('pcDown').onclick = () => { const l = $$('pcLog'); l.scrollTop = l.scrollHeight; $$('pcDown').hidden = true; };
   $$('pcLog').addEventListener('scroll', () => { const l = $$('pcLog'); if (l.scrollHeight - l.scrollTop - l.clientHeight < 90) $$('pcDown').hidden = true; });
   $$('pcLog').addEventListener('click', e => {
+    const spd = e.target.closest('.pb-spd'); if (spd) { PLAY.rate = PLAY.rate === 1 ? 1.5 : PLAY.rate === 1.5 ? 2 : 1; if (PLAY.audio) PLAY.audio.playbackRate = PLAY.rate; document.querySelectorAll('.pb-spd').forEach(x => x.textContent = PLAY.rate + '×'); return; }
+    const wvE = e.target.closest('.pb-wave'); if (wvE) { const au0 = wvE.closest('.pb-aud'); if (au0 && PLAY.id === au0.dataset.aid && PLAY.audio && PLAY.audio.duration) { const r = wvE.getBoundingClientRect(), f = Math.min(1, Math.max(0, (document.dir === 'rtl' || getComputedStyle(wvE).direction === 'rtl' ? (r.right - e.clientX) : (e.clientX - r.left)) / r.width)); PLAY.audio.currentTime = f * PLAY.audio.duration; return; } }
     const au = e.target.closest('.pb-aud'); if (au) return playAud(au.dataset.aid, au);
     const im = e.target.closest('.pb-img'); if (im) return openViewer(im.src);
     if (e.target.closest('a')) return;
@@ -620,6 +628,8 @@
         <h3>${esc(me.name)}</h3><small class="pf-un">@${esc(me.login || me.id)}</small>
         <span class="pf-role${adm ? ' adm' : ''}">${adm ? '👑 مسؤول' : '🙂 مستخدم'}</span>
         <p class="pf-bio">${esc(me.bio || 'أضف نبذة عنك…')}</p>
+        <div class="pf-stats"><div><b>${window.friends ? friends.list().length : 0}</b><small>صديق</small></div><div><b>${me.age || '—'}</b><small>العمر</small></div><div><b>${me.created ? Math.max(1, Math.round((Date.now() - me.created) / 864e5)) : '—'}</b><small>يوم معنا</small></div></div>
+        <div class="pf-quick"><button type="button" data-go="friends">👥 الأصدقاء</button><button type="button" data-perms="1">🛡 الأذونات</button><button type="button" data-go="notifs">🔔 الإشعارات</button></div>
         ${editing ? `<div class="pf-form" id="pfForm">${formHtml(me, false)}<div class="pf-btns"><button type="button" class="btn" id="pfOk">حفظ</button><button type="button" class="btn ghost" id="pfNo">إلغاء</button></div></div>` : '<button type="button" class="btn sm" id="pfEdit">✎ تعديل الملف الشخصي</button>'}
       </div>
       <div class="pf-sec">معلوماتي</div>
@@ -632,7 +642,7 @@
       </div>
       ${adm ? '<button type="button" class="glass pf-admin" data-go="admin"><span class="pa-i">🛡</span><span><b>لوحة الإدارة</b><small>المستخدمون · الصلاحيات · الحظر · الصفحات</small></span><svg class="i"><use href="#i-chev"/></svg></button>' : ''}
       <div class="pf-sec">الشريك</div>
-      ${oid ? `<div class="glass pf-other"><div class="pf-ot">${avatar(ot.id, 'pf-smav')}<div><b>${esc(ot.name)}</b><small>${esc(ot.bio || '')}</small><div class="pf-chips sm"><span>${ot.gender === 'm' ? '👨' : '👩'} ${gtxt(ot.gender)}</span>${ot.age ? `<span>🎂 ${ot.age}</span>` : ''}</div></div></div><button type="button" class="btn sm" data-go="pchat">💬 دردشة</button></div>` : '<div class="glass pf-other empty"><small>لم يُربط حسابك بشريك محادثة بعد. يربطه المسؤول من لوحة الإدارة.</small></div>'}
+      ${oid ? `<div class="glass pf-other"><div class="pf-ot">${avatar(ot.id, 'pf-smav')}<div><b>${esc(ot.name)}</b><small>${esc(ot.bio || '')}</small><div class="pf-chips sm"><span>${ot.gender === 'm' ? '👨' : '👩'} ${gtxt(ot.gender)}</span>${ot.age ? `<span>🎂 ${ot.age}</span>` : ''}</div></div></div><button type="button" class="btn sm" data-go="pchat">💬 دردشة</button></div>` : '<div class="glass pf-other empty"><small>لست مرتبطاً بشريك. أضف صديقاً ثم ادعه للارتباط من قائمته (يقبل أو يرفض).</small><button type="button" class="btn sm" data-go="friends">👥 الأصدقاء</button></div>'}
       <div class="pf-sec">الأمان</div>
       <div class="glass nt-box"><h3>🔑 كلمة المرور</h3>
         <div id="pfPwBox"><button type="button" class="btn ghost sm" id="pfPwOpen">تغيير كلمة المرور</button></div>
@@ -738,7 +748,7 @@
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
   }
   applyLook(); paintMe();
-  window.people = { partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
+  window.people = { reload: loadPeople, partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
   window.notif = { fire, feel, play: playSound, askPerm, cfg: () => NC };
   if (document.body.classList.contains('in')) afterEnter();
 })();
