@@ -238,8 +238,8 @@
 
 
   /* ---------- حديقة عسل ---------- */
-  mkView('asalgarden', head('حديقة عسل 🛝', 'ملعبها الخاص… اضغطي على أي لعبة لتلعبها') + `
-    <div class="ag-scene" id="agScene">
+  mkView('asalgarden', head('حديقة عسل 🛝', 'ملعبها الخاص… اضغط على أي لعبة لتلعبها').replace('data-go="more"', 'data-go="asal"') + `
+    <div class="ag-scene" id="agScene"><div class="ag-stars"></div><div class="ag-in" id="agIn">
       <div class="ag-sun"></div><div class="ag-cloud c1"></div><div class="ag-cloud c2"></div>
       <div class="ag-hill h1"></div><div class="ag-hill h2"></div>
       <div class="ag-tree" style="left:44%">🌳</div><div class="ag-tree t2" style="left:70%">🌲</div>
@@ -248,11 +248,13 @@
       <div class="ag-sand" id="agSand" data-ag="sand"><span>🏰</span></div>
       <div class="ag-swing" id="agSwing" data-ag="swing"><div class="ag-bar"></div><div class="ag-pend"><i class="rope l"></i><i class="rope r"></i><div class="ag-seat" id="agSeat"></div></div></div>
       <div class="ag-slide" data-ag="slide"><div class="ag-ramp"></div><div class="ag-tower"></div><div class="ag-top" id="agTop"></div><div class="ag-lad" id="agLad"></div><div class="ag-end" id="agEnd"></div></div>
+      <i class="ag-bf b1">🦋</i><i class="ag-bf b2">🦋</i><i class="ag-bird">🐦</i>
+      </div>
       <div class="ag-bar-btns"><button type="button" data-ag="ball">⚽ كرة</button><button type="button" data-ag="plane">✈️ طيارة</button></div>
     </div>`);
   window.asalGarden = {
     open() {
-      const sc = $('agScene'); if (!sc) return; const t = sc.getBoundingClientRect().top + scrollY; sc.style.height = Math.max(420, innerHeight - 80 - t) + 'px';
+      const sc = $('agScene'); if (!sc) return; const t = sc.getBoundingClientRect().top + scrollY, k = sc.clientWidth / 400; sc.style.height = Math.max(540 * k, innerHeight - 80 - t) + 'px'; $('agIn').style.transform = 'scale(' + k + ')'; const h = new Date().getHours(); sc.className = 'ag-scene ' + (h >= 19 || h < 5 ? 'night' : h >= 17 ? 'dusk' : h < 7 ? 'dawn' : '');
       if (!sc._ok) { sc._ok = true; sc.addEventListener('click', e => { const b = e.target.closest('[data-ag]'); if (!b || typeof kid === 'undefined') return; kid.agPlay(b.dataset.ag); }); }
     }
   };

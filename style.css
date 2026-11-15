@@ -1383,14 +1383,14 @@ body.lite #petals{display:none}
 @keyframes agDuck{50%{transform:translateX(26px) translateY(2px)}}
 .ag-sand{position:absolute;left:3%;bottom:8px;width:118px;height:30px;border-radius:14px;background:linear-gradient(#f2d58f,#d9b36a);border:3px solid #b88a4a}.ag-sand span{position:absolute;top:-24px;left:44px;font-size:28px}
 .ag-flowers{position:absolute;right:3%;bottom:10px;font-size:22px;letter-spacing:1px;width:132px;text-align:center;filter:drop-shadow(0 4px 4px rgba(0,60,20,.3))}
-.ag-swing{position:absolute;left:2%;bottom:46px;width:160px;height:150px}
+.ag-swing{position:absolute;left:2%;bottom:58px;width:160px;height:150px}
 .ag-bar{position:absolute;top:0;left:0;right:0;height:9px;border-radius:5px;background:linear-gradient(#c98f5a,#8a5a30)}.ag-bar::before,.ag-bar::after{content:"";position:absolute;top:6px;width:9px;height:150px;background:linear-gradient(90deg,#8a5a30,#c98f5a);transform-origin:top}.ag-bar::before{left:4px;transform:rotate(10deg)}.ag-bar::after{right:4px;transform:rotate(-10deg)}
 .ag-pend{position:absolute;top:8px;left:32px;width:96px;height:130px;transform-origin:50% 0}
 .ag-pend .rope{position:absolute;top:0;width:3px;height:112px;background:#7a5a3a}.ag-pend .rope.l{left:10px}.ag-pend .rope.r{right:10px}
 .ag-seat{position:absolute;top:110px;left:0;width:96px;height:14px;border-radius:7px;background:linear-gradient(#ff8fb6,#e0508f);box-shadow:0 4px 8px rgba(0,0,0,.3)}
 .ag-swing.on .ag-pend{animation:agSw 2.6s ease-in-out infinite alternate}.ag-swing.fade .ag-pend{animation:agFd 1.3s ease-out both}
 @keyframes agSw{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}@keyframes agFd{from{transform:rotate(14deg)}to{transform:rotate(0)}}
-.ag-slide{position:absolute;right:2%;bottom:46px;width:170px;height:150px}
+.ag-slide{position:absolute;right:2%;bottom:58px;width:170px;height:150px}
 .ag-tower{position:absolute;right:6px;bottom:0;width:46px;height:122px;background:repeating-linear-gradient(180deg,#5aa9ff 0 10px,#3b86e0 10px 12px);border-radius:6px 6px 0 0}
 .ag-top{position:absolute;right:0;top:20px;width:86px;height:14px;border-radius:7px;background:linear-gradient(#ffd23f,#e0a800);box-shadow:0 4px 8px rgba(0,0,0,.25)}
 .ag-ramp{position:absolute;left:0;bottom:0;width:112px;height:118px;clip-path:polygon(74% 0,100% 0,100% 12%,18% 100%,0 100%);background:linear-gradient(135deg,#ffcc4a,#ff8a3a)}
@@ -1999,3 +1999,31 @@ body.cm-playing .cp-bar #cpLs{margin-inline-start:auto}
 .fd-cml{display:grid;gap:8px;max-height:48vh;overflow:auto}.fd-cmr{background:rgba(255,255,255,.06);border-radius:16px;padding:10px 12px;display:grid;gap:3px}.fd-cmr span{line-height:1.7}.fd-cmr small{color:var(--muted);font-size:11px}
 .fd-zoom{width:100%;border-radius:18px;max-height:76vh;object-fit:contain}
 .fd-chips{position:static!important;background:none!important}
+
+/* ===== v14: عسل ===== */
+.as-hero{display:flex;align-items:center;gap:14px;padding:16px;background:linear-gradient(145deg,rgba(255,200,140,.2),rgba(255,122,154,.12))!important}
+.as-prev{flex:none;width:118px;height:150px;display:grid;place-items:center;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.07)}.as-prev>*{max-width:100%;max-height:100%}
+.as-info{display:grid;gap:6px;justify-items:start}.as-info b{font-size:24px}.as-info small{color:var(--muted)}
+.as-pill{font-size:12.5px;font-weight:800;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1)}
+.as-needs{padding:14px 16px!important;display:grid;gap:8px}
+.as-qa{display:flex;gap:10px;margin:2px 0 6px}.as-qa button{flex:1;border:1px solid var(--glass-b);background:rgba(255,255,255,.07);color:var(--ink);padding:13px;border-radius:18px;font:inherit;font-weight:800}
+.as-card{display:flex;align-items:center;gap:14px;width:100%;margin-bottom:12px;padding:16px;border-radius:26px;border:1px solid var(--glass-b);color:var(--ink);font:inherit;text-align:right;box-shadow:var(--sh-soft);transition:transform .15s}.as-card:active{transform:scale(.98)}
+.as-card.house{background:linear-gradient(135deg,rgba(255,150,190,.3),rgba(255,210,150,.16))}
+.as-card.garden{background:linear-gradient(135deg,rgba(90,200,130,.3),rgba(100,180,255,.16))}
+.as-card.album{background:linear-gradient(135deg,rgba(160,120,255,.24),rgba(255,150,200,.12))}
+.as-ic{flex:none;width:62px;height:62px;border-radius:20px;display:grid;place-items:center;font-size:32px;background:rgba(255,255,255,.14)}
+.as-tx{flex:1;display:grid;gap:3px}.as-tx b{font-size:19px}.as-tx small{color:var(--muted);font-size:12.5px;line-height:1.5}.as-card>i{font-style:normal;font-size:26px;opacity:.6}
+/* حديقة عسل: تناسب أي شاشة + ليل ونهار */
+.ag-scene{container-type:normal}
+.ag-in{position:absolute;left:0;bottom:0;width:400px;height:540px;transform-origin:0 100%}
+.ag-scene.dawn{background:linear-gradient(180deg,#ffb0a0 0%,#ffd9a8 45%,#fff0d0 62%)!important}
+.ag-scene.dusk{background:linear-gradient(180deg,#6a5acd 0%,#ff9a76 55%,#ffd29a 70%)!important}
+.ag-scene.night{background:linear-gradient(180deg,#0b1030 0%,#1c2858 55%,#2a3a6e 70%)!important}
+.ag-scene.night .ag-sun{background:radial-gradient(circle,#fffbe6,#e8eaff 60%,#b8c0ff);box-shadow:0 0 40px 10px rgba(200,210,255,.45)}
+.ag-scene.night .ag-cloud{opacity:.25}.ag-scene.night .ag-hill.h1{background:linear-gradient(#2c6a55,#1f4d40)}.ag-scene.night .ag-hill.h2{background:linear-gradient(#245c4a,#16382f)}
+.ag-stars{position:absolute;inset:0;opacity:0;transition:opacity 1s;background-image:radial-gradient(2px 2px at 20% 18%,#fff,transparent),radial-gradient(2px 2px at 60% 10%,#fff,transparent),radial-gradient(1.5px 1.5px at 80% 28%,#fff,transparent),radial-gradient(1.5px 1.5px at 35% 32%,#fff,transparent),radial-gradient(2px 2px at 10% 40%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 8%,#fff,transparent)}
+.ag-scene.night .ag-stars{opacity:1;animation:agTw 3s ease-in-out infinite alternate}@keyframes agTw{to{opacity:.55}}
+.ag-bf{position:absolute;font-style:normal;font-size:20px;animation:agBf 9s ease-in-out infinite;pointer-events:none}.ag-bf.b1{left:20%;bottom:190px}.ag-bf.b2{left:62%;bottom:150px;animation-delay:-4s;animation-duration:12s}
+@keyframes agBf{0%{transform:translate(0,0) rotate(-8deg)}25%{transform:translate(60px,-40px) rotate(10deg)}50%{transform:translate(120px,10px) rotate(-6deg)}75%{transform:translate(50px,-30px) rotate(8deg)}100%{transform:translate(0,0) rotate(-8deg)}}
+.ag-bird{position:absolute;top:70px;left:-30px;font-style:normal;font-size:22px;animation:agBird 22s linear infinite;pointer-events:none}@keyframes agBird{to{transform:translateX(460px) translateY(-24px)}}
+.ag-scene.night .ag-bf,.ag-scene.night .ag-bird{display:none}

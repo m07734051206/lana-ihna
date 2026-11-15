@@ -241,7 +241,7 @@ function onAccountBlocked(info) {
 })();
 const cachedMe = () => { try { return JSON.parse(localStorage.getItem('lana_me') || 'null'); } catch (e) { return null; } };
 /* ===== سياسة الصفحات (إيقاف/حجب) ===== */
-const ASAL_PAGES = ['kidroom', 'kidalbum', 'asalgarden'];
+const ASAL_PAGES = ['asal', 'kidroom', 'kidalbum', 'asalgarden'];
 const acct = (() => {
   let pol = store.get('lana_policy', {});
   const st = document.createElement('style'); document.head.appendChild(st);
@@ -406,9 +406,9 @@ $('meBtn').onclick = () => go('profile');
 $('adminBtn').onclick = () => go('admin');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['weather','events','movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
-const SUBS = ['weather','events','movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
-const GONE = ['daily', 'garden', 'news', 'kidroom', 'kidalbum', 'asalgarden', 'album', 'occ'];
+const VIEWS = ['asal','weather','events','movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const SUBS = ['asal','weather','events','movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const GONE = ['daily', 'garden', 'news', 'album', 'occ'];
 function go(name) {
   if (GONE.includes(name)) name = 'home';
   if (!VIEWS.includes(name)) return;
@@ -446,6 +446,7 @@ function go(name) {
   if (name === 'cinema' && window.liveCinema) liveCinema.open();
   if (name === 'draw' && window.liveDraw) liveDraw.open();
   if (name === 'asalgarden' && window.asalGarden) asalGarden.open();
+  if (name === 'asal' && window.asalHub) setTimeout(() => asalHub.open(), 20);
   if (name === 'admin' && window.adminUI) adminUI.open();
   if ((name === 'friends' || name === 'notifs') && window.friends) friends.onGo(name);
   if (name === 'movies' && window.cinema) cinema.onGo(name);
