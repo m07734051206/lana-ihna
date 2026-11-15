@@ -37,6 +37,7 @@
     const G = gen(me);
     Object.keys(G.daily).forEach(k => Object.assign(DAILY[k], G.daily[k]));
     loveLines.splice(0, loveLines.length, ...G.love); postMsgs.splice(0, postMsgs.length, ...G.post);
+    { const h = document.getElementById('hLine'); if (h && /غدير|مصطفى|حبيب/.test(h.textContent)) h.textContent = G.love[0]; }
     window.SIGN = me.name ? 'من ' + me.name + ' 🤍' : '🤍';
     const f = me.gender === 'f', nm = me.name || '';
     window.greeting = h => { const y = nm ? ' يا ' + nm : ''; if (h >= 5 && h < 12) return 'صباح الخير' + y; if (h >= 12 && h < 17) return (f ? 'يومج' : 'يومك') + ' حلو' + y; if (h >= 17 && h < 22) return 'مساء الخير' + y; return (f ? 'ليلتج' : 'ليلتك') + ' حلوة' + y; };

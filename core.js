@@ -416,7 +416,7 @@ function go(name) {
   if (name === 'cinema') name = 'movies';
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
   document.querySelectorAll('#nav button').forEach(b => {
-    const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && name === 'pchat') || (b.dataset.nav === 'more' && SUBS.includes(name));
+    const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && name === 'pchat') || (b.dataset.nav === 'more' && SUBS.includes(name) && name !== 'friends');
     b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   });
   document.body.classList.toggle('chatmode', name === 'chat' || name === 'pchat');

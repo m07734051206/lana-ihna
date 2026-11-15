@@ -82,7 +82,9 @@
   function paintChip() {
     const n = $$('hhPtN'); if (!n) return; const on = F.friends.filter(f => Date.now() - (f.pres || 0) < 55000).length, m = msgUnread() + F.incoming.length;
     n.textContent = 'الأصدقاء'; const s = $$('hhPtS'); s.textContent = m ? m + ' جديد' : F.friends.length ? (on ? on + ' متصل' : F.friends.length + ' صديق') : 'أضف صديقاً'; s.className = on ? 'on' : '';
-    $$('hhPtAv').innerHTML = '<span class="pav ini gf hh-pav">👥</span>'; $$('hhPt').classList.toggle('online', !!on);
+    const top = F.friends.slice().sort((a, b) => online(b) - online(a)).slice(0, 4);
+    $$('hhPtAv').innerHTML = top.length ? top.map(f => `<span class="stk-i${online(f) ? ' on' : ''}">${people().avatar(f.id, 'pav hh-pav')}</span>`).join('') : '<span class="pav ini gf hh-pav">👥</span>'; $$('hhPt').classList.toggle('online', !!on);
+    const nb = document.querySelector('#nav [data-nav="friends"]'); if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = m > 9 ? '9+' : m; b.style.display = m ? '' : 'none'; }
   }
 
   /* ---------- الواجهات ---------- */

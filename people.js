@@ -319,8 +319,8 @@
       <div class="pc-rec" id="pcRec" hidden><button type="button" id="pcRecX" aria-label="إلغاء التسجيل">🗑</button><i class="rec-dot"></i><b id="pcRecT">0:00</b><span class="rec-wv" id="pcRecL"></span><button type="button" class="btn send" id="pcRecOk" aria-label="إرسال التسجيل"><svg class="i flip"><use href="#i-send"/></svg></button></div>
       <div class="pc-reply" id="pcReply" hidden><span id="pcReplyT"></span><button type="button" id="pcReplyX" aria-label="إلغاء الرد">✕</button></div>
       <form class="composer pc-comp" id="pcForm" autocomplete="off">
-        <button type="button" class="pc-att" id="pcImg" aria-label="إرسال صورة">📷</button>
-        <button type="button" class="pc-att" id="pcMic" aria-label="تسجيل رسالة صوتية">🎤</button>
+        <button type="button" class="pc-att" id="pcImg" aria-label="إرسال صورة"><svg class="i"><use href="#i-cam"/></svg></button>
+        <button type="button" class="pc-att pc-mic" id="pcMic" aria-label="تسجيل رسالة صوتية"><svg class="i"><use href="#i-mic"/></svg></button>
         <textarea id="pcIn" rows="1" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea>
         <button type="submit" class="btn send" id="pcSend" aria-label="إرسال"><svg class="i flip"><use href="#i-send"/></svg></button>
       </form>
@@ -486,7 +486,7 @@
   const grow = () => { const t = $$('pcIn'); t.style.height = 'auto'; t.style.height = Math.min(130, t.scrollHeight) + 'px'; };
   $$('pcForm').addEventListener('submit', e => { e.preventDefault(); const t = $$('pcIn'), v = t.value; if (!v.trim()) return; t.value = ''; grow(); pcSend(v); t.focus(); });
   $$('pcIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && innerWidth > 760) { e.preventDefault(); $$('pcForm').requestSubmit(); } });
-  $$('pcIn').addEventListener('input', () => { grow(); if (Date.now() - lastTyping > 2500) { lastTyping = Date.now(); post('/api/seen', { typing: 1, with: otherId() }); } });
+  $$('pcIn').addEventListener('input', () => { grow(); $$('pcForm').classList.toggle('has', !!$$('pcIn').value.trim()); if (Date.now() - lastTyping > 2500) { lastTyping = Date.now(); post('/api/seen', { typing: 1, with: otherId() }); } });
   $$('pcIn').addEventListener('focus', () => { if (innerWidth < 760) document.body.classList.add('kb'); setTimeout(() => { $$('pcLog').scrollTop = $$('pcLog').scrollHeight; }, 250); });
   $$('pcIn').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $$('pcIn')) document.body.classList.remove('kb'); }, 120));
   $$('pcImg').onclick = () => $$('pcFile').click();
@@ -495,7 +495,7 @@
     const f = $$('pcFile').files[0]; $$('pcFile').value = ''; if (!f) return;
     toast('جارٍ تجهيز الصورة…'); const img = await fitImage(f, 200000, 1000).catch(() => '');
     if (!img) return toast('ما كدرت أجهّز الصورة');
-    pcSend($$('pcIn').value, img); $$('pcIn').value = ''; grow();
+    pcSend($$('pcIn').value, img); $$('pcIn').value = ''; grow(); 266('pcForm').classList.remove('has');
   };
   $$('pcReplyX').onclick = () => setReply('');
   $$('pcLook').onclick = openLook;

@@ -218,7 +218,7 @@ function renderHome() {
   const e = elapsed(), d = e.days, nxtAnn = addMonths(window.START_ME || START, e.months + 1), prvAnn = addMonths(window.START_ME || START, e.months);
   const spanDays = Math.max(1, Math.round((nxtAnn - prvAnn) / DAY)), annLeft = Math.max(0, Math.round((nxtAnn - today0()) / DAY));
   setRing('hRing', (spanDays - annLeft) / spanDays);
-  $('hGoal').textContent = annLeft === 0 ? 'اليوم شهريتكم 🎉' : `شهريتكم الجاية بعد ${annLeft} يوم`;
+  { const nl = document.body.classList.contains('nolegacy'); $('hGoal').textContent = annLeft === 0 ? (nl ? 'اليوم شهريتك معنا 🎉' : 'اليوم شهريتكم 🎉') : (nl ? `شهريتك معنا بعد ${annLeft} يوم` : `شهريتكم الجاية بعد ${annLeft} يوم`); }
 
   renderOccHome(); refreshWeather();
 
