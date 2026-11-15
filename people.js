@@ -641,8 +641,8 @@
         <div><span>📅 عضو منذ</span><b>${fmtDate(me.created)}</b></div>
       </div>
       ${adm ? '<button type="button" class="glass pf-admin" data-go="admin"><span class="pa-i">🛡</span><span><b>لوحة الإدارة</b><small>المستخدمون · الصلاحيات · الحظر · الصفحات</small></span><svg class="i"><use href="#i-chev"/></svg></button>' : ''}
-      <div class="pf-sec">الشريك</div>
-      ${oid ? `<div class="glass pf-other"><div class="pf-ot">${avatar(ot.id, 'pf-smav')}<div><b>${esc(ot.name)}</b><small>${esc(ot.bio || '')}</small><div class="pf-chips sm"><span>${ot.gender === 'm' ? '👨' : '👩'} ${gtxt(ot.gender)}</span>${ot.age ? `<span>🎂 ${ot.age}</span>` : ''}</div></div></div><button type="button" class="btn sm" data-go="pchat">💬 دردشة</button></div>` : '<div class="glass pf-other empty"><small>لست مرتبطاً بشريك. أضف صديقاً ثم ادعه للارتباط من قائمته (يقبل أو يرفض).</small><button type="button" class="btn sm" data-go="friends">👥 الأصدقاء</button></div>'}
+      ${document.body.classList.contains('nolegacy') ? '' : '<div class="pf-sec">الشريك</div>'}
+      ${document.body.classList.contains('nolegacy') ? '' : (oid ? `<div class="glass pf-other"><div class="pf-ot">${avatar(ot.id, 'pf-smav')}<div><b>${esc(ot.name)}</b><small>${esc(ot.bio || '')}</small><div class="pf-chips sm"><span>${ot.gender === 'm' ? '👨' : '👩'} ${gtxt(ot.gender)}</span>${ot.age ? `<span>🎂 ${ot.age}</span>` : ''}</div></div></div><button type="button" class="btn sm" data-go="pchat">💬 دردشة</button></div>` : '<div class="glass pf-other empty"><small>لست مرتبطاً بشريك. أضف صديقاً ثم ادعه للارتباط من قائمته (يقبل أو يرفض).</small><button type="button" class="btn sm" data-go="friends">👥 الأصدقاء</button></div>')}
       <div class="pf-sec">الأمان</div>
       <div class="glass nt-box"><h3>🔑 كلمة المرور</h3>
         <div id="pfPwBox"><button type="button" class="btn ghost sm" id="pfPwOpen">تغيير كلمة المرور</button></div>

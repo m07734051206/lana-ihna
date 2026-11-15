@@ -20,7 +20,7 @@ async function pbk(pass, saltHex) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations: 100000 }, key, 256);
   return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt|cr|ytc|st|sh|pr|fd)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
+const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt|cr|ytc|st|sh|pr|fd|po|sv)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
 const UIDS = new WeakMap();
 const ACCS = new WeakMap(), BLK = new WeakMap();
 const PAGE_IDS = ['pchat', 'chat', 'daily', 'album', 'songs', 'couple', 'bd', 'miles', 'occ', 'garden', 'news', 'cinema', 'draw', 'asal', 'settings', 'more'];
@@ -589,76 +589,118 @@ export default {
         }
         return json({ users: rs });
       }
-      /* ---------- الخلاصة: أخبار حقيقية + فيديوهات ---------- */
+      /* ---------- الخلاصة: فيديوهات (كوميديا/رائج/بحث) ---------- */
       if (p === '/api/feed' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
-        const cat = String(url.searchParams.get('cat') || 'all');
-        const CATS = ['all', 'local', 'sports', 'tech', 'art', 'comedy', 'cooking', 'cars', 'songs'];
-        if (!CATS.includes(cat)) return json({ error: 'bad_request' }, 400);
-        const GN = q => 'https://news.google.com/rss/search?hl=ar&gl=IQ&ceid=IQ:ar&q=' + encodeURIComponent(q);
-        const SRC = {
-          local: [GN('(site:shafaq.com OR site:alsumaria.tv OR site:rudawarabic.net OR site:964media.com OR site:alsumaria.tv) when:2d'), GN('العراق when:1d')],
-          sports: [GN('رياضة كرة القدم العراق when:2d'), GN('الدوري كرة قدم when:1d')],
-          tech: [GN('تقنية تكنولوجيا هواتف when:3d')],
-          art: [GN('فن مسلسلات فنانين when:3d')],
-          comedy: [], cooking: [GN('وصفات طبخ when:7d')],
-          cars: [GN('سيارات جديدة when:5d')],
-          songs: [GN('أغنية جديدة ألبوم مطرب when:5d')]
-        };
-        const MAIN = ['https://feeds.bbci.co.uk/arabic/rss.xml', 'https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9', 'https://www.skynewsarabia.com/web/rss'];
-        const strip = h => String(h || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-        const tag = (x, t) => { const m = x.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>', 'i')); return m ? m[1] : ''; };
-        const parseRss = (xml, c) => {
+        const mode = url.searchParams.get('mode') === 'comedy' ? 'comedy' : 'videos', q0 = String(url.searchParams.get('q') || '').trim().slice(0, 80), pg = String(url.searchParams.get('page') || '').replace(/[^\w|\-]/g, '').slice(0, 120), dubQ = url.searchParams.get('dub') !== '0';
+        if (!env.YT_KEY) return json({ items: [], next: '', notes: { video: 'no_key' } });
+        const CQ = ['مقاطع مضحكة عراقية', 'كوميديا عراقية', 'مواقف مضحكة', 'ستاند اب كوميدي عربي', 'مقالب مضحكة', 'كوميديا خليجية', 'اطرف المواقف', 'مقاطع كوميدية قصيرة'];
+        const K = '&key=' + encodeURIComponent(env.YT_KEY), B = 'https://www.googleapis.com/youtube/v3/';
+        const strip = h => String(h || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/<[^>]*>/g, '').trim();
+        const iso = d => { const m = String(d || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+        const vj = async u => { try { const r = await fetch(u); const j = await r.json().catch(() => null); return { ok: r.ok, j }; } catch (e) { return { ok: false, j: null }; } };
+        const quota = r => !r.ok && r.j && r.j.error && JSON.stringify(r.j.error).includes('quota');
+        const hsh = x => { let h = 5381; for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+        const isQ = !!q0; let qq = q0;
+        if (isQ && dubQ && /مسلسل|فيلم|فلم|كوري|تركي|هندي|أنمي|انمي|كرتون|دراما/.test(q0) && !/مترجم|مدبلج|معرب|مدبلجة/.test(q0)) qq = q0 + ' مدبلج بالعربية';
+        const ck = 'fd_' + hsh(mode + '|' + qq + '|' + pg), hit = await kvGet(env, ck, null);
+        if (hit && Date.now() - hit.t < (isQ ? 6 : 2) * 3600000) return json(hit.r);
+        const toItems = async ids => {
+          if (!ids.length) return [];
+          const r = await vj(B + 'videos?part=snippet,contentDetails,status&maxResults=50&id=' + ids.join(',') + K); if (quota(r)) throw new Error('quota');
           const out = [];
-          for (const it of xml.split(/<item[ >]/i).slice(1, 25)) {
-            let title = strip(tag(it, 'title')), src = strip(tag(it, 'source')), desc = tag(it, 'description');
-            if (!title) continue;
-            if (!src) { const m = title.match(/^(.*) - ([^-]{2,40})$/); if (m) { title = m[1]; src = m[2]; } } else if (title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
-            const img = (it.match(/<media:(?:thumbnail|content)[^>]*url="([^"]+)"/i) || it.match(/<enclosure[^>]*url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i) || desc.match(/<img[^>]*src=["']([^"']+)["']/i) || [])[1] || '';
-            let txt = strip(desc); if (/news\.google/.test(it) || txt.startsWith(title.slice(0, 12))) txt = '';
-            const t = Date.parse(tag(it, 'pubDate')) || 0;
-            out.push({ k: 'n', id: 'n' + (title.length * 31 + t % 997).toString(36) + t.toString(36), title, src: src || '', t, img: /^https:/.test(img) ? img : '', txt: txt.slice(0, 280), c });
+          for (const v of (r.j && r.j.items) || []) {
+            if (!v.status || !v.status.embeddable) continue; const d = iso(v.contentDetails && v.contentDetails.duration);
+            if (d < (isQ ? 20 : 8) || d > (isQ ? 14400 : 1500)) continue;
+            const sn = v.snippet || {}, th = sn.thumbnails || {};
+            out.push({ k: 'v', id: 'v' + v.id, vid: v.id, title: strip(sn.title).slice(0, 140), ch: strip(sn.channelTitle), t: Date.parse(sn.publishedAt) || 0, thumb: (th.high || th.medium || th.default || {}).url || '', d });
           }
           return out;
         };
-        const get = async (u) => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 7000); try { const r = await fetch(u, { signal: ac.signal, headers: { 'user-agent': 'Mozilla/5.0 (compatible; HekayaFeed/1.0)', accept: 'application/rss+xml,application/xml,text/xml' }, cf: { cacheTtl: 600, cacheEverything: true } }); return r.ok ? await r.text() : ''; } catch (e) { return ''; } finally { clearTimeout(to); } };
-        const newsFor = async c => {
-          const ck = 'fd_n_' + c, hit = await kvGet(env, ck, null); if (hit && Date.now() - hit.t < 15 * 60000) return hit.items;
-          const urls = c === 'all' ? MAIN.concat(SRC.local.slice(0, 1)) : (SRC[c] || []);
-          const res = await Promise.all(urls.map(async u => parseRss(await get(u), c)));
-          let items = res.flat(); const seen = new Set(); items = items.filter(x => { const k = x.title.slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.t - a.t).slice(0, 40);
-          if (items.length) await kvPut(env, ck, { t: Date.now(), items }); else if (hit) return hit.items;
-          return items;
-        };
-        const YC = { sports: '17', comedy: '23', tech: '28', art: '24', songs: '10', cars: '2' }, YQ = { local: 'أخبار العراق اليوم', cooking: 'طبخ وصفات سهلة', sports: 'كرة القدم ملخص', tech: 'تقنية مراجعة', art: 'فن مسلسل', comedy: 'مقاطع مضحكة', cars: 'سيارات مراجعة', songs: 'أغاني عراقية جديدة' };
-        const iso = d => { const m = String(d || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
-        const vidsFor = async c => {
-          if (!env.YT_KEY) return null;
-          const ck = 'fd_v_' + c, hit = await kvGet(env, ck, null); if (hit && Date.now() - hit.t < 3 * 3600000) return hit.items;
-          const K = '&key=' + encodeURIComponent(env.YT_KEY), B = 'https://www.googleapis.com/youtube/v3/';
-          const vj = async u => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; } };
-          let rows = [];
-          if (YC[c]) { const j = await vj(B + 'videos?part=snippet,contentDetails,status&chart=mostPopular&regionCode=IQ&hl=ar&maxResults=30&videoCategoryId=' + YC[c] + K); rows = (j && j.items) || []; }
-          if (rows.length < 8) {
-            const sj = await vj(B + 'search?part=snippet&type=video&videoEmbeddable=true&safeSearch=moderate&maxResults=25&regionCode=IQ&relevanceLanguage=ar&order=relevance&publishedAfter=' + encodeURIComponent(new Date(Date.now() - 14 * 864e5).toISOString()) + '&q=' + encodeURIComponent(YQ[c] || YQ.local) + K);
-            const ids = ((sj && sj.items) || []).map(x => x.id && x.id.videoId).filter(Boolean).join(',');
-            if (ids) { const dj = await vj(B + 'videos?part=snippet,contentDetails,status&id=' + ids + K); rows = rows.concat((dj && dj.items) || []); }
+        const search = async (qs, tok) => { const r = await vj(B + 'search?part=snippet&type=video&videoEmbeddable=true&safeSearch=moderate&maxResults=24&regionCode=IQ&relevanceLanguage=ar&q=' + encodeURIComponent(qs) + (tok ? '&pageToken=' + encodeURIComponent(tok) : '') + K); if (quota(r)) throw new Error('quota'); const j = r.j || {}; return { ids: (j.items || []).map(x => x.id && x.id.videoId).filter(Boolean), next: j.nextPageToken || '' }; };
+        let res;
+        try {
+          let items = [], next = '';
+          if (isQ) { const sr = await search(qq, pg); items = await toItems(sr.ids); next = sr.next; }
+          else if (mode === 'comedy') {
+            const [qi0, tok] = pg.split('|'); let qi = +qi0 || 0; const sr = await search(CQ[qi % CQ.length], tok || '');
+            items = await toItems(sr.ids); next = sr.next ? qi + '|' + sr.next : (qi + 1 < CQ.length * 2 ? (qi + 1) + '|' : '');
+          } else {
+            const r = await vj(B + 'videos?part=snippet,contentDetails,status&chart=mostPopular&regionCode=IQ&hl=ar&maxResults=30' + (pg ? '&pageToken=' + encodeURIComponent(pg) : '') + K); if (quota(r)) throw new Error('quota');
+            const j = r.j || {}; items = []; next = j.nextPageToken || '';
+            for (const v of j.items || []) { if (!v.status || !v.status.embeddable) continue; const d = iso(v.contentDetails && v.contentDetails.duration); if (d < 8 || d > 1500) continue; const sn = v.snippet || {}, th = sn.thumbnails || {}; items.push({ k: 'v', id: 'v' + v.id, vid: v.id, title: strip(sn.title).slice(0, 140), ch: strip(sn.channelTitle), t: Date.parse(sn.publishedAt) || 0, thumb: (th.high || th.medium || th.default || {}).url || '', d }); }
+            if (!items.length && !pg) { const sr = await search('فيديوهات رائجة', ''); items = await toItems(sr.ids); next = sr.next; }
           }
-          const items = []; const seen = new Set();
-          for (const v of rows) {
-            const id = typeof v.id === 'string' ? v.id : ''; if (!id || seen.has(id) || !v.status || !v.status.embeddable) continue;
-            const d = iso(v.contentDetails && v.contentDetails.duration); if (d < 8 || d > 1500) continue; seen.add(id);
-            const sn = v.snippet || {}; const th = sn.thumbnails || {};
-            items.push({ k: 'v', id: 'v' + id, vid: id, title: strip(sn.title).slice(0, 140), ch: strip(sn.channelTitle), t: Date.parse(sn.publishedAt) || 0, thumb: (th.high || th.medium || th.default || {}).url || '', d, c });
-          }
-          const err = rows.length === 0;
-          if (items.length) await kvPut(env, ck, { t: Date.now(), items: items.slice(0, 30) }); else if (hit) return hit.items;
-          return items.slice(0, 30);
-        };
-        const [n, v] = await Promise.all([cat === 'comedy' ? [] : newsFor(cat), cat === 'all' ? Promise.all(['local', 'sports', 'art', 'songs', 'comedy'].map(vidsFor)).then(a => { if (a.every(x => x === null)) return null; const o = [], L = a.map(x => x || []); for (let i = 0; i < 8; i++) for (const l of L) if (l[i]) o.push(l[i]); return o; }) : vidsFor(cat)]);
-        const items = []; let ni = 0, vi = 0; const nn = n || [], vv = v || [];
-        while ((ni < nn.length || vi < vv.length) && items.length < 48) { for (let k = 0; k < 2 && ni < nn.length; k++) items.push(nn[ni++]); if (vi < vv.length) items.push(vv[vi++]); if (ni >= nn.length) while (vi < vv.length && items.length < 48) items.push(vv[vi++]); }
-        return json({ items, notes: { video: v === null ? 'no_key' : '', news: nn.length ? '' : 'empty' } });
+          res = { items, next, notes: {} };
+        } catch (e) { if (hit) return json(hit.r); return json({ error: 'quotaExceeded' }, 429); }
+        if (res.items.length) await kvPut(env, ck, { t: Date.now(), r: res });
+        return json(res);
+      }
+      /* ---------- منشورات الأصدقاء ---------- */
+      const postVisible = async (me, id) => { const au = String(id).split('_')[1]; return au === me || (await relOf(env, me, au)) === 'ok'; };
+      const friendIds = async me => { const o = [me]; for (const f of await frRows(env, me)) if (f.st === 'ok') o.push(other(f, me)); return o; };
+      const postOut = async (po, key, me, names) => { const au = key.split('_')[1]; if (!names[au]) { const m = await miniProf(env, au, false); names[au] = { name: m.name, gender: m.gender }; } return { k: 'p', id: key, uid: au, name: names[au].name, x: po.x || '', img: po.img || '', t: po.t, lk: (po.lk || []).length, me: (po.lk || []).includes(me), cm: (po.cm || []).length, mine: au === me }; };
+      if (p === '/api/posts' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const me = uidOf(request), before = Number(url.searchParams.get('before')) || Date.now() + 1, ids = await friendIds(me), keys = [];
+        for (const id of ids) { const rs = await env.DB.prepare("SELECT k FROM kv WHERE k LIKE ? ESCAPE '\\' ORDER BY k DESC LIMIT 12").bind('po\\_' + id + '\\_%').all(); for (const r of rs.results) keys.push(r.k); }
+        const L = [], names = {};
+        for (const k of keys) { const po = await kvGet(env, k, null); if (po && po.t < before) L.push([k, po]); }
+        L.sort((a, b) => b[1].t - a[1].t); const page = L.slice(0, 10), out = [];
+        for (const [k, po] of page) out.push(await postOut(po, k, me, names));
+        return json({ items: out, next: L.length > 10 ? page[page.length - 1][1].t : 0 });
+      }
+      if (p === '/api/posts' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const me = uidOf(request), act = String(b.act || ''), id = String(b.id || '');
+        if (act === 'create') {
+          const x = String(b.x || '').trim().slice(0, 1000), img = String(b.img || '');
+          if (!x && !img) return json({ error: 'empty' }, 400);
+          if (img && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 420000)) return json({ error: 'bad_image' }, 400);
+          const key = 'po_' + me + '_' + String(Date.now()).padStart(13, '0') + '_' + randHex(2), po = { x, img, t: Date.now(), lk: [], cm: [] };
+          await kvPut(env, key, po); return json({ ok: true, item: await postOut(po, key, me, {}) });
+        }
+        if (!/^po_[a-z0-9]+_\d{13}_[0-9a-f]{4}$/.test(id)) return json({ error: 'bad_request' }, 400);
+        const po = await kvGet(env, id, null); if (!po) return json({ error: 'not_found' }, 404);
+        if (act === 'del') { if (id.split('_')[1] !== me && !isAdmin(request)) return json({ error: 'forbidden' }, 403); await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(id).run(); return json({ ok: true }); }
+        if (!(await postVisible(me, id))) return json({ error: 'forbidden' }, 403);
+        const au = id.split('_')[1];
+        if (act === 'like') {
+          po.lk = po.lk || []; const i = po.lk.indexOf(me); if (i >= 0) po.lk.splice(i, 1); else { po.lk.push(me); if (au !== me) { const mp = await getProfile(env, me); await bg(notify(env, au, { k: 'post', from: me, title: mp.name, body: 'أعجب بمنشورك ❤️', go: 'home' }, 'friend')); } }
+          await kvPut(env, id, po); return json({ ok: true, lk: po.lk.length, me: i < 0 });
+        }
+        if (act === 'comment') {
+          const x = String(b.x || '').trim().slice(0, 300); if (!x) return json({ error: 'empty' }, 400);
+          po.cm = po.cm || []; if (po.cm.length >= 100) return json({ error: 'full' }, 409); po.cm.push({ u: me, x, t: Date.now() });
+          await kvPut(env, id, po); if (au !== me) { const mp = await getProfile(env, me); await bg(notify(env, au, { k: 'post', from: me, title: mp.name, body: 'علّق على منشورك: ' + x.slice(0, 60), go: 'home' }, 'friend')); }
+          return json({ ok: true, cm: po.cm.length });
+        }
+        if (act === 'comments') { const names = {}, out = []; for (const c of po.cm || []) { if (!names[c.u]) names[c.u] = (await getProfile(env, c.u)).name; out.push({ name: names[c.u], x: c.x, t: c.t, mine: c.u === me }); } return json({ items: out }); }
+        return json({ error: 'bad_request' }, 400);
+      }
+      /* ---------- المحفوظات ---------- */
+      if (p === '/api/saved' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const me = uidOf(request), sv = await kvGet(env, 'sv_' + me, { items: [] }), out = [], names = {};
+        for (const it of sv.items) {
+          if (it.k === 'p') { const po = await kvGet(env, it.id, null); if (po && (await postVisible(me, it.id))) out.push(await postOut(po, it.id, me, names)); }
+          else out.push(it);
+        }
+        return json({ items: out });
+      }
+      if (p === '/api/saved' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const me = uidOf(request), sv = await kvGet(env, 'sv_' + me, { items: [] }), it = b.item || {}, id = String(b.id || it.id || '');
+        if (b.act === 'rm') { sv.items = sv.items.filter(x => x.id !== id); await kvPut(env, 'sv_' + me, sv); return json({ ok: true }); }
+        if (b.act !== 'add') return json({ error: 'bad_request' }, 400);
+        if (sv.items.some(x => x.id === id)) return json({ ok: true });
+        let n;
+        if (it.k === 'v' && /^[\w-]{11}$/.test(String(it.vid || ''))) n = { k: 'v', id: 'v' + it.vid, vid: it.vid, title: String(it.title || '').slice(0, 140), ch: String(it.ch || '').slice(0, 60), thumb: /^https:\/\/i\.ytimg\.com\//.test(String(it.thumb || '')) ? it.thumb : '', d: Math.max(0, Math.min(99999, +it.d || 0)), t: +it.t || 0 };
+        else if (it.k === 'p' && /^po_[a-z0-9]+_\d{13}_[0-9a-f]{4}$/.test(id) && (await postVisible(me, id))) n = { k: 'p', id };
+        else return json({ error: 'bad_request' }, 400);
+        sv.items.unshift(n); sv.items = sv.items.slice(0, 300); await kvPut(env, 'sv_' + me, sv); return json({ ok: true });
       }
       /* ---------- الارتباط بشريك بدعوة ---------- */
       if (p === '/api/partner' && request.method === 'GET') {
@@ -1020,6 +1062,7 @@ export default {
             await revoke(a.id);
             for (const x of all) if (x.partner === a.id) { x.partner = ''; await saveAcc(env, x); }
             await env.DB.prepare("DELETE FROM kv WHERE k = ? OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\'").bind('acc_' + a.id, 'usr_' + a.id, 'sub\\_' + a.id + '\\_%', 'ns\\_' + a.id + '\\_%', '%\\_' + a.id, 'fr\\_' + a.id + '\\_%', 'bl\\_' + a.id + '\\_%', 'nt_' + a.id, 'st\\_' + a.id + '\\_%', 'sh\\_' + a.id + '\\_%').run();
+            await env.DB.prepare("DELETE FROM kv WHERE k LIKE ? ESCAPE '\\' OR k = ?").bind('po\\_' + a.id + '\\_%', 'sv_' + a.id).run();
             await logAct(env, me.login, 'حذف حساب ' + a.login);
             return json({ ok: true, deleted: true });
           } else return json({ error: 'bad_request' }, 400);

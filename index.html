@@ -131,6 +131,7 @@
     </header>
     <button type="button" class="hh-pt fr-card" id="hhPt" data-go="friends" aria-label="الأصدقاء"><span id="hhPtAv" class="stk"></span><i><b id="hhPtN">…</b><small id="hhPtS"></small></i><em class="go">➕ إضافة</em></button>
     <div class="stack">
+      <div hidden id="goneHero">
       <div class="glass hero live">
         <div class="ringbox"><i class="ticks"></i><i class="orbit"><b></b></i>
           <svg viewBox="0 0 240 240" aria-hidden="true"><circle class="rtrack" cx="120" cy="120" r="104"/><circle class="rprog" id="hRing" cx="120" cy="120" r="104"/></svg>
@@ -144,6 +145,7 @@
           <div><b id="cM">0</b><small>دقيقة</small></div>
           <div><b id="cS">0</b><small>ثانية</small></div>
         </div>
+      </div>
       </div>
       <!-- (live.js يضع هنا: أفكر فيك + لمسة + نبض اليوم) -->
       <div class="hsec" id="hsGo"><h3>إلى أين؟</h3><small>اختصارات سريعة</small></div>
@@ -161,8 +163,7 @@
         <div class="today-foot"><span id="tStreak"></span><button type="button" class="btn sm" data-go="daily">اقرأ المزيد</button></div>
       </div>
       </div>
-      <div class="glass wx" id="wx"></div>
-      <div class="glass occ2" id="occ"></div>
+      <div hidden id="goneWx"><div class="glass wx" id="wx"></div><div class="glass occ2" id="occ"></div></div>
       <div hidden id="goneSky">
       <div class="hsec"><h3>ذكرياتنا</h3><small>نجومكم في السماء</small></div>
       <section class="glass sky" id="skyCard" aria-label="سماؤنا">
@@ -179,10 +180,12 @@
       </div>
       </div>
       <div id="feedBox" class="feed"></div>
+      <div hidden id="gonePl">
       <div class="glass player tease" data-go="songs" role="button" tabindex="0" aria-label="افتح صفحة الأغاني">
         <div class="disc" id="disc"><i></i></div>
         <div class="pn"><b id="tzT">أغانينا</b><small id="tzA">اضغط لفتح صفحة الأغاني</small></div><span class="t-x" id="tzX" role="button" aria-label="إخفاء المشغّل">✕</span>
         <svg class="i" style="color:var(--a)"><use href="#i-music"/></svg>
+      </div>
       </div>
     </div>
   </section>
@@ -293,6 +296,8 @@
     <div class="page-head"><div><h2 class="gold">المزيد</h2><p>أكثر من حكايتنا</p></div></div>
     <div class="more-sec"><h3>أيامنا الحلوة</h3></div>
     <div class="more-grid">
+      <button type="button" class="tile feat" data-go="weather" style="--t:90,170,255"><span class="ti">🌤</span><span><b>الطقس</b><small>اختر أي محافظة</small></span></button>
+      <button type="button" class="tile feat" data-go="events" style="--t:255,190,90"><span class="ti">🎉</span><span><b>المناسبات</b><small>أعياد ومناسبات قادمة</small></span></button>
       <button type="button" class="tile" data-go="bd" style="--t:255,127,174"><span class="ti"><svg class="i"><use href="#i-cake"/></svg></span><span><b>عيد الميلاد</b><small>عدّ تنازلي ومفاجأة اليوم</small></span></button>
     </div>
     <div class="more-sec"><h3>حكايتنا</h3></div>
@@ -505,6 +510,8 @@
 <script src="identity.js"></script>
 <script src="friends.js"></script>
 <script src="perms.js"></script>
+<script src="weather.js"></script>
+<script src="events.js"></script>
 <script src="feed.js"></script>
 <script src="spaces.js"></script>
 <script src="places.js"></script>

@@ -406,8 +406,8 @@ $('meBtn').onclick = () => go('profile');
 $('adminBtn').onclick = () => go('admin');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
-const SUBS = ['movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const VIEWS = ['weather','events','movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const SUBS = ['weather','events','movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 const GONE = ['daily', 'garden', 'news', 'kidroom', 'kidalbum', 'asalgarden', 'album', 'occ'];
 function go(name) {
   if (GONE.includes(name)) name = 'home';
@@ -416,6 +416,8 @@ function go(name) {
   if ((name === 'couple' || name === 'miles') && document.body.classList.contains('nolegacy')) { toast('هذه الصفحة خاصة بالحسابين المرتبطين'); return; }
   { const L = acct.lock(name); if (L && name !== 'home') { acct.show(name, L); return; } }
   if (name === 'cinema') name = 'movies';
+  if (name === 'weather' && window.weatherPage) setTimeout(() => weatherPage.open(), 30);
+  if (name === 'events' && window.eventsPage) setTimeout(() => eventsPage.open(), 30);
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
   document.querySelectorAll('#nav button').forEach(b => {
     const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && name === 'pchat') || (b.dataset.nav === 'more' && SUBS.includes(name) && name !== 'friends');

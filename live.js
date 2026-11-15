@@ -74,6 +74,7 @@
   setInterval(timeLayer, 300000); timeLayer();
 
   function mountHome() {
+    return; /* v14: أفكر فيك واللمسة صارتا في صفحة الأصدقاء */
     const st = document.querySelector('#v-home .stack'); if (!st || document.getElementById('lxLive')) return;
     const hero = st.querySelector('.hero'); const box = document.createElement('div'); box.id = 'lxLive';
     box.innerHTML = '<div class="lx-pulse" id="lxPulse"></div><div class="lx-duo"><button type="button" class="lx-b" id="lxPing"><i>💭</i><b>أفكر فيك الآن</b><small>رسالة صغيرة تضيء عندها</small></button><button type="button" class="lx-b lx-touch" id="lxTouch"><i>💓</i><b>لمسة</b><small>اضغطي مطولاً</small></button></div>';

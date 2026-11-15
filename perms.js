@@ -17,9 +17,9 @@
   ];
   async function ask(k) {
     try {
-      if (k === 'n') { if (NATIVE) { const PN = Capacitor.Plugins.PushNotifications; await PN.requestPermissions(); try { window.people && people.pushSub && people.pushSub(); } catch (e) { } } else if ('Notification' in window) { await Notification.requestPermission(); try { people.pushSub(); } catch (e) { } } }
-      else if (k === 'l') await new Promise(r => navigator.geolocation.getCurrentPosition(r, r, { timeout: 12000 }));
-      else if (k === 'm') { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); }
+      if (k === 'n') { if (NATIVE) { const PN = Capacitor.Plugins.PushNotifications; const rr = await PN.requestPermissions(); if (rr.receive !== 'granted') toast('الإشعارات غير مسموحة. فعّلها من إعدادات الجهاز.'); try { window.people && people.pushSub && people.pushSub(); } catch (e) { } } else if ('Notification' in window) { await Notification.requestPermission(); try { people.pushSub(); } catch (e) { } } }
+      else if (k === 'l') { const e = await new Promise(r => navigator.geolocation.getCurrentPosition(() => r(null), x => r(x || {}), { timeout: 12000 })); if (e) { toast(e.code === 1 ? 'الموقع غير مسموح. اختر مدينتك يدوياً من صفحة الطقس.' : 'تعذّر تحديد الموقع الآن. اختر مدينتك من صفحة الطقس.'); } else toast('تم تفعيل الموقع ✅'); }
+      else if (k === 'm') { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); toast('تم تفعيل المايكروفون ✅'); } catch (e) { toast('المايكروفون غير مسموح. فعّله من إعدادات الجهاز.'); } }
     } catch (e) { }
   }
   async function open() {
