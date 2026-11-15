@@ -152,7 +152,7 @@ function sgRow(t, src) {
     <button type="button" class="sg-m" data-p="1"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></button>
     <button type="button" class="ico sm rd" data-r="1" aria-label="راديو من هالأغنية" title="راديو من هالأغنية">📻</button>
     <button type="button" class="ico sm pl ${pl ? 'on' : ''}" data-p="1" aria-label="${pl ? 'إيقاف' : 'تشغيل'}">${ic(pl ? 'pause' : 'play')}</button>
-    ${t.local ? '' : `<a class="ico sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(t.title + ' ' + t.artist)}" target="_blank" rel="noopener" aria-label="الأغنية كاملة">${ic('share')}</a>`}
+    ${t.local ? '' : ``}
     <button type="button" class="ico sm hr ${sv ? 'on' : ''}" data-s="1" aria-label="${t.local ? 'حذف' : sv ? 'إزالة من المحفوظة' : 'حفظ'}">${ic(t.local ? 'trash' : 'heart')}</button></div>`;
 }
 function renderLists() {

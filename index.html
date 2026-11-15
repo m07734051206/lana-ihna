@@ -149,20 +149,21 @@
       <div class="hsec" id="hsGo"><h3>إلى أين؟</h3><small>اختصارات سريعة</small></div>
       <div class="qgrid" id="qgrid">
         <button type="button" data-go="friends"><span>💬</span><b>الأصدقاء</b><i class="qb" id="qbChat"></i></button>
-        <button type="button" data-go="garden"><span>🌱</span><b>نبتتنا</b></button>
         <button type="button" data-go="cinema"><span>🎬</span><b>السينما</b></button>
         <button type="button" data-go="draw"><span>🎨</span><b>الرسم</b></button>
-        <button type="button" data-go="kidroom"><span>🧸</span><b>عسل</b></button>
         <button type="button" data-go="songs"><span>🎵</span><b>أغانينا</b></button>
       </div>
+      <div hidden id="goneToday">
       <div class="hsec"><h3>اليوم</h3><small>رسالتك وجو يومك</small></div>
       <div class="glass today-card quote">
         <div class="eyebrow" id="tEb"></div>
         <div class="msg" id="tMsg"></div>
         <div class="today-foot"><span id="tStreak"></span><button type="button" class="btn sm" data-go="daily">اقرأ المزيد</button></div>
       </div>
+      </div>
       <div class="glass wx" id="wx"></div>
       <div class="glass occ2" id="occ"></div>
+      <div hidden id="goneSky">
       <div class="hsec"><h3>ذكرياتنا</h3><small>نجومكم في السماء</small></div>
       <section class="glass sky" id="skyCard" aria-label="سماؤنا">
         <canvas id="skyCv" aria-hidden="true"></canvas>
@@ -176,6 +177,8 @@
         <div class="nwh-h" id="nwhH" aria-live="polite"></div>
         <div class="nwh-foot"><div class="nwh-dots" id="nwhDots"></div><span class="nwh-go">اقرأ النشرة ‹</span></div>
       </div>
+      </div>
+      <div id="feedBox" class="feed"></div>
       <div class="glass player tease" data-go="songs" role="button" tabindex="0" aria-label="افتح صفحة الأغاني">
         <div class="disc" id="disc"><i></i></div>
         <div class="pn"><b id="tzT">أغانينا</b><small id="tzA">اضغط لفتح صفحة الأغاني</small></div><span class="t-x" id="tzX" role="button" aria-label="إخفاء المشغّل">✕</span>
@@ -291,8 +294,6 @@
     <div class="more-sec"><h3>أيامنا الحلوة</h3></div>
     <div class="more-grid">
       <button type="button" class="tile" data-go="bd" style="--t:255,127,174"><span class="ti"><svg class="i"><use href="#i-cake"/></svg></span><span><b>عيد الميلاد</b><small>عدّ تنازلي ومفاجأة اليوم</small></span></button>
-      <button type="button" class="tile feat" data-go="daily" style="--t:244,215,159"><span class="ti"><svg class="i"><use href="#i-mail"/></svg></span><span><b>رسالة اليوم</b><small>كلمة حلوة لكل وقت: صباح، مساء، وليل</small></span></button>
-      <button type="button" class="tile feat" data-go="news" style="--t:255,95,122"><span class="ti"><svg class="i"><use href="#i-news"/></svg></span><span><b>نشرة أخبارنا</b><small>أخبار حكايتنا بطريقة ظريفة، تتجدد كل يوم</small></span></button>
     </div>
     <div class="more-sec"><h3>حكايتنا</h3></div>
     <div class="more-grid">
@@ -301,7 +302,6 @@
     </div>
     <div class="more-sec"><h3>الضبط</h3></div>
     <div class="more-grid">
-      <button type="button" class="tile feat" data-go="kidroom" style="--t:255,214,150"><span class="ti" style="font-size:24px">👧</span><span><b>طفلتنا عسل</b><small>غرفتها وألعابها وملابسها وصوتها</small></span></button>
       <button type="button" class="tile feat" data-go="settings" style="--t:143,166,255"><span class="ti"><svg class="i"><use href="#i-sliders"/></svg></span><span><b>الإعدادات</b><small>الثيم والصوت والخصوصية</small></span></button>
     </div>
     <div class="about"><div class="orn">♡</div><span>مساحة صُنعت بحب · من مصطفى إلى غدير</span></div>
@@ -505,6 +505,7 @@
 <script src="identity.js"></script>
 <script src="friends.js"></script>
 <script src="perms.js"></script>
+<script src="feed.js"></script>
 <script src="spaces.js"></script>
 <script src="places.js"></script>
 <script src="cinema.js"></script>

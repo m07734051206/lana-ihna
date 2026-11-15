@@ -20,7 +20,7 @@ async function pbk(pass, saltHex) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations: 100000 }, key, 256);
   return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt|cr|ytc|st|sh|pr)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
+const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt|cr|ytc|st|sh|pr|fd)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
 const UIDS = new WeakMap();
 const ACCS = new WeakMap(), BLK = new WeakMap();
 const PAGE_IDS = ['pchat', 'chat', 'daily', 'album', 'songs', 'couple', 'bd', 'miles', 'occ', 'garden', 'news', 'cinema', 'draw', 'asal', 'settings', 'more'];
@@ -588,6 +588,77 @@ export default {
           if (rs.length >= 10) break;
         }
         return json({ users: rs });
+      }
+      /* ---------- الخلاصة: أخبار حقيقية + فيديوهات ---------- */
+      if (p === '/api/feed' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const cat = String(url.searchParams.get('cat') || 'all');
+        const CATS = ['all', 'local', 'sports', 'tech', 'art', 'comedy', 'cooking', 'cars', 'songs'];
+        if (!CATS.includes(cat)) return json({ error: 'bad_request' }, 400);
+        const GN = q => 'https://news.google.com/rss/search?hl=ar&gl=IQ&ceid=IQ:ar&q=' + encodeURIComponent(q);
+        const SRC = {
+          local: [GN('(site:shafaq.com OR site:alsumaria.tv OR site:rudawarabic.net OR site:964media.com OR site:alsumaria.tv) when:2d'), GN('العراق when:1d')],
+          sports: [GN('رياضة كرة القدم العراق when:2d'), GN('الدوري كرة قدم when:1d')],
+          tech: [GN('تقنية تكنولوجيا هواتف when:3d')],
+          art: [GN('فن مسلسلات فنانين when:3d')],
+          comedy: [], cooking: [GN('وصفات طبخ when:7d')],
+          cars: [GN('سيارات جديدة when:5d')],
+          songs: [GN('أغنية جديدة ألبوم مطرب when:5d')]
+        };
+        const MAIN = ['https://feeds.bbci.co.uk/arabic/rss.xml', 'https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9', 'https://www.skynewsarabia.com/web/rss'];
+        const strip = h => String(h || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+        const tag = (x, t) => { const m = x.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>', 'i')); return m ? m[1] : ''; };
+        const parseRss = (xml, c) => {
+          const out = [];
+          for (const it of xml.split(/<item[ >]/i).slice(1, 25)) {
+            let title = strip(tag(it, 'title')), src = strip(tag(it, 'source')), desc = tag(it, 'description');
+            if (!title) continue;
+            if (!src) { const m = title.match(/^(.*) - ([^-]{2,40})$/); if (m) { title = m[1]; src = m[2]; } } else if (title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
+            const img = (it.match(/<media:(?:thumbnail|content)[^>]*url="([^"]+)"/i) || it.match(/<enclosure[^>]*url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i) || desc.match(/<img[^>]*src=["']([^"']+)["']/i) || [])[1] || '';
+            let txt = strip(desc); if (/news\.google/.test(it) || txt.startsWith(title.slice(0, 12))) txt = '';
+            const t = Date.parse(tag(it, 'pubDate')) || 0;
+            out.push({ k: 'n', id: 'n' + (title.length * 31 + t % 997).toString(36) + t.toString(36), title, src: src || '', t, img: /^https:/.test(img) ? img : '', txt: txt.slice(0, 280), c });
+          }
+          return out;
+        };
+        const get = async (u) => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 7000); try { const r = await fetch(u, { signal: ac.signal, headers: { 'user-agent': 'Mozilla/5.0 (compatible; HekayaFeed/1.0)', accept: 'application/rss+xml,application/xml,text/xml' }, cf: { cacheTtl: 600, cacheEverything: true } }); return r.ok ? await r.text() : ''; } catch (e) { return ''; } finally { clearTimeout(to); } };
+        const newsFor = async c => {
+          const ck = 'fd_n_' + c, hit = await kvGet(env, ck, null); if (hit && Date.now() - hit.t < 15 * 60000) return hit.items;
+          const urls = c === 'all' ? MAIN.concat(SRC.local.slice(0, 1)) : (SRC[c] || []);
+          const res = await Promise.all(urls.map(async u => parseRss(await get(u), c)));
+          let items = res.flat(); const seen = new Set(); items = items.filter(x => { const k = x.title.slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.t - a.t).slice(0, 40);
+          if (items.length) await kvPut(env, ck, { t: Date.now(), items }); else if (hit) return hit.items;
+          return items;
+        };
+        const YC = { sports: '17', comedy: '23', tech: '28', art: '24', songs: '10', cars: '2' }, YQ = { local: 'أخبار العراق اليوم', cooking: 'طبخ وصفات سهلة', sports: 'كرة القدم ملخص', tech: 'تقنية مراجعة', art: 'فن مسلسل', comedy: 'مقاطع مضحكة', cars: 'سيارات مراجعة', songs: 'أغاني عراقية جديدة' };
+        const iso = d => { const m = String(d || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+        const vidsFor = async c => {
+          if (!env.YT_KEY) return null;
+          const ck = 'fd_v_' + c, hit = await kvGet(env, ck, null); if (hit && Date.now() - hit.t < 3 * 3600000) return hit.items;
+          const K = '&key=' + encodeURIComponent(env.YT_KEY), B = 'https://www.googleapis.com/youtube/v3/';
+          const vj = async u => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+          let rows = [];
+          if (YC[c]) { const j = await vj(B + 'videos?part=snippet,contentDetails,status&chart=mostPopular&regionCode=IQ&hl=ar&maxResults=30&videoCategoryId=' + YC[c] + K); rows = (j && j.items) || []; }
+          if (rows.length < 8) {
+            const sj = await vj(B + 'search?part=snippet&type=video&videoEmbeddable=true&safeSearch=moderate&maxResults=25&regionCode=IQ&relevanceLanguage=ar&order=relevance&publishedAfter=' + encodeURIComponent(new Date(Date.now() - 14 * 864e5).toISOString()) + '&q=' + encodeURIComponent(YQ[c] || YQ.local) + K);
+            const ids = ((sj && sj.items) || []).map(x => x.id && x.id.videoId).filter(Boolean).join(',');
+            if (ids) { const dj = await vj(B + 'videos?part=snippet,contentDetails,status&id=' + ids + K); rows = rows.concat((dj && dj.items) || []); }
+          }
+          const items = []; const seen = new Set();
+          for (const v of rows) {
+            const id = typeof v.id === 'string' ? v.id : ''; if (!id || seen.has(id) || !v.status || !v.status.embeddable) continue;
+            const d = iso(v.contentDetails && v.contentDetails.duration); if (d < 8 || d > 1500) continue; seen.add(id);
+            const sn = v.snippet || {}; const th = sn.thumbnails || {};
+            items.push({ k: 'v', id: 'v' + id, vid: id, title: strip(sn.title).slice(0, 140), ch: strip(sn.channelTitle), t: Date.parse(sn.publishedAt) || 0, thumb: (th.high || th.medium || th.default || {}).url || '', d, c });
+          }
+          const err = rows.length === 0;
+          if (items.length) await kvPut(env, ck, { t: Date.now(), items: items.slice(0, 30) }); else if (hit) return hit.items;
+          return items.slice(0, 30);
+        };
+        const [n, v] = await Promise.all([cat === 'comedy' ? [] : newsFor(cat), cat === 'all' ? Promise.all(['local', 'sports', 'art', 'songs', 'comedy'].map(vidsFor)).then(a => { if (a.every(x => x === null)) return null; const o = [], L = a.map(x => x || []); for (let i = 0; i < 8; i++) for (const l of L) if (l[i]) o.push(l[i]); return o; }) : vidsFor(cat)]);
+        const items = []; let ni = 0, vi = 0; const nn = n || [], vv = v || [];
+        while ((ni < nn.length || vi < vv.length) && items.length < 48) { for (let k = 0; k < 2 && ni < nn.length; k++) items.push(nn[ni++]); if (vi < vv.length) items.push(vv[vi++]); if (ni >= nn.length) while (vi < vv.length && items.length < 48) items.push(vv[vi++]); }
+        return json({ items, notes: { video: v === null ? 'no_key' : '', news: nn.length ? '' : 'empty' } });
       }
       /* ---------- الارتباط بشريك بدعوة ---------- */
       if (p === '/api/partner' && request.method === 'GET') {

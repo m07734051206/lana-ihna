@@ -25,7 +25,7 @@
 
   /* ---------- الصفحة الرئيسية ---------- */
   const poster = m => m.poster ? `<img loading="lazy" src="${esc(m.poster)}" alt="${esc(m.title)}">` : `<span class="cm-np">🎬</span>`;
-  const cardH = m => `<button type="button" class="cm-card" data-mid="${m.id}">${poster(m)}<b>${esc(m.title)}</b><small>${esc(m.year)}${m.rating ? ' · ⭐ ' + m.rating : ''}</small></button>`;
+  const cardH = m => `<button type="button" class="cm-card" data-mid="${m.id}"><span class="cm-pw">${poster(m)}${m.rating ? `<i class="cm-rt">⭐ ${m.rating}</i>` : ''}</span><b>${esc(m.title)}</b><small>${esc(m.year)}${m.rating ? ' · ⭐ ' + m.rating : ''}</small></button>`;
   function note(t) { const n = $$('cmNote'); n.hidden = !t; n.textContent = t || ''; }
   async function build() {
     const h = $$('cmHome'); h.innerHTML = '<div class="cm-load">جارِ تحميل الأفلام…</div>';
@@ -103,10 +103,10 @@
     closeModal(); const old = $$('cmPlayer'); if (old) old.remove(); stop();
     PL.id = room || ''; PL.vid = vid; PL.chatN = 0;
     const d = document.createElement('div'); d.id = 'cmPlayer';
-    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div></div>
+    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b><button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div></div>
       ${room ? '<div class="cp-who" id="cpWho"></div><div class="cp-chat"><div class="cp-log" id="cpLog"></div><form id="cpForm"><input id="cpIn" placeholder="اكتب للمشاهدين…" autocomplete="off" maxlength="300"><button type="submit">➤</button></form></div>' : '<small class="cp-hint">الترجمة العربية تظهر تلقائياً إن كانت متوفرة، ويمكنك تغييرها من ⚙️ داخل المشغّل.</small>'}`;
     document.body.appendChild(d); document.body.classList.add('cm-playing');
-    $$('cpBack').onclick = leave;
+    $$('cpBack').onclick = leave; $$('cpLs').onclick = () => window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box'));
     if (room) { $$('cpInv').onclick = invite; $$('cpForm').onsubmit = async e => { e.preventDefault(); const x = $$('cpIn').value.trim(); if (!x) return; $$('cpIn').value = ''; await api('/api/cinema/room', { act: 'say', id: PL.id, x }); poll(); }; }
     if (room) { poll(); PL.tm = setInterval(() => { if (!$$('cmPlayer')) return stop(); poll(); localSeek(); }, 2000); }
     try { await loadYT(); } catch (e) { $$('cpFrame').innerHTML = '<div class="cm-load">تعذّر تحميل المشغّل. تأكد من الإنترنت.</div>'; return; }

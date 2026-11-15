@@ -408,7 +408,9 @@ $('adminBtn').onclick = () => go('admin');
 /* ===================== التنقّل ===================== */
 const VIEWS = ['movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 const SUBS = ['movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const GONE = ['daily', 'garden', 'news', 'kidroom', 'kidalbum', 'asalgarden', 'album', 'occ'];
 function go(name) {
+  if (GONE.includes(name)) name = 'home';
   if (!VIEWS.includes(name)) return;
   if (name === 'admin' && !acct.isAdmin()) return;
   if ((name === 'couple' || name === 'miles') && document.body.classList.contains('nolegacy')) { toast('هذه الصفحة خاصة بالحسابين المرتبطين'); return; }

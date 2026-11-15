@@ -328,7 +328,7 @@
     </div>`);
   const dayLbl = ts => { const d = new Date(ts), t = new Date(), y = new Date(Date.now() - 864e5); return d.toDateString() === t.toDateString() ? 'اليوم' : d.toDateString() === y.toDateString() ? 'أمس' : d.toLocaleDateString(LOC, { day: 'numeric', month: 'long' }); };
   const tm = ts => new Date(ts).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
-  const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  const linkify = t => esc(t);
 
   function renderMain(force) {
     const log = $$('pcLog'); if (!log) return;
