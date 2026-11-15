@@ -79,11 +79,12 @@
 
   /* ---------- اختيار طريقة المشاهدة ---------- */
   function choose(vid, title) {
-    const d = modal(`<h3 class="cmc-h">${esc(title)}</h3><button type="button" class="btn" data-m="solo">▶ شاهد وحدك</button><button type="button" class="btn ghost" data-m="friends">👥 شاهد مع أصدقاء</button><button type="button" class="btn ghost" data-x>إلغاء</button>`, 'cm-small');
+    const d = modal(`<h3 class="cmc-h">${esc(title)}</h3><button type="button" class="btn" data-m="solo">▶ شاهد وحدك</button>${(window.people && people.partnerId && people.partnerId() && !document.body.classList.contains('nolegacy')) ? '<button type="button" class="btn ghost" data-m="partner">💞 شاهد مع شريكي</button>' : ''}<button type="button" class="btn ghost" data-m="friends">👥 شاهد مع أصدقاء</button><button type="button" class="btn ghost" data-x>إلغاء</button>`, 'cm-small');
     d.onclick = async e => {
       if (e.target.closest('[data-x]')) return closeModal();
       const b = e.target.closest('[data-m]'); if (!b) return;
       if (b.dataset.m === 'solo') { closeModal(); return play(vid, title, null); }
+      if (b.dataset.m === 'partner') { const pid = people.partnerId(); const r = await api('/api/cinema/room', { act: 'create', vid, title, invite: [pid] }); closeModal(); if (r.ok) play(vid, title, r.j.id); else toast('تعذّر إنشاء الغرفة'); return; }
       const fr = (window.friends && friends.list()) || [];
       if (!fr.length) { toast('أضف صديقاً أولاً من صفحة الأصدقاء'); return; }
       const sel = new Set();
@@ -103,14 +104,16 @@
     closeModal(); const old = $$('cmPlayer'); if (old) old.remove(); stop();
     PL.id = room || ''; PL.vid = vid; PL.chatN = 0;
     const d = document.createElement('div'); d.id = 'cmPlayer';
-    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b><button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div></div>
+    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b><button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div></div><div class="cp-vol"><button type="button" id="cpMute" aria-label="كتم">🔊</button><input type="range" id="cpVol" min="0" max="100" value="100" aria-label="مستوى الصوت"></div>
       ${room ? '<div class="cp-who" id="cpWho"></div><div class="cp-chat"><div class="cp-log" id="cpLog"></div><form id="cpForm"><input id="cpIn" placeholder="اكتب للمشاهدين…" autocomplete="off" maxlength="300"><button type="submit">➤</button></form></div>' : '<small class="cp-hint">الترجمة العربية تظهر تلقائياً إن كانت متوفرة، ويمكنك تغييرها من ⚙️ داخل المشغّل.</small>'}`;
     document.body.appendChild(d); document.body.classList.add('cm-playing');
-    $$('cpBack').onclick = leave; $$('cpLs').onclick = () => window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box'));
+    $$('cpBack').onclick = leave; $$('cpLs').onclick = () => window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box')); window.fdRotate && fdRotate(document.querySelector('#cmPlayer .cp-box'));
+    const vs = () => { try { if (!PL.p || !PL.p.setVolume) return; const v = +$$('cpVol').value; PL.p.setVolume(v); v === 0 ? PL.p.mute() : PL.p.unMute(); $$('cpMute').textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊'; } catch (e) { } };
+    $$('cpVol').oninput = vs; $$('cpMute').onclick = () => { const r = $$('cpVol'); r.value = +r.value === 0 ? 70 : 0; vs(); };
     if (room) { $$('cpInv').onclick = invite; $$('cpForm').onsubmit = async e => { e.preventDefault(); const x = $$('cpIn').value.trim(); if (!x) return; $$('cpIn').value = ''; await api('/api/cinema/room', { act: 'say', id: PL.id, x }); poll(); }; }
     if (room) { poll(); PL.tm = setInterval(() => { if (!$$('cmPlayer')) return stop(); poll(); localSeek(); }, 2000); }
     try { await loadYT(); } catch (e) { $$('cpFrame').innerHTML = '<div class="cm-load">تعذّر تحميل المشغّل. تأكد من الإنترنت.</div>'; return; }
-    PL.p = new YT.Player('cpFrame', { width: '100%', height: '100%', videoId: vid, playerVars: { playsinline: 1, rel: 0, cc_lang_pref: 'ar', cc_load_policy: 1, hl: 'ar', fs: 1, modestbranding: 1 }, events: { onReady: () => { PL.ready = true; if (room) poll(true); }, onStateChange: ev => { if (!PL.id || PL.sup > Date.now()) return; if (ev.data === 1 || ev.data === 2) push(); }, onError: () => { toast('هذا الفيديو لا يسمح بالتشغيل داخل التطبيق'); } } });
+    PL.p = new YT.Player('cpFrame', { width: '100%', height: '100%', videoId: vid, playerVars: { playsinline: 1, rel: 0, cc_lang_pref: 'ar', cc_load_policy: 1, hl: 'ar', fs: 1, modestbranding: 1 }, events: { onReady: () => { PL.ready = true; vs(); if (room) poll(true); }, onStateChange: ev => { if (!PL.id || PL.sup > Date.now()) return; if (ev.data === 1 || ev.data === 2) push(); }, onError: () => { toast('هذا الفيديو لا يسمح بالتشغيل داخل التطبيق'); } } });
   }
   function cur() { try { return PL.p.getCurrentTime() || 0; } catch (e) { return 0; } }
   function playing() { try { return PL.p.getPlayerState() === 1; } catch (e) { return false; } }

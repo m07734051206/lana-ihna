@@ -23,24 +23,34 @@
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && /^(https?:|\/\/|intent:|market:)/i.test(a.getAttribute('href') || '')) { e.preventDefault(); e.stopPropagation(); } }, true);
   try { window.open = () => null; } catch (e) { }
 
-  /* ---------- التكبير العرضي (مشترك مع السينما) ---------- */
-  async function landscape(box) {
-    if (!box) return;
-    if (box.classList.contains('ls-on')) { exitLs(box); return; }
-    box.classList.add('ls-on'); let native = false;
-    if (!box.querySelector('.ls-x')) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ls-x'; x.textContent = '✕ رجوع'; x.onclick = ev => { ev.stopPropagation(); exitLs(box); }; box.appendChild(x); }
-    try { if (box.requestFullscreen) await box.requestFullscreen(); } catch (e) { }
-    try { await screen.orientation.lock('landscape'); native = true; } catch (e) { }
-    if (!native && innerHeight > innerWidth) box.classList.add('ls-rot');
-    const onc = () => { if (!document.fullscreenElement && box.classList.contains('ls-on')) { exitLs(box); document.removeEventListener('fullscreenchange', onc); } };
-    document.addEventListener('fullscreenchange', onc);
+  /* ---------- التكبير العرضي + الدوران التلقائي (مشترك مع السينما) ---------- */
+  const mqL = matchMedia('(orientation: landscape)'), landscapeNow = () => mqL.matches || innerWidth > innerHeight;
+  function enterLs(box, forced) {
+    box.classList.add('ls-on');
+    if (!box.querySelector('.ls-x')) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ls-x'; x.textContent = '✕ رجوع'; x.onclick = ev => { ev.stopPropagation(); box.dataset.noauto = '1'; exitLs(box); }; box.appendChild(x); }
+    box.classList.toggle('ls-rot', !landscapeNow());
+    if (forced) { try { if (box.requestFullscreen && !document.fullscreenElement) box.requestFullscreen().catch(() => { }); } catch (e) { } try { screen.orientation.lock('landscape').then(() => { box.classList.remove('ls-rot'); }).catch(() => { }); } catch (e) { } }
   }
   function exitLs(box) {
     box.classList.remove('ls-on', 'ls-rot'); const lx = box.querySelector('.ls-x'); if (lx) lx.remove();
     try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { }
     try { screen.orientation.unlock(); } catch (e) { }
   }
-  window.fdLandscape = landscape;
+  function landscape(box) { if (!box) return; if (box.classList.contains('ls-on')) { box.dataset.noauto = '1'; exitLs(box); } else { box.dataset.noauto = ''; enterLs(box, true); } }
+  /* دوران الجهاز: أفقي → يكبّر تلقائياً، عمودي → يرجع */
+  function autoRotate(box) {
+    if (!box || box._ar) return; box._ar = true;
+    const on = () => {
+      if (!box.isConnected) { window.removeEventListener('resize', on); window.removeEventListener('orientationchange', on); return; }
+      setTimeout(() => {
+        if (landscapeNow()) { box.dataset.noauto = box.dataset.noauto === '1' && box._wasL ? '1' : ''; if (box.dataset.noauto !== '1') enterLs(box, false); else box.classList.remove('ls-rot'); box._wasL = true; }
+        else { box._wasL = false; box.dataset.noauto = ''; if (box.classList.contains('ls-on') && !box.classList.contains('ls-rot') && !document.fullscreenElement) exitLs(box); else if (box.classList.contains('ls-on') && box.classList.contains('ls-rot')) { /* تكبير يدوي على جهاز عمودي: يبقى */ } else if (box.classList.contains('ls-on')) exitLs(box); }
+      }, 120);
+    };
+    window.addEventListener('resize', on); window.addEventListener('orientationchange', on);
+    if (landscapeNow()) on();
+  }
+  window.fdLandscape = landscape; window.fdRotate = autoRotate;
 
   /* ---------- المصادر ---------- */
   const mkSrc = (name, url) => ({ name, url, buf: [], next: '', done: false, busy: false, err: '' });
@@ -136,7 +146,7 @@
   function viewer(it) {
     stopAuto(); const d = document.createElement('div'); d.id = 'fdViewer';
     d.innerHTML = `<div class="fv-bar"><button type="button" data-x aria-label="إغلاق">✕</button><b>${esc(it.ch)}</b><button type="button" data-ls aria-label="تكبير عرضي">⛶ عرضي</button></div><div class="fv-box" id="fvBox">${frame(it.vid, { mute: false })}</div><div class="fv-in"><h3>${esc(it.title)}</h3><small>${esc(it.ch)} · ${ago(it.t)}</small></div>`;
-    document.body.appendChild(d); document.body.classList.add('fd-open'); requestAnimationFrame(() => d.classList.add('on'));
+    document.body.appendChild(d); document.body.classList.add('fd-open'); requestAnimationFrame(() => d.classList.add('on')); autoRotate($$('fvBox'));
     d.addEventListener('click', e => { if (e.target.closest('[data-x]')) return closeViewer(); if (e.target.closest('[data-ls]')) return landscape($$('fvBox')); });
   }
   function closeViewer() { const d = $$('fdViewer'); if (!d) return; const b = $$('fvBox'); if (b) exitLs(b); d.remove(); document.body.classList.remove('fd-open'); }
