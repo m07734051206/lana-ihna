@@ -4,9 +4,9 @@
   const $$ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
-  const TABS = [['all', 'الكل'], ['comedy', '😂 كوميديا'], ['videos', '🎥 فيديوهات'], ['posts', '✍️ منشورات'], ['saved', '🔖 محفوظاتي']];
-  const IDEAS = ['مسلسلات كورية', 'مسلسلات تركية', 'أغاني عراقية', 'طبخ', 'مباريات', 'أنمي', 'مقالب'];
-  const S = { tab: ls.get('fd_tab', 'all'), q: '', auto: ls.get('fd_auto', '1') === '1', dub: ls.get('fd_dub', '1') === '1', saved: new Set(), likes: {}, seen: new Set(), src: {}, busy: false, gen: 0, vids: {} };
+  const TABS = [['friends', '👥 الأصدقاء'], ['videos', '🎥 فيديوهات'], ['news', '📰 أخبار'], ['series', '📺 مسلسلات'], ['comedy', '😂 كوميديا'], ['saved', '🔖 المحفوظات']];
+  const TIDEAS = { videos: ['أغاني عراقية', 'طبخ', 'مباريات', 'أنمي', 'مقالب', 'سيارات'], news: ['أخبار العراق', 'أخبار رياضة', 'أخبار تقنية', 'أخبار العالم', 'الطقس'], series: ['مسلسلات كورية', 'مسلسلات تركية', 'مسلسلات عراقية', 'مسلسلات رمضان', 'أنمي مدبلج'], comedy: ['مقالب', 'ستاند اب', 'كوميديا عراقية'], friends: [] };
+    const S = { tab: (t => ['friends', 'videos', 'news', 'series', 'comedy', 'saved'].includes(t) ? t : 'friends')(ls.get('fd_tab', 'friends')), q: '', auto: ls.get('fd_auto', '1') === '1', dub: ls.get('fd_dub', '1') === '1', saved: new Set(), likes: {}, seen: new Set(), src: {}, busy: false, gen: 0, vids: {} };
   try { S.likes = JSON.parse(ls.get('fd_likes', '{}')) || {}; } catch (e) { }
   const token = () => { try { return getToken(); } catch (e) { return ''; } };
   async function api(path, body) {
@@ -55,9 +55,11 @@
   /* ---------- المصادر ---------- */
   const mkSrc = (name, url) => ({ name, url, buf: [], next: '', done: false, busy: false, err: '' });
   function sources() {
-    if (S.q) return [mkSrc('search', n => `/api/feed?q=${encodeURIComponent(S.q)}&dub=${S.dub ? 1 : 0}&page=${encodeURIComponent(n)}`)];
-    const C = mkSrc('comedy', n => '/api/feed?mode=comedy&page=' + encodeURIComponent(n)), V = mkSrc('videos', n => '/api/feed?mode=videos&page=' + encodeURIComponent(n)), P = mkSrc('posts', n => '/api/posts?before=' + (n || ''));
-    return { all: [C, V, P], comedy: [C], videos: [V], posts: [P] }[S.tab] || [];
+    const P = mkSrc('posts', n => '/api/posts?before=' + (n || ''));
+    if (S.q) { const ql = S.q.toLowerCase(); P.filter = x => ((x.x || '') + ' ' + (x.name || '')).toLowerCase().includes(ql); return [P, mkSrc('search', n => `/api/feed?q=${encodeURIComponent(S.q)}&dub=${S.dub ? 1 : 0}&page=${encodeURIComponent(n)}`)]; }
+    const C = mkSrc('comedy', n => '/api/feed?mode=comedy&page=' + encodeURIComponent(n)), V = mkSrc('videos', n => '/api/feed?mode=videos&page=' + encodeURIComponent(n));
+    const N = mkSrc('news', n => `/api/feed?q=${encodeURIComponent('أخبار العراق اليوم عاجل')}&dub=0&page=${encodeURIComponent(n)}`), T = mkSrc('series', n => `/api/feed?q=${encodeURIComponent('مسلسلات عربية ومدبلجة جديدة حلقة كاملة')}&dub=1&page=${encodeURIComponent(n)}`);
+    return { friends: [P], videos: [V], news: [N], series: [T], comedy: [C] }[S.tab] || [];
   }
   function pull(src) {
     if (src.done) return Promise.resolve(); if (src.p) return src.p;
@@ -65,8 +67,8 @@
       const r = await api(src.url(src.next));
       if (!r.ok) { src.err = r.s === 429 ? 'quota' : 'net'; src.done = true; return; }
       if (r.j.notes && r.j.notes.video === 'no_key') { src.err = 'nokey'; src.done = true; return; }
-      const its = (r.j.items || []).filter(x => !S.seen.has(x.id));
-      src.buf.push(...its); src.next = r.j.next || ''; if (!src.next) src.done = true;
+      const its = (r.j.items || []).filter(x => !S.seen.has(x.id) && (!src.filter || src.filter(x)));
+      src.buf.push(...its); src.next = r.j.next || ''; if (!src.next) src.done = true; else if (!its.length && src.filter) { src.skip = (src.skip || 0) + 1; if (src.skip > 6) src.done = true; }
     })().finally(() => { src.p = null; });
     return src.p;
   }
@@ -95,19 +97,20 @@
     if (e === 'nokey') return 'الفيديوهات تحتاج مفتاح YT_KEY في إعدادات الـ Worker.';
     if (e === 'quota') return 'انتهت حصة يوتيوب اليومية. جرّب غداً أو شاهد المنشورات.';
     if (e === 'net') return 'تعذّر الاتصال. تأكد من الإنترنت ثم حدّث.';
-    return S.q ? 'لا توجد نتائج لهذا البحث. جرّب كلمات أخرى.' : S.tab === 'posts' ? 'لا منشورات بعد. كن أول من ينشر ✍️' : 'لا توجد مواد حالياً. حدّث بعد قليل.';
+    return S.q ? 'لا توجد نتائج لهذا البحث. جرّب كلمات أخرى.' : S.tab === 'friends' ? 'لا منشورات بعد. انشر شيئاً أو أضف أصدقاء 👥' : 'لا توجد مواد حالياً. حدّث بعد قليل.';
   }
   const mio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) fill(6); }, { rootMargin: '900px' });
 
   /* ---------- الرسم ---------- */
   function paintHead() {
     const h = $$('fdHead'); if (!h) return;
-    const qs = S.q ? `<div class="fd-sub"><span>نتائج «${esc(S.q)}»</span><button type="button" data-fd="dub" class="${S.dub ? 'on' : ''}">🗣 معرّب</button><button type="button" data-fd="clr">✕ مسح</button></div>` : '';
-    h.innerHTML = `<div class="fd-hd"><h3>الخلاصة</h3><span><button type="button" class="fd-auto${S.auto ? ' on' : ''}" data-fd="auto">${S.auto ? '▶ تلقائي' : '⏸ يدوي'}</button><button type="button" class="fd-ref" data-fd="ref" aria-label="تحديث">⟳</button></span></div>
-    <form class="fd-sr" id="fdForm"><input id="fdQ" type="search" enterkeyhint="search" placeholder="ابحث عن أي شي… مسلسلات، أغاني، مقاطع" value="${esc(S.q)}" autocomplete="off"><button type="submit" aria-label="بحث">🔎</button></form>
-    ${S.q ? qs : `<div class="fd-chips">${TABS.map(c => `<button type="button" data-fc="${c[0]}" class="${S.tab === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}</div>${S.tab === 'all' || S.tab === 'comedy' || S.tab === 'videos' ? '<div class="fd-idea">' + IDEAS.map(i => `<button type="button" data-idea="${esc(i)}">${esc(i)}</button>`).join('') + '</div>' : ''}`}
-    ${!S.q && (S.tab === 'all' || S.tab === 'posts') ? '<button type="button" class="fd-comp" data-fd="new"><span class="fd-cav" id="fdCav"></span><span>شارك شيئاً مع أصدقائك…</span><i>✍️</i></button>' : ''}`;
+    const ideas = S.q ? '' : (TIDEAS[S.tab] || []).length ? '<div class="fd-idea">' + TIDEAS[S.tab].map(i => `<button type="button" data-idea="${esc(i)}">${esc(i)}</button>`).join('') + '</div>' : '';
+    const sub = S.q ? `<div class="fd-sub"><span>نتائج «${esc(S.q)}»</span><button type="button" data-fd="dub" class="${S.dub ? 'on' : ''}">🗣 معرّب</button><button type="button" data-fd="clr">✕ مسح</button></div>` : `<div class="fd-chips">${TABS.map(c => `<button type="button" data-fc="${c[0]}" class="${!S.q && S.tab === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}</div>`;
+    h.innerHTML = `<div class="fd-stick"><form class="fd-sr" id="fdForm"><input id="fdQ" type="search" enterkeyhint="search" placeholder="ابحث عن صديق، منشور، مسلسل، فيديو…" value="${esc(S.q)}" autocomplete="off"><button type="submit" aria-label="بحث">بحث</button></form>${sub}</div>
+    ${!S.q && S.tab === 'friends' ? '<div class="st-bar hm" id="hmStories"></div>' : ''}${ideas}
+    ${!S.q && S.tab === 'friends' ? '<button type="button" class="fd-comp" data-fd="new"><span class="fd-cav" id="fdCav"></span><span>بماذا تفكر؟ شارك أصدقاءك…</span><i>✍️</i></button>' : ''}`;
     const cv = $$('fdCav'); try { if (cv && window.people && people.me) cv.innerHTML = people.avatar(people.me().id, 'pav'); } catch (e) { }
+    try { window.friends && friends.paintStories && friends.paintStories(); } catch (e) { }
   }
   function foot(it) {
     const sv = S.saved.has(it.id);
@@ -118,7 +121,7 @@
   function card(it) {
     if (it.k === 'v') return `<article class="fd-c fd-v" data-id="${it.id}"><div class="fd-top"><span class="fd-cav">${esc((it.ch || '▶').trim().charAt(0))}</span><span class="fd-nm"><b>${esc(it.ch)}</b><small>${ago(it.t)}</small></span></div><h4>${esc(it.title)}</h4><div class="fd-media" data-open="${it.id}"><img loading="lazy" src="${esc(it.thumb)}" alt=""><i class="fd-pl">▶</i><em class="fd-dur">${dur(it.d)}</em><em class="fd-mute">🔇</em></div>${foot(it)}</article>`;
     let av = ''; try { av = window.people && people.avatar ? people.avatar(it.uid, 'pav') : ''; } catch (e) { }
-    return `<article class="fd-c fd-p" data-id="${it.id}"><div class="fd-top"><span class="fd-cav">${av || esc((it.name || '؟').charAt(0))}</span><span class="fd-nm"><b>${esc(it.name)}</b><small>${ago(it.t)} · ✍️ منشور</small></span></div>${it.x ? `<p class="fd-tx">${esc(it.x)}</p>` : ''}${it.img ? `<img class="fd-pimg" loading="lazy" src="${esc(it.img)}" alt="" data-zoom="1">` : ''}${foot(it)}</article>`;
+    return `<article class="fd-c fd-p" data-id="${it.id}"><div class="fd-top"><span class="fd-cav">${av || esc((it.name || '؟').charAt(0))}</span><span class="fd-nm"><b>${esc(it.name)}</b><small>${ago(it.t)}${it.fl ? ' · ' + esc(it.fl) : ' · ✍️ منشور'}</small></span></div>${it.x ? `<p class="fd-tx${it.bg && !it.img ? ' pbg b' + it.bg : ''}">${esc(it.x)}</p>` : ''}${it.img ? `<img class="fd-pimg" loading="lazy" src="${esc(it.img)}" alt="" data-zoom="1">` : ''}${foot(it)}</article>`;
   }
 
   /* ---------- تشغيل تلقائي صامت عند المرور ---------- */
@@ -160,17 +163,31 @@
       im.onerror = () => res(''); im.src = u;
     });
   }
+  const PBG = ['', 'linear-gradient(135deg,#ff8fb8,#8a5cff)', 'linear-gradient(135deg,#ffb066,#ff5f8f)', 'linear-gradient(135deg,#4fd1c5,#4a6cf7)', 'linear-gradient(135deg,#1f1147,#6d3cff)', 'linear-gradient(135deg,#f6d365,#fda085)', 'linear-gradient(135deg,#0f2027,#2c5364)', 'linear-gradient(135deg,#7be08f,#2fb4a5)'];
+  const FEEL = ['😊 سعيد', '😍 مغرم', '😎 رايق', '🤩 متحمس', '🥳 أحتفل', '😴 تعبان', '🤔 أفكر', '😢 حزين'];
   function newPost() {
-    let img = '';
-    sheet(`<h3>✍️ منشور جديد</h3><small class="muted">يراه أصدقاؤك فقط.</small><textarea id="npTx" maxlength="1000" rows="5" placeholder="اكتب شيئاً…"></textarea><img id="npImg" class="fd-pimg" style="display:none" alt=""><div class="fd-np"><button type="button" class="btn ghost sm" id="npPick">🖼 صورة</button><input type="file" id="npFile" accept="image/*" hidden><button type="button" class="btn" id="npGo">نشر</button></div>`, d => {
+    let img = '', bg = 0, fl = ''; const me = (window.people && people.me && people.me()) || {};
+    sheet(`<div class="np-h"><span class="np-av">${(() => { try { return people.avatar(me.id, 'pav'); } catch (e) { return ''; } })()}</span><span><b>${esc(me.name || '')}</b><small>👥 يراه أصدقاؤك فقط</small></span><button type="button" class="np-x" data-npx aria-label="إغلاق">✕</button></div>
+      <div class="np-box" id="npBox"><textarea id="npTx" maxlength="1000" rows="4" placeholder="بماذا تفكر؟"></textarea></div><img id="npImg" class="fd-pimg" style="display:none" alt="">
+      <div class="np-meta"><span id="npCnt">0/1000</span><span id="npFl"></span></div>
+      <div class="np-bgs" id="npBgs">${PBG.map((g, i) => `<button type="button" data-bg="${i}" class="${i ? '' : 'on'}" style="${g ? 'background:' + g : ''}">${i ? '' : 'Aa'}</button>`).join('')}</div>
+      <div class="pf-chs" id="npFeel">${FEEL.map(f => `<button type="button" data-fl="${esc(f)}">${f}</button>`).join('')}</div>
+      <div class="fd-np"><button type="button" class="btn ghost sm" id="npPick">🖼 صورة</button><button type="button" class="btn ghost sm" id="npRm" style="display:none">✕ إزالة الصورة</button><input type="file" id="npFile" accept="image/*" hidden><button type="button" class="btn" id="npGo">نشر</button></div>`, d => {
+      const box = $$('npBox'), tx = $$('npTx'); const paintBg = () => { box.style.background = bg && !img ? PBG[bg] : ''; box.classList.toggle('pbg', !!bg && !img); };
+      tx.oninput = () => { $$('npCnt').textContent = tx.value.length + '/1000'; tx.style.height = 'auto'; tx.style.height = Math.min(220, tx.scrollHeight) + 'px'; };
+      d.querySelector('[data-npx]').onclick = () => d.remove();
+      $$('npBgs').onclick = e => { const b = e.target.closest('[data-bg]'); if (!b) return; bg = +b.dataset.bg; $$('npBgs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paintBg(); };
+      $$('npFeel').onclick = e => { const b = e.target.closest('[data-fl]'); if (!b) return; fl = fl === b.dataset.fl ? '' : b.dataset.fl; $$('npFeel').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.fl === fl)); $$('npFl').textContent = fl ? 'يشعر ' + fl : ''; };
       $$('npPick').onclick = () => $$('npFile').click();
-      $$('npFile').onchange = async () => { const f = $$('npFile').files[0]; if (!f) return; const o = await compress(f); if (!o) return toast_('تعذّر استخدام الصورة'); img = o; const el = $$('npImg'); el.src = o; el.style.display = 'block'; };
+      $$('npRm').onclick = () => { img = ''; $$('npImg').style.display = 'none'; $$('npRm').style.display = 'none'; paintBg(); };
+      $$('npFile').onchange = async () => { const f = $$('npFile').files[0]; if (!f) return; const o = await compress(f); if (!o) return toast_('تعذّر استخدام الصورة'); img = o; const el = $$('npImg'); el.src = o; el.style.display = 'block'; $$('npRm').style.display = ''; paintBg(); };
       $$('npGo').onclick = async () => {
-        const x = $$('npTx').value.trim(); if (!x && !img) return toast_('اكتب شيئاً أو أضف صورة'); $$('npGo').disabled = true;
-        const r = await api('/api/posts', { act: 'create', x, img }); if (!r.ok) { $$('npGo').disabled = false; return toast_('تعذّر النشر'); }
+        const x = tx.value.trim(); if (!x && !img) return toast_('اكتب شيئاً أو أضف صورة'); $$('npGo').disabled = true;
+        const r = await api('/api/posts', { act: 'create', x, img, bg: img ? 0 : bg, fl: fl ? 'يشعر ' + fl : '' }); if (!r.ok) { $$('npGo').disabled = false; return toast_('تعذّر النشر'); }
         d.remove(); toast_('تم النشر ✅'); S.seen.add(r.j.item.id); S.vids[r.j.item.id] = r.j.item;
-        if (!S.q && (S.tab === 'all' || S.tab === 'posts')) { const list = $$('fdList'); if (list) { const e0 = list.querySelector('.fd-empty'); if (e0) e0.remove(); list.insertAdjacentHTML('afterbegin', card(r.j.item)); } }
+        if (!S.q && S.tab === 'friends') { const list = $$('fdList'); if (list) { const e0 = list.querySelector('.fd-empty'); if (e0) e0.remove(); list.insertAdjacentHTML('afterbegin', card(r.j.item)); } }
       };
+      setTimeout(() => tx.focus(), 250);
     });
   }
   async function comments(id) {
@@ -197,6 +214,19 @@
     document.querySelectorAll(`[data-plk="${id}"]`).forEach(b => { b.classList.toggle('on', r.j.me); b.innerHTML = (r.j.me ? '❤️' : '🤍') + ' <b>' + (r.j.lk || '') + '</b>'; });
   }
 
+  /* ---------- البحث عن أشخاص ---------- */
+  let spGen = 0;
+  async function searchPeople() {
+    const box = $$('fdPeople'); if (!box) return; const g = ++spGen; const q = S.q.replace(/^@/, '').trim();
+    if (!q) { box.innerHTML = ''; return; }
+    const fl = ((window.friends && friends.list()) || []).filter(f => (f.name || '').toLowerCase().includes(q.toLowerCase()) || (f.login || '').toLowerCase().includes(q.toLowerCase()));
+    const row = (u, tag) => `<button type="button" class="fd-ppl" data-fprof="${u.id}"><span class="fd-cav">${(() => { try { return people.avatar(u.id, 'pav', u); } catch (e) { return ''; } })()}</span><span class="fd-nm"><b>${esc(u.name)}</b><small>@${esc(u.login || '')}</small></span><em>${tag}</em></button>`;
+    const draw = rest => { if (g !== spGen) return; const seen = new Set(fl.map(f => f.id)); const more = (rest || []).filter(u => !seen.has(u.id)); const all = fl.map(f => row(f, '✓ صديق')).concat(more.map(u => row(u, u.rel === 'out' ? 'تم الإرسال' : u.rel === 'in' ? 'طلب وارد' : '➕ إضافة'))); box.innerHTML = all.length ? `<div class="fd-pplh">👤 الأشخاص</div>${all.join('')}` : ''; };
+    draw([]);
+    if (q.length >= 2) { const r = await api('/api/users/search?q=' + encodeURIComponent(q)); if (r.ok && r.j && r.j.users) draw(r.j.users); }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-fprof]'); if (b && window.fprof) fprof.open(b.dataset.fprof); });
+
   /* ---------- التحميل ---------- */
   async function reload() {
     stopAuto(); S.gen++; S.busy = false; S.seen = new Set(); S.vids = {}; rr = 0; paintHead();
@@ -207,13 +237,14 @@
       its.forEach(it => { S.seen.add(it.id); S.vids[it.id] = it; S.saved.add(it.id); list.insertAdjacentHTML('beforeend', card(it)); });
       list.querySelectorAll('.fd-v').forEach(c => { c.dataset.w = 1; vio.observe(c); }); return;
     }
-    list.innerHTML = '<div class="fd-sk"></div><div class="fd-sk"></div>'; S.src = { list: sources() };
+    searchPeople(); list.innerHTML = '<div class="fd-sk"></div><div class="fd-sk"></div>'; S.src = { list: sources() };
     list.innerHTML = ''; await fill(6);
   }
 
   /* ---------- الأحداث ---------- */
   document.addEventListener('submit', e => { if (e.target.id === 'fdForm') { e.preventDefault(); const q = ($$('fdQ').value || '').trim(); S.q = q.slice(0, 80); reload(); } });
   document.addEventListener('click', e => {
+    const sc = e.target.closest('#hmStories [data-story]'); if (sc && window.friends) { sc.dataset.story === 'add' ? friends.addStory() : friends.openStory(sc.dataset.story); return; }
     const fc = e.target.closest('[data-fc]'); if (fc) { S.tab = fc.dataset.fc; ls.set('fd_tab', S.tab); S.q = ''; reload(); return; }
     const id_ = e.target.closest('[data-idea]'); if (id_) { S.q = id_.dataset.idea; reload(); return; }
     const fd = e.target.closest('[data-fd]');
@@ -231,10 +262,10 @@
 
   /* ---------- تهيئة ---------- */
   const box = $$('feedBox'); if (!box) return;
-  box.innerHTML = '<div id="fdHead"></div><div id="fdList"></div>'; paintHead();
-  let first = true, last = 0; const home = $$('v-home');
+  box.innerHTML = '<div id="fdHead"></div><div id="fdPeople"></div><div id="fdList"></div>'; paintHead();
+  let first = true, last = 0, lastSt = 0; const home = $$('v-home');
   async function init() { const r = await api('/api/saved'); (r.j.items || []).forEach(x => S.saved.add(x.id)); reload(); last = Date.now(); }
-  function tick() { if (!home.classList.contains('on')) { stopAuto(); return; } if (!document.body.classList.contains('in')) return; if (first) { first = false; init(); } }
+  function tick() { if (!home.classList.contains('on')) { stopAuto(); return; } if (!document.body.classList.contains('in')) return; if (first) { first = false; init(); } if (Date.now() - lastSt > 45000) { lastSt = Date.now(); try { window.friends && friends.loadStories(); } catch (e) { } } }
   setInterval(tick, 1200);
   window.feed = { reload, stop: stopAuto };
 })();

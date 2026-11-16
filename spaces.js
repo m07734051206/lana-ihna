@@ -44,5 +44,5 @@
     show();
   }
   document.addEventListener('click', e => { const sh = e.target.closest('[data-share]'); if (sh) { shareSheet(sh.dataset.share); return; } const sp = e.target.closest('[data-space]'); if (sp) view(sp.dataset.space); });
-  window.spaces = { load, paint };
+  window.spaces = { load, paint, shareSheet };
 })();

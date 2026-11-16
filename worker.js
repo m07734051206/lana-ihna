@@ -129,7 +129,7 @@ async function notify(env, uid, n, pushKind) {
   await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home' });
 }
 const TOUCH = { heart: ['💓', 'لمسك', 'touch'], kiss: ['😘', 'أرسل لك قبلة', 'touch'], miss: ['🥺', 'اشتاق لك', 'touch'], morning: ['☀️', 'يقول لك صباح الخير', 'touch'], think: ['💭', 'يفكر فيك الآن', 'ping'] };
-const miniProf = async (env, id, withPhoto) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { birth: a.birth || '', wloc: p.wloc || null } : {}) }; };
+const miniProf = async (env, id, withPhoto) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, status: p.status || '', age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { birth: a.birth || '', wloc: p.wloc || null } : {}) }; };
 
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), {
   status,
@@ -247,7 +247,7 @@ async function getProfile(env, uid) {
   const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind('usr_' + uid).first();
   let p = {}; try { p = r ? JSON.parse(r.v) : {}; } catch (e) {}
   const a = (await getAcc(env, uid)) || { id: uid, name: uid, login: uid };
-  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
+  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
 }
 async function putProfile(env, uid, p) {
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u')
@@ -419,7 +419,10 @@ export default {
         const uid = uidOf(request), cur = await getProfile(env, uid), n = { ...cur };
         const str = (x, max) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
         if ('name' in b) { n.name = str(b.name, 24) || cur.name; }
-        if ('bio' in b) n.bio = str(b.bio, 120);
+        if ('bio' in b) n.bio = str(b.bio, 160);
+        if ('status' in b) n.status = str(b.status, 40);
+        if ('cg' in b) n.cg = Math.max(0, Math.min(9, parseInt(b.cg, 10) || 0));
+        if ('cover' in b) { if (b.cover === '') await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('usr_cv_' + uid).run(); else if (typeof b.cover === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.cover) && b.cover.length <= 230000) await kvPut(env, 'usr_cv_' + uid, { img: b.cover, t: Date.now() }); else return json({ error: 'bad_cover' }, 400); }
         if ('gender' in b) n.gender = ['f', 'm'].includes(b.gender) ? b.gender : '';
         if ('birth' in b) { if (!validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); const ac = await getAcc(env, uid); ac.birth = String(b.birth); await saveAcc(env, ac); }
         else if ('age' in b) { const a = Math.floor(Number(b.age)); n.age = a >= 10 && a <= 100 ? a : 0; }
@@ -436,6 +439,19 @@ export default {
         return json({ ok: true, me: await getProfile(env, uid) });
       }
 
+      if (p === '/api/profile/view' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const me = uidOf(request), id = String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+        if (!id) return json({ error: 'bad_request' }, 400);
+        const rel = id === me ? 'self' : await relOf(env, me, id);
+        if (rel === 'blocked') return json({ error: 'not_found' }, 404);
+        const pf = await getProfile(env, id), cv = await kvGet(env, 'usr_cv_' + id, null);
+        const full = rel === 'self' || rel === 'ok';
+        const posts = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + id + '\\_%').first()).c || 0;
+        const fr = (await frRows(env, id)).filter(r => r.st === 'ok').length;
+        const st = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\' AND k > ?").bind('st\\_' + id + '\\_%', 'st_' + id + '_' + String(Date.now() - 864e5).padStart(13, '0')).first()).c || 0;
+        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo }, cover: full && cv ? cv.img : '', stats: full ? { posts, friends: fr, story: st > 0 } : null, now: Date.now() });
+      }
       if (p === '/api/msg' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request, 620000); } catch { return json({ error: 'bad_request' }, 400); }
@@ -639,10 +655,10 @@ export default {
       /* ---------- منشورات الأصدقاء ---------- */
       const postVisible = async (me, id) => { const au = String(id).split('_')[1]; return au === me || (await relOf(env, me, au)) === 'ok'; };
       const friendIds = async me => { const o = [me]; for (const f of await frRows(env, me)) if (f.st === 'ok') o.push(other(f, me)); return o; };
-      const postOut = async (po, key, me, names) => { const au = key.split('_')[1]; if (!names[au]) { const m = await miniProf(env, au, false); names[au] = { name: m.name, gender: m.gender }; } return { k: 'p', id: key, uid: au, name: names[au].name, x: po.x || '', img: po.img || '', t: po.t, lk: (po.lk || []).length, me: (po.lk || []).includes(me), cm: (po.cm || []).length, mine: au === me }; };
+      const postOut = async (po, key, me, names) => { const au = key.split('_')[1]; if (!names[au]) { const m = await miniProf(env, au, false); names[au] = { name: m.name, gender: m.gender }; } return { k: 'p', id: key, uid: au, name: names[au].name, x: po.x || '', img: po.img || '', fl: po.fl || '', bg: po.bg || 0, t: po.t, lk: (po.lk || []).length, me: (po.lk || []).includes(me), cm: (po.cm || []).length, mine: au === me }; };
       if (p === '/api/posts' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
-        const me = uidOf(request), before = Number(url.searchParams.get('before')) || Date.now() + 1, ids = await friendIds(me), keys = [];
+        const me = uidOf(request), before = Number(url.searchParams.get('before')) || Date.now() + 1; let ids = await friendIds(me); const onlyU = String(url.searchParams.get('uid') || '').replace(/[^a-z0-9]/gi, ''); if (onlyU) { if (!ids.includes(onlyU)) return json({ items: [], next: 0 }); ids = [onlyU]; } const keys = [];
         for (const id of ids) { const rs = await env.DB.prepare("SELECT k FROM kv WHERE k LIKE ? ESCAPE '\\' ORDER BY k DESC LIMIT 12").bind('po\\_' + id + '\\_%').all(); for (const r of rs.results) keys.push(r.k); }
         const L = [], names = {};
         for (const k of keys) { const po = await kvGet(env, k, null); if (po && po.t < before) L.push([k, po]); }
@@ -655,10 +671,10 @@ export default {
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
         const me = uidOf(request), act = String(b.act || ''), id = String(b.id || '');
         if (act === 'create') {
-          const x = String(b.x || '').trim().slice(0, 1000), img = String(b.img || '');
+          const x = String(b.x || '').trim().slice(0, 1000), img = String(b.img || ''), fl = String(b.fl || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 30), pbg = Math.max(0, Math.min(7, parseInt(b.bg, 10) || 0));
           if (!x && !img) return json({ error: 'empty' }, 400);
           if (img && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 420000)) return json({ error: 'bad_image' }, 400);
-          const key = 'po_' + me + '_' + String(Date.now()).padStart(13, '0') + '_' + randHex(2), po = { x, img, t: Date.now(), lk: [], cm: [] };
+          const key = 'po_' + me + '_' + String(Date.now()).padStart(13, '0') + '_' + randHex(2), po = { x, img, t: Date.now(), lk: [], cm: [], fl, bg: img ? 0 : pbg };
           await kvPut(env, key, po); return json({ ok: true, item: await postOut(po, key, me, {}) });
         }
         if (!/^po_[a-z0-9]+_\d{13}_[0-9a-f]{4}$/.test(id)) return json({ error: 'bad_request' }, 400);
@@ -825,7 +841,7 @@ export default {
         if (!(await authed(request, env))) return deny(request);
         const me = uidOf(request), t = Date.now(), ids = [me, ...(await frRows(env, me)).filter(r => r.st === 'ok').map(r => r.a === me ? r.b : r.a)];
         const out = [];
-        for (const id of ids) { const rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE ? ESCAPE '\\' ORDER BY k DESC LIMIT 12").bind('st\\_' + id + '\\_%').all(); const l = []; for (const r of rs.results) { try { const s = JSON.parse(r.v); if (t - s.t < 864e5) l.push(s); } catch (e) { } } if (l.length) { const pf = await getProfile(env, id); out.push({ id, name: pf.name, items: l.reverse() }); } }
+        for (const id of ids) { const rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE ? ESCAPE '\\' ORDER BY k DESC LIMIT 12").bind('st\\_' + id + '\\_%').all(); const l = []; for (const r of rs.results) { try { const s = JSON.parse(r.v); if (t - s.t < 864e5) l.push(s); } catch (e) { } } if (l.length) { const pf = await getProfile(env, id); const names = {}; const nm = async u => names[u] || (names[u] = (await getProfile(env, u)).name); const items = []; for (const s of l.reverse()) { const o = { id: s.id, t: s.t, text: s.text, img: s.img, bg: s.bg }; const rx = s.rx || {}; o.me = rx[me] || ''; o.rc = Object.keys(rx).length; if (id === me) { o.vw = []; for (const u of (s.vw || []).slice(0, 40)) o.vw.push({ id: u, name: await nm(u), e: rx[u] || '' }); o.rp = []; for (const r of (s.rp || []).slice(-20)) o.rp.push({ name: await nm(r.u), x: r.x, t: r.t }); } items.push(o); } out.push({ id, name: pf.name, items }); } }
         return json({ users: out, now: t });
       }
       if (p === '/api/stories' && request.method === 'POST') {
@@ -833,6 +849,15 @@ export default {
         let b; try { b = await readBody(request, 300000); } catch { return json({ error: 'bad_request' }, 400); }
         const me = uidOf(request), t = Date.now();
         if (b.del) { await env.DB.prepare("DELETE FROM kv WHERE k = ? AND k LIKE ? ESCAPE '\\'").bind(String(b.del), 'st\\_' + me + '\\_%').run(); return json({ ok: true }); }
+        if (b.react || b.view || b.reply) {
+          const sid = String(b.react || b.view || b.reply); if (!/^st_[a-z0-9]+_\d{13}$/.test(sid)) return json({ error: 'bad_request' }, 400);
+          const owner = sid.split('_')[1]; if (owner !== me && (await relOf(env, me, owner)) !== 'ok') return json({ error: 'forbidden' }, 403);
+          const s = await kvGet(env, sid, null); if (!s) return json({ error: 'gone' }, 404); const mp = await getProfile(env, me);
+          if (b.view) { if (owner === me) return json({ ok: true }); s.vw = s.vw || []; if (!s.vw.includes(me)) { s.vw.push(me); if (s.vw.length > 200) s.vw.shift(); await kvPut(env, sid, s); } return json({ ok: true }); }
+          if (b.react) { const e = String(b.e || '').slice(0, 8); s.rx = s.rx || {}; if (!e || s.rx[me] === e) delete s.rx[me]; else { s.rx[me] = e; if (owner !== me) await bg(notify(env, owner, { k: 'post', from: me, title: mp.name, body: 'تفاعل مع قصتك ' + e, go: 'friends' }, 'friend')); } await kvPut(env, sid, s); return json({ ok: true, e: s.rx[me] || '' }); }
+          const x = String(b.x || '').trim().slice(0, 200); if (!x) return json({ error: 'empty' }, 400); s.rp = s.rp || []; s.rp.push({ u: me, x, t: Date.now() }); s.rp = s.rp.slice(-30); await kvPut(env, sid, s);
+          if (owner !== me) await bg(notify(env, owner, { k: 'post', from: me, title: mp.name, body: 'ردّ على قصتك: ' + x.slice(0, 60), go: 'friends' }, 'friend')); return json({ ok: true });
+        }
         const text = String(b.text || '').trim().slice(0, 240); let img = '';
         if (b.img) { if (typeof b.img === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img) && b.img.length <= 200000) img = b.img; else return json({ error: 'bad_photo' }, 400); }
         if (!text && !img) return json({ error: 'empty' }, 400);
@@ -978,7 +1003,7 @@ export default {
         if (p === '/api/admin/users' && request.method === 'GET') {
           const q = (url.searchParams.get('q') || '').trim().toLowerCase(), st = url.searchParams.get('status') || '';
           let all = await listAccs(env);
-          const prs = {}; (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'usr\\_%' ESCAPE '\\'").all()).results.forEach(r => { try { prs[r.k.slice(4)] = JSON.parse(r.v); } catch (e) { } });
+          const prs = {}; (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_cv\\_%' ESCAPE '\\'").all()).results.forEach(r => { try { prs[r.k.slice(4)] = JSON.parse(r.v); } catch (e) { } });
           const pr = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'pres\\_%' ESCAPE '\\'").all(), pres = {};
           for (const r of pr.results) pres[r.k.slice(5)] = Number(r.v) || 0;
           all = all.map(a => { const x = pubAcc(a), pf = prs[a.id] || {}; return { ...x, name: pf.name || a.name, bio: pf.bio || '', gender: pf.gender || '', hasPhoto: !!pf.photo, age: ageOf(a.birth), seen: pres[a.id] || 0 }; });
@@ -1062,7 +1087,7 @@ export default {
             await revoke(a.id);
             for (const x of all) if (x.partner === a.id) { x.partner = ''; await saveAcc(env, x); }
             await env.DB.prepare("DELETE FROM kv WHERE k = ? OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\' OR k = ? OR k LIKE ? ESCAPE '\\' OR k LIKE ? ESCAPE '\\'").bind('acc_' + a.id, 'usr_' + a.id, 'sub\\_' + a.id + '\\_%', 'ns\\_' + a.id + '\\_%', '%\\_' + a.id, 'fr\\_' + a.id + '\\_%', 'bl\\_' + a.id + '\\_%', 'nt_' + a.id, 'st\\_' + a.id + '\\_%', 'sh\\_' + a.id + '\\_%').run();
-            await env.DB.prepare("DELETE FROM kv WHERE k LIKE ? ESCAPE '\\' OR k = ?").bind('po\\_' + a.id + '\\_%', 'sv_' + a.id).run();
+            await env.DB.prepare("DELETE FROM kv WHERE k LIKE ? ESCAPE '\\' OR k = ? OR k = ?").bind('po\\_' + a.id + '\\_%', 'sv_' + a.id, 'usr_cv_' + a.id).run();
             await logAct(env, me.login, 'حذف حساب ' + a.login);
             return json({ ok: true, deleted: true });
           } else return json({ error: 'bad_request' }, 400);

@@ -104,37 +104,42 @@
     closeModal(); const old = $$('cmPlayer'); if (old) old.remove(); stop();
     PL.id = room || ''; PL.vid = vid; PL.chatN = 0;
     const d = document.createElement('div'); d.id = 'cmPlayer';
-    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b><button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div></div><div class="cp-vol"><button type="button" id="cpMute" aria-label="كتم">🔊</button><input type="range" id="cpVol" min="0" max="100" value="100" aria-label="مستوى الصوت"></div>
+    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b><button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div><div class="cp-vol2"><button type="button" id="cpMute2">🔊</button><input type="range" id="cpVol2" min="0" max="100" value="100" aria-label="مستوى الصوت"></div><button type="button" class="cp-go" id="cpGo" style="display:none">▶ اضغط للتشغيل</button></div><div class="cp-vol"><button type="button" id="cpMute" aria-label="كتم">🔊</button><input type="range" id="cpVol" min="0" max="100" value="100" aria-label="مستوى الصوت"></div>
       ${room ? '<div class="cp-who" id="cpWho"></div><div class="cp-chat"><div class="cp-log" id="cpLog"></div><form id="cpForm"><input id="cpIn" placeholder="اكتب للمشاهدين…" autocomplete="off" maxlength="300"><button type="submit">➤</button></form></div>' : '<small class="cp-hint">الترجمة العربية تظهر تلقائياً إن كانت متوفرة، ويمكنك تغييرها من ⚙️ داخل المشغّل.</small>'}`;
     document.body.appendChild(d); document.body.classList.add('cm-playing');
     $$('cpBack').onclick = leave; $$('cpLs').onclick = () => window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box')); window.fdRotate && fdRotate(document.querySelector('#cmPlayer .cp-box'));
-    const vs = () => { try { if (!PL.p || !PL.p.setVolume) return; const v = +$$('cpVol').value; PL.p.setVolume(v); v === 0 ? PL.p.mute() : PL.p.unMute(); $$('cpMute').textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊'; } catch (e) { } };
-    $$('cpVol').oninput = vs; $$('cpMute').onclick = () => { const r = $$('cpVol'); r.value = +r.value === 0 ? 70 : 0; vs(); };
+    const vs = src => { try { const a = $$('cpVol'), b = $$('cpVol2'); if (src) { a.value = b.value = src.value; } const v = +a.value; if (!PL.p || !PL.p.setVolume) return; PL.p.setVolume(v); v === 0 ? PL.p.mute() : PL.p.unMute(); const ic = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊'; $$('cpMute').textContent = ic; $$('cpMute2').textContent = ic; } catch (e) { } };
+    $$('cpVol').oninput = () => vs($$('cpVol')); $$('cpVol2').oninput = () => vs($$('cpVol2'));
+    const tgl = () => { const r = $$('cpVol'); r.value = +r.value === 0 ? 70 : 0; vs(r); }; $$('cpMute').onclick = tgl; $$('cpMute2').onclick = tgl;
+    $$('cpGo').onclick = () => { try { PL.sup = Date.now() + 2500; PL.p.playVideo(); } catch (e) { } $$('cpGo').style.display = 'none'; poll(true); };
     if (room) { $$('cpInv').onclick = invite; $$('cpForm').onsubmit = async e => { e.preventDefault(); const x = $$('cpIn').value.trim(); if (!x) return; $$('cpIn').value = ''; await api('/api/cinema/room', { act: 'say', id: PL.id, x }); poll(); }; }
-    if (room) { poll(); PL.tm = setInterval(() => { if (!$$('cmPlayer')) return stop(); poll(); localSeek(); }, 2000); }
+    if (room) { poll(); PL.tm = setInterval(() => { if (!$$('cmPlayer')) return stop(); poll(); localSeek(); }, 1000); }
     try { await loadYT(); } catch (e) { $$('cpFrame').innerHTML = '<div class="cm-load">تعذّر تحميل المشغّل. تأكد من الإنترنت.</div>'; return; }
-    PL.p = new YT.Player('cpFrame', { width: '100%', height: '100%', videoId: vid, playerVars: { playsinline: 1, rel: 0, cc_lang_pref: 'ar', cc_load_policy: 1, hl: 'ar', fs: 1, modestbranding: 1 }, events: { onReady: () => { PL.ready = true; vs(); if (room) poll(true); }, onStateChange: ev => { if (!PL.id || PL.sup > Date.now()) return; if (ev.data === 1 || ev.data === 2) push(); }, onError: () => { toast('هذا الفيديو لا يسمح بالتشغيل داخل التطبيق'); } } });
+    if (room) PL.sup = Date.now() + 4000; PL.want = false;
+    PL.p = new YT.Player('cpFrame', { width: '100%', height: '100%', videoId: vid, playerVars: { playsinline: 1, autoplay: 1, rel: 0, cc_lang_pref: 'ar', cc_load_policy: 1, hl: 'ar', fs: 1, modestbranding: 1 }, events: { onReady: () => { PL.ready = true; vs(); if (room) { poll(true); setTimeout(chkPlay, 2500); } }, onStateChange: ev => { if (!PL.id || PL.sup > Date.now()) return; if (ev.data === 1 || ev.data === 2) push(); }, onError: () => { toast('هذا الفيديو لا يسمح بالتشغيل داخل التطبيق'); } } });
   }
   function cur() { try { return PL.p.getCurrentTime() || 0; } catch (e) { return 0; } }
   function playing() { try { return PL.p.getPlayerState() === 1; } catch (e) { return false; } }
   async function push() { if (!PL.id || !PL.ready) return; PL.last = cur(); await api('/api/cinema/room', { act: 'state', id: PL.id, st: { p: playing() ? 1 : 0, t: cur() } }); }
-  function localSeek() { if (!PL.ready || PL.sup > Date.now()) return; const c = cur(); if (playing() && Math.abs(c - PL.last - 2) > 3.5) push(); PL.last = c; }
+  function chkPlay() { try { const b = $$('cpGo'); if (!b || !PL.p) return; const want = PL.want; if (want && !playing()) b.style.display = ''; } catch (e) { } }
+  function localSeek() { if (!PL.ready || PL.sup > Date.now()) return; const c = cur(); const pp = playing() ? 1 : 0; if (PL.isHost && pp !== PL.lastP) { PL.lastP = pp; push(); } if (playing() && Math.abs(c - PL.last - 2) > 3.5) push(); PL.last = c; }
   let busy = false;
   async function poll() {
     if (!PL.id || busy) return; busy = true;
     try {
       const r = await api('/api/cinema/room?id=' + PL.id); if (!r.ok) { if (r.status === 404 || r.status === 403) { toast('انتهت الغرفة'); leave(true); } return; }
-      const R = r.j.room, off = r.j.now - Date.now(); PL.names = r.j.names;
+      const R = r.j.room, off = r.j.now - Date.now(); PL.names = r.j.names; PL.isHost = R.host === (people.me() || {}).id;
       const who = $$('cpWho'); if (who) who.innerHTML = '👥 ' + R.members.map(u => esc((PL.names[u] || {}).name || '؟')).join('، ') + (R.inv.length ? ' <em>· بانتظار: ' + R.inv.map(u => esc((PL.names[u] || {}).name || '؟')).join('، ') + '</em>' : '');
       const lg = $$('cpLog'); if (lg && R.chat.length !== PL.chatN) { PL.chatN = R.chat.length; lg.innerHTML = R.chat.map(m => m.sys ? `<div class="cp-sys">${esc((PL.names[m.u] || {}).name || '')} ${esc(m.x)}</div>` : `<div class="cp-m"><b>${esc((PL.names[m.u] || {}).name || '؟')}</b> ${esc(m.x)}</div>`).join(''); lg.scrollTop = lg.scrollHeight; }
       if (!PL.ready) return;
       if (R.vid && R.vid !== PL.vid) { PL.vid = R.vid; $$('cpT').textContent = R.title; PL.sup = Date.now() + 2500; PL.p.loadVideoById(R.vid, R.st.t || 0); }
       const st = R.st; if (st.by === (people.me() || {}).id) return;
       const exp = (st.t || 0) + (st.p ? (Date.now() + off - st.at) / 1000 : 0), c = cur(), isP = playing();
-      if (st.at === PL._seenAt && !(Math.abs(c - exp) > 4)) return; PL._seenAt = st.at;
+      if (st.at === PL._seenAt && !(Math.abs(c - exp) > 4)) { if (PL.want && !isP && $$('cpGo')) chkPlay(); return; } PL._seenAt = st.at;
       PL.sup = Date.now() + 2500;
       if (Math.abs(c - exp) > 2.5) PL.p.seekTo(exp, true);
-      if (st.p && !isP) PL.p.playVideo(); if (!st.p && isP) PL.p.pauseVideo();
+      PL.want = !!st.p; if (st.p && !isP) { PL.p.playVideo(); setTimeout(chkPlay, 1800); } if (!st.p && isP) PL.p.pauseVideo();
+      if (st.p === 1 && playing()) { const g = $$('cpGo'); if (g) g.style.display = 'none'; }
     } finally { busy = false; }
   }
   function stop() { clearInterval(PL.tm); PL.tm = 0; try { PL.p && PL.p.destroy(); } catch (e) { } PL.p = null; PL.ready = false; PL._seenAt = 0; }

@@ -4,6 +4,7 @@
   const $$ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GOV = [['bg', 'بغداد', 33.31, 44.37], ['bs', 'البصرة', 30.51, 47.78], ['nn', 'نينوى', 36.34, 43.13], ['ar', 'أربيل', 36.19, 44.01], ['su', 'السليمانية', 35.56, 45.43], ['dh', 'دهوك', 36.87, 42.99], ['kk', 'كركوك', 35.47, 44.39], ['an', 'الأنبار', 33.42, 43.30], ['dy', 'ديالى', 33.75, 44.62], ['sd', 'صلاح الدين', 34.60, 43.68], ['bb', 'بابل', 32.48, 44.42], ['kr', 'كربلاء', 32.62, 44.02], ['nj', 'النجف', 32.00, 44.34], ['qd', 'القادسية', 31.99, 44.93], ['wa', 'واسط', 32.51, 45.82], ['ms', 'ميسان', 31.84, 47.14], ['dq', 'ذي قار', 31.04, 46.26], ['mt', 'المثنى', 31.31, 45.28]];
+  window.IQ_GOV = GOV;
   const WC = c => c === 0 ? ['☀️', 'صافٍ'] : c <= 2 ? ['🌤', 'غائم جزئياً'] : c === 3 ? ['☁️', 'غائم'] : c <= 48 ? ['🌫', 'ضباب'] : c <= 57 ? ['🌦', 'رذاذ'] : c <= 67 ? ['🌧', 'أمطار'] : c <= 77 ? ['❄️', 'ثلوج'] : c <= 82 ? ['🌧', 'زخات مطر'] : c <= 86 ? ['❄️', 'زخات ثلج'] : ['⛈', 'عاصفة رعدية'];
   const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const W = { sel: null, cache: {}, my: null };
@@ -20,7 +21,7 @@
   }
   async function show(id) {
     W.sel = id; ls.set('wx_sel', id); const list = chips(), g = list.find(x => x[0] === id) || list[0]; if (!g) return;
-    const on = $$('wxGv').querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    const gvE = $$('wxGv'), on = gvE.querySelector('.on'); if (on) { const t = on.offsetLeft - gvE.clientWidth / 2 + on.offsetWidth / 2; try { gvE.scrollTo({ left: Math.max(0, t), behavior: 'auto' }); } catch (e) { gvE.scrollLeft = t; } }
     const B = $$('wxBody'); B.innerHTML = '<div class="wx-sk"></div><div class="wx-sk s"></div>';
     let d = W.cache[g[0]]; if (!d || Date.now() - d.t > 600000) {
       try {

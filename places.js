@@ -17,7 +17,7 @@
     const d = document.createElement('div'); d.id = 'locPick'; if (required) d.className = 'req';
     d.innerHTML = `<div class="lp-bg"></div><div class="lp-box glass"><div class="lp-ico">🌍</div><h3>${required ? 'حدّد مدينتك' : 'مدينتي'}</h3><p class="lp-p">تُستخدم لعرض الطقس بينك وبين أصدقائك. نحفظ اسم المدينة فقط بدقة تقريبية، وليس موقعك الدقيق، ولا نتتبّع تحركاتك.</p>
       <button type="button" class="btn" id="lpGeo">📍 استخدم موقعي الحالي</button>
-      <div class="lp-or">أو ابحث عن مدينتك</div><form id="lpForm"><input id="lpQ" placeholder="مثلاً: بغداد" autocomplete="off"><button type="submit">🔎</button></form>
+      <div class="lp-or">اختر مدينتك</div><div class="lp-grid" id="lpGrid">${(window.IQ_GOV || []).map(g => `<button type="button" data-lg="${g[0]}">${esc(g[1])}</button>`).join('')}</div><div class="lp-or">أو ابحث عن مدينة أخرى</div><form id="lpForm"><input id="lpQ" placeholder="مثلاً: بغداد" autocomplete="off"><button type="submit">🔎</button></form>
       <div id="lpRes" class="lp-res"></div><div class="lp-err" id="lpErr"></div>${required ? '' : '<button type="button" class="btn ghost" id="lpX">إغلاق</button>'}</div>`;
     document.body.appendChild(d); if (required) document.body.classList.add('pfopen');
     const done = async w => { const ok = await saveLoc(w); if (ok) { d.remove(); document.body.classList.remove('pfopen'); toast('تم حفظ مدينتك ✅'); wxRefresh(); } else $$('lpErr').textContent = 'تعذّر الحفظ، حاول مرة أخرى.'; };
@@ -27,6 +27,7 @@
       $$('lpErr').textContent = 'جارِ تحديد الموقع…';
       navigator.geolocation.getCurrentPosition(p => { $$('lpErr').textContent = ''; const nm = prompt('اكتب اسم مدينتك', 'موقعي'); if (!nm || !nm.trim()) return; done({ n: nm.trim(), lat: p.coords.latitude, lon: p.coords.longitude }); }, () => { $$('lpErr').textContent = 'لم يُسمح بالموقع. اسمح به من إعدادات الجهاز أو ابحث عن مدينتك يدوياً.'; }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
     };
+    $$('lpGrid').onclick = e => { const b = e.target.closest('[data-lg]'); if (!b) return; const g = (window.IQ_GOV || []).find(x => x[0] === b.dataset.lg); if (g) done({ n: g[1], lat: g[2], lon: g[3] }); };
     const x = $$('lpX'); if (x) x.onclick = () => d.remove();
   }
 

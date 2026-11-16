@@ -209,6 +209,7 @@ function applyCfg() {
 
 /* ===================== تسجيل الدخول ===================== */
 const TOKEN_KEY = 'lana_token';
+let reloadingNow = false;
 function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
 function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
 const BL_T = { disabled: ['⏸', 'تم تعطيل حسابك'], suspended: ['⏱', 'حسابك محظور مؤقتًا'], banned: ['⛔', 'تم حظر حسابك نهائيًا'], pending: ['⏳', 'حسابك بانتظار موافقة المسؤول'] };
@@ -375,13 +376,13 @@ async function authBoot() {
       const d = await r.json();
       try { localStorage.setItem('lana_me', JSON.stringify(d.me)); } catch (e) {}
       try { acct.setPolicy(d.policy || {}); } catch (e) {}
-      try { if (window.lanaSync) { const res = await lanaSync.pull(); if (res && res.changed) { await lanaSync.reload(); return; } } } catch (e) {}
+      try { if (window.lanaSync) { const res = await lanaSync.pull(); if (res && res.changed) { reloadingNow = true; await lanaSync.reload(); return; } } } catch (e) {}
       enterApp(d.me);
     } else if (r.status === 401) setToken('');
     else if (r.status === 403) { /* شاشة الحظر تظهر من المعترض */ }
     else if (cachedMe()) enterApp(cachedMe());
   } catch (e) { if (cachedMe()) enterApp(cachedMe()); }
-  finally { document.body.classList.remove('chk'); if (!blockedOn) document.documentElement.classList.remove('pre'); }
+  finally { if (!reloadingNow) { document.body.classList.remove('chk'); if (!blockedOn) document.documentElement.classList.remove('pre'); } }
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {

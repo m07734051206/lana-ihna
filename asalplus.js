@@ -29,7 +29,7 @@
   function paintHouse() {
     const R = ROOMS[H.room]; $('apRt').innerHTML = Object.keys(ROOMS).map(k => `<button type="button" data-r="${k}" class="${k === H.room ? 'on' : ''}">${ROOMS[k].n}</button>`).join('');
     $('apIt').innerHTML = R.it.map((e, i) => `<button type="button" data-i="${i}" class="${H.on[H.room + i] ? 'on' : ''}">${e}</button>`).join('');
-    const lay = $('apDec'); lay.style.background = R.bg;
+    const lay = $('apDec'); 
     lay.innerHTML = R.it.map((e, i) => H.on[H.room + i] ? `<i style="left:${8 + i * 18}%;bottom:${i % 2 ? 6 : 14}%">${e}</i>` : '').join('');
     const m = ls.g('lana_light', 0), h = new Date().getHours(), night = m === 1 ? true : m === 2 ? false : (h >= 19 || h < 6);
     lay.classList.toggle('night', night); $('apLight').textContent = '💡 الإضاءة: ' + ['تلقائي', 'ليل', 'نهار'][m];

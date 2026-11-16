@@ -23,8 +23,8 @@
   const otherId = () => P.chatWith || P.partner || '';
   const prof = uid => P.people[uid] || (uid === meId() && P.me) || { id: uid, name: uid === 'g1' ? 'غدير' : uid === 'm1' ? 'مصطفى' : '—', photo: '', gender: '' };
   const otherName = () => otherId() ? prof(otherId()).name : 'لا يوجد شريك';
-  function avatar(uid, cls) {
-    const p = prof(uid);
+  function avatar(uid, cls, fb) {
+    const p = P.people[uid] || !fb ? prof(uid) : Object.assign({ id: uid, photo: '', gender: '' }, fb);
     if (p.photo) return `<img class="pav ${cls || ''}" src="${p.photo}" alt="${esc(p.name)}">`;
     const ini = (p.name || '؟').trim().charAt(0);
     return `<span class="pav ini ${p.gender === 'm' ? 'gm' : 'gf'} ${cls || ''}" aria-label="${esc(p.name)}">${esc(ini)}</span>`;
@@ -114,12 +114,17 @@
   /* تغذية راجعة محلية عند الإرسال (صوت أخفّ + اهتزاز) */
   function feel(kind) { const k = NC.kinds[kind]; if (!k) return; if (NC.on) playSound(k.sound, NC.vol * .55); vibrate(k.vib); }
   let banTimer = 0;
-  function banner(title, body, go, uid) {
+  let banQ = 0, banT0 = 0;
+  function banner(title, body, go, uid, act, kind) {
     let b = $$('nBanner'); if (!b) { b = document.createElement('div'); b.id = 'nBanner'; document.body.appendChild(b); }
-    b.innerHTML = `${uid ? avatar(uid, 'nb-av') : '<span class="nb-ic">🔔</span>'}<div><b>${esc(title)}</b><small>${esc(body || '')}</small></div>`;
-    b.onclick = () => { b.classList.remove('on'); if (go) window.go(go); };
+    const showing = b.classList.contains('on'); banQ = showing && Date.now() - banT0 < 4000 ? banQ + 1 : 0; banT0 = Date.now();
+    const ic = (KINDS[kind] || {}).ico || '🔔';
+    b.innerHTML = `<span class="nb-w">${uid ? avatar(uid, 'nb-av') : '<span class="nb-ic">🔔</span>'}<i class="nb-k">${ic}</i></span><div><b>${esc(title)}</b><small>${esc(body || '')}</small></div>${banQ ? `<em class="nb-n">+${banQ}</em>` : ''}<span class="nb-bar"></span>`;
+    const hide = () => b.classList.remove('on');
+    b.onclick = () => { hide(); if (act) act(); else if (go) window.go(go); };
+    let y0 = null; b.ontouchstart = e => { y0 = e.touches[0].clientY; }; b.ontouchmove = e => { if (y0 != null && y0 - e.touches[0].clientY > 24) { y0 = null; hide(); } };
     b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
-    clearTimeout(banTimer); banTimer = setTimeout(() => b.classList.remove('on'), 4800);
+    clearTimeout(banTimer); banTimer = setTimeout(hide, 3800);
   }
   let unreadTitle = 0; const baseTitle = document.title;
   function sysNote(title, body, kind, go) {
@@ -134,7 +139,7 @@
     o = o || {}; const k = NC.kinds[kind]; if (!NC.on || !k || !k.on) return;
     playSound(k.sound, NC.vol); vibrate(k.vib);
     if (document.hidden) { sysNote(o.title || '', o.body || '', kind, o.go); }
-    else if (o.banner !== false) banner(o.title || KINDS[kind].l, o.body, o.go, o.uid || (kind === 'msg' ? otherId() : otherId()));
+    else if (o.banner !== false && !(o.go && curV() === o.go && !o.act)) banner(o.title || KINDS[kind].l, o.body, o.go, o.uid || '', o.act, kind);
   }
   async function askPerm(force) {
     if (NATIVE) { await fcmInit(); return lsGet('lana_pushed', false) ? 'granted' : 'default'; }
@@ -294,6 +299,8 @@
     const base = $$('v-chat'); base.parentNode.insertBefore(s, base.nextSibling);
   }
   const THEMES = { rose: ['وردي', '#ff8fc4', '#c46bff'], night: ['ليلي', '#5b7cff', '#8a3fe4'], sunset: ['غروب', '#ff9a5a', '#ff4f81'], sea: ['بحري', '#2dd4bf', '#3b82f6'], gold: ['ذهبي', '#f5c95a', '#e08a2c'], mint: ['نعناع', '#7be08f', '#2fb4a5'], plum: ['بنفسجي', '#c084fc', '#7c3aed'], cherry: ['كرز', '#ff6b81', '#d6336c'] };
+  const CG = ['linear-gradient(135deg,#ff7a9a,#a06eff 55%,#5fd0ff)', 'linear-gradient(135deg,#ff9a5a,#ff4f81)', 'linear-gradient(135deg,#2dd4bf,#3b82f6)', 'linear-gradient(135deg,#1f1147,#6d3cff)', 'linear-gradient(135deg,#f6d365,#fda085)', 'linear-gradient(135deg,#7be08f,#2fb4a5)', 'linear-gradient(135deg,#0f2027,#2c5364)', 'linear-gradient(135deg,#c084fc,#7c3aed)', 'linear-gradient(135deg,#ff6b81,#d6336c)', 'linear-gradient(135deg,#232526,#414345)'];
+  const STATUSES = ['😊 سعيد', '😴 نعسان', '💼 مشغول', '🎧 أسمع أغاني', '🍿 أشاهد فيلم', '🌙 رايق', '🔥 متحمس', '💗 بحب'];
   const LOOK = Object.assign({ th: 'rose', shape: 'round', size: 'm', wall: 'hearts' }, lsGet('lana_look', {}));
   function applyLook() {
     const w = $$('v-pchat'); if (!w) return;
@@ -311,6 +318,7 @@
         <button type="button" class="pc-who" id="pcWho" aria-label="ملف الطرف الآخر"><span class="av-wrap pc-av"></span><span class="ch-t"><b>…</b><small></small></span></button>
         <div class="ch-acts">
           <button type="button" class="ico" id="pcLook" aria-label="شكل الدردشة" title="شكل الدردشة وثيماتها">🎨</button>
+          <button type="button" class="ico" id="pcMore" aria-label="خيارات" title="خيارات">⋮</button>
           <button type="button" class="ico" id="pcBot" aria-label="مصطفى الذكي" title="الدردشة مع مصطفى الذكي 🤖">🤖</button>
         </div>
       </header>
@@ -500,7 +508,8 @@
   $$('pcReplyX').onclick = () => setReply('');
   $$('pcLook').onclick = openLook;
   $$('pcBot').onclick = () => { window.__bot = 1; go('chat'); window.__bot = 0; };
-  $$('pcWho').onclick = () => go('profile');
+  $$('pcWho').onclick = () => { const o = otherId(); if (o && window.fprof) fprof.open(o); else go('profile'); };
+  $$('pcMore').onclick = () => { const o = otherId(); if (o && window.fprof) fprof.menu(o); };
   $$('pcDown').onclick = () => { const l = $$('pcLog'); l.scrollTop = l.scrollHeight; $$('pcDown').hidden = true; };
   $$('pcLog').addEventListener('scroll', () => { const l = $$('pcLog'); if (l.scrollHeight - l.scrollTop - l.clientHeight < 90) $$('pcDown').hidden = true; });
   $$('pcLog').addEventListener('click', e => {
@@ -563,12 +572,15 @@
       <label class="pf-f"><span>الاسم الظاهر</span><input id="pfName" maxlength="24" value="${esc(p.name || '')}" placeholder="اسمك" autocomplete="off"></label>
       <div class="pf-f"><span>الجنس</span><div class="pf-seg" id="pfGender"><button type="button" data-g="f" class="${p.gender === 'f' ? 'on' : ''}">👩 أنثى</button><button type="button" data-g="m" class="${p.gender === 'm' ? 'on' : ''}">👨 ذكر</button></div></div>
       <label class="pf-f"><span>تاريخ الميلاد</span><input id="pfBirth" type="date" min="1920-01-01" max="${todayStr()}" value="${esc(p.birth || '')}" dir="ltr"></label>
-      <label class="pf-f"><span>نبذة قصيرة <em>(اختياري)</em></span><input id="pfBio" maxlength="120" value="${esc(p.bio || '')}" placeholder="جملة تعرّف عنك أو حالتك"></label>
+      <label class="pf-f"><span>الحالة <em>(تظهر تحت اسمك)</em></span><input id="pfStatus" maxlength="40" value="${esc(p.status || '')}" placeholder="مثلاً: 🎧 أسمع أغاني"></label>
+      <div class="pf-chs" id="pfSts">${STATUSES.map(t => `<button type="button" data-st="${esc(t)}">${t}</button>`).join('')}</div>
+      <label class="pf-f"><span>النبذة <em>(اختياري)</em></span><textarea id="pfBio" maxlength="160" rows="3" placeholder="جملة تعرّف عنك…">${esc(p.bio || '')}</textarea></label>
+      ${setup ? '' : `<div class="pf-f"><span>غلاف الملف</span><div class="pf-cvp" id="pfCvP" style="background:${CG[p.cg || 0] || CG[0]}"><button type="button" id="pfCvBtn">🖼 صورة الغلاف</button></div><div class="pf-cgs" id="pfCg">${CG.map((g, i) => `<button type="button" data-cg="${i}" class="${(p.cg || 0) === i ? 'on' : ''}" style="background:${g}" aria-label="لون ${i + 1}"></button>`).join('')}</div><input type="file" id="pfCvFile" accept="image/*" hidden></div>`}
       <div class="lg-err" id="pfErr" role="alert"></div>`;
   }
   const draft = {};
   function bindForm(root, setup, onSaved) {
-    const d = draft; d.photo = (P.me && P.me.photo) || ''; d.gender = (P.me && P.me.gender) || ''; d.photoChanged = false;
+    const d = draft; d.photo = (P.me && P.me.photo) || ''; d.gender = (P.me && P.me.gender) || ''; d.photoChanged = false; d.cg = (P.me && P.me.cg) || 0; d.cgChanged = false; d.cover = null; d.coverImg = d.coverImg || '';
     const rebind = () => {
       root.querySelector('#pfPhotoBtn').onclick = () => root.querySelector('#pfFile').click();
       root.querySelector('#pfFile').onchange = async e => {
@@ -577,20 +589,24 @@
         d.photo = img; d.photoChanged = true; const box = root.querySelector('.pf-ph'); box.querySelector('#pfPhotoBtn').innerHTML = `<img src="${img}" alt=""><i>✎</i>`;
       };
       const rm = root.querySelector('#pfRm'); if (rm) rm.onclick = () => { d.photo = ''; d.photoChanged = true; root.querySelector('#pfPhotoBtn').innerHTML = '<span class="pf-ph0">📷<small>أضف صورتك</small></span><i>✎</i>'; rm.remove(); };
+      root.querySelectorAll('#pfSts [data-st]').forEach(b => b.onclick = () => { root.querySelector('#pfStatus').value = b.dataset.st; });
+      root.querySelectorAll('#pfCg [data-cg]').forEach(b => b.onclick = () => { d.cg = +b.dataset.cg; d.cgChanged = true; root.querySelectorAll('#pfCg button').forEach(x => x.classList.toggle('on', x === b)); const v = root.querySelector('#pfCvP'); if (v && d.cover == null && !d.coverImg) v.style.background = CG[d.cg]; });
+      const cb = root.querySelector('#pfCvBtn'); if (cb) cb.onclick = () => root.querySelector('#pfCvFile').click();
+      const cf = root.querySelector('#pfCvFile'); if (cf) cf.onchange = async e => { const f = e.target.files[0]; if (!f) return; const img = await fitImage(f, 200000, 900, false).catch(() => ''); if (!img) return toast('ما كدرت أجهّز الصورة'); d.cover = img; root.querySelector('#pfCvP').style.background = `center/cover url(${img})`; };
       root.querySelectorAll('#pfGender button').forEach(b => b.onclick = () => { d.gender = b.dataset.g; root.querySelectorAll('#pfGender button').forEach(x => x.classList.toggle('on', x === b)); });
     }; rebind();
     return async function save(btn) {
-      const name = root.querySelector('#pfName').value.trim(), birth = root.querySelector('#pfBirth').value, bio = root.querySelector('#pfBio').value.trim();
+      const name = root.querySelector('#pfName').value.trim(), birth = root.querySelector('#pfBirth').value, bio = root.querySelector('#pfBio').value.trim(), status = root.querySelector('#pfStatus').value.trim();
       const err = m => { root.querySelector('#pfErr').textContent = m || ''; return false; };
       if (!name) return err('اكتب اسمك'); if (!d.gender) return err('اختر الجنس'); if (!birth) return err('اختر تاريخ ميلادك');
       if (setup && !d.photo && !d.skipPhoto && !confirm('ما أضفت صورة شخصية. تكمل بدونها؟')) return false;
       err(''); btn.disabled = true; const t0 = btn.textContent; btn.textContent = 'جارٍ الحفظ…';
-      const body = { name, gender: d.gender, birth, bio, done: true }; if (d.photoChanged) body.photo = d.photo;
+      const body = { name, gender: d.gender, birth, bio, status, done: true }; if (d.photoChanged) body.photo = d.photo; if (d.cgChanged) body.cg = d.cg; if (d.cover) body.cover = d.cover;
       const { ok, j } = await post('/api/profile', body);
       btn.disabled = false; btn.textContent = t0;
       if (!ok && j && j.error === 'bad_birth') return err('تاريخ الميلاد غير صالح (العمر من 10 إلى 100 سنة)');
       if (!ok || !j) return err('ما انحفظ الملف، تأكد من الإنترنت وجرّب مرة ثانية');
-      setMe(j.me); await loadPeople(); toast('تم حفظ ملفك ✓'); if (onSaved) onSaved(); return true;
+      setMe(j.me); if (d.cover) { coverCache[j.me.id] = d.cover; d.coverImg = d.cover; } await loadPeople(); toast('تم حفظ ملفك ✓'); if (onSaved) onSaved(); return true;
     };
   }
   function setup() {
@@ -618,15 +634,20 @@
   }
   const fmtDate = ts => ts ? new Date(ts).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
   const fmtBirth = b => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'; };
+  const coverCache = {};
+  async function loadCover(id) {
+    try { let c = coverCache[id]; if (c == null) { const { ok, j } = await api('/api/profile/view?id=' + encodeURIComponent(id)); c = coverCache[id] = ok && j ? (j.cover || '') : ''; } const b = $$('pfCoverBox'); if (b && c) b.style.background = `center/cover url(${c})`; const v = $$('pfCvP'); if (v && c) v.style.background = `center/cover url(${c})`; if (c && draft) draft.coverImg = c; } catch (e) { }
+  }
   function paintProfile() {
     const root = $$('pfRoot'); if (!root || !P.me) return;
     const me = P.me, oid = otherId(), ot = prof(oid), perm = NATIVE ? (lsGet('lana_pushed', false) ? 'granted' : 'default') : 'Notification' in window ? Notification.permission : 'unsupported';
     const gtxt = g => g === 'f' ? 'أنثى' : g === 'm' ? 'ذكر' : '—', adm = me.role === 'admin';
     root.innerHTML = `
-      <div class="glass pf-hero"><div class="pf-cover"></div>
+      <div class="glass pf-hero"><div class="pf-cover" id="pfCoverBox" style="background:${CG[me.cg || 0] || CG[0]}"></div>
         <div class="pf-av">${avatar(me.id, 'pf-bigav')}</div>
         <h3>${esc(me.name)}</h3><small class="pf-un">@${esc(me.login || me.id)}</small>
         <span class="pf-role${adm ? ' adm' : ''}">${adm ? '👑 مسؤول' : '🙂 مستخدم'}</span>
+        ${me.status ? `<span class="pf-status">${esc(me.status)}</span>` : ''}
         <p class="pf-bio">${esc(me.bio || 'أضف نبذة عنك…')}</p>
         <div class="pf-stats"><div><b>${window.friends ? friends.list().length : 0}</b><small>صديق</small></div><div><b>${me.age || '—'}</b><small>العمر</small></div><div><b>${me.created ? Math.max(1, Math.round((Date.now() - me.created) / 864e5)) : '—'}</b><small>يوم معنا</small></div></div>
         <div class="pf-quick"><button type="button" data-go="friends">👥 الأصدقاء</button><button type="button" data-perms="1">🛡 الأذونات</button><button type="button" data-go="notifs">🔔 الإشعارات</button></div>
@@ -679,6 +700,7 @@
     if (editing) { saveFn = bindForm($$('pfForm'), false, () => { editing = false; paintProfile(); }); $$('pfOk').onclick = () => saveFn($$('pfOk')); $$('pfNo').onclick = () => { editing = false; paintProfile(); }; }
     else $$('pfEdit').onclick = () => { editing = true; paintProfile(); };
     $$('pfLook').onclick = openLook; $$('pfOut').onclick = () => $$('lockBtn').click();
+    loadCover(me.id);
     $$('ntOn').onchange = e => { NC.on = e.target.checked; saveNC(); };
     $$('ntVib').onchange = e => { NC.vib = e.target.checked; saveNC(); if (NC.vib) vibrate('short'); };
     $$('ntSys').onchange = e => { NC.sys = e.target.checked; saveNC(); if (NC.sys) askPerm(true).then(paintProfile); };
@@ -748,7 +770,7 @@
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
   }
   applyLook(); paintMe();
-  window.people = { reload: loadPeople, partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
+  window.people = { CG, loadCover, dropCover: id => { delete coverCache[id]; }, fitImage, reload: loadPeople, partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
   window.notif = { fire, feel, play: playSound, askPerm, cfg: () => NC };
   if (document.body.classList.contains('in')) afterEnter();
 })();
