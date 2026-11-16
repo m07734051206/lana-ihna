@@ -453,7 +453,7 @@ const kid = (() => {
   function perchPos(p) {
     if (p.fixed) return { x: p.fixed.x, y: p.fixed.y };
     if (!p.el || !p.el.isConnected) return null;
-    const r = p.el.getBoundingClientRect(); if (r.width < 80 || r.height < 14) return null;
+    const r = p.el.getBoundingClientRect(); if (r.width < 30 || r.height < 6) return null;
     return { x: r.left + r.width * p.fx, y: p.at === 'bottom' ? r.bottom : p.at === 'floor' ? r.top + r.height * p.fy : r.top + 3, r };
   }
   const okPos = q => q && q.y > 108 && q.y < innerHeight - 90 && q.x > 24 && q.x < innerWidth - 24;

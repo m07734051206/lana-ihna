@@ -2114,3 +2114,22 @@ body.fp-open{overflow:hidden}
 #fdHead{display:contents}
 #apDec{z-index:3!important;opacity:1!important;background:none}#apDec.night{filter:none!important;background:rgba(8,4,28,.34)}#apDec i{filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
 #kScene>#apDec{position:absolute!important}
+
+/* v18 لوحة الإدارة */
+.ad-hero{height:120px;border-radius:18px;background-size:cover!important;margin:-4px -4px 0}
+.ad-uh2{display:flex;align-items:flex-end;gap:12px;margin:-34px 8px 6px;position:relative}.ad-uh2 h3{margin:0}.ad-uh2 .ad-av.big{width:72px;height:72px;border:3px solid #1a0f2c;background-size:cover!important;font-size:28px}
+.ad-bio{margin:4px 8px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.ad-sec{font-weight:700;font-size:13px;color:var(--muted);margin:14px 4px 6px}
+.ad-sw{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.05);margin-bottom:8px;cursor:pointer}.ad-swi{font-size:22px}.ad-swt{flex:1;display:grid}.ad-swt small{color:var(--dim);font-size:11.5px;line-height:1.5}
+.ad-tg{width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.18);position:relative;flex:none;transition:.2s}.ad-tg:after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}.ad-sw.on .ad-tg{background:linear-gradient(135deg,var(--a2),var(--b))}.ad-sw.on .ad-tg:after{right:23px}
+.ad-u em{font-style:normal;margin-inline-start:4px}
+
+/* v18 حديقة ثابتة بلا تحريك */
+#agScene .ag-sun,#agScene .ag-cloud,#agScene .ag-stars,#agScene .ag-flowers,#agScene .ag-pond i,#agScene .ag-tree,#agScene .ag-hill,#agScene .ag-sand span{animation:none!important;transition:none}
+#agScene .ag-bf,#agScene .ag-bird,.ap-bfx{display:none!important}
+/* v18 إصلاح صفحة الطقس */
+#v-weather .wx-hero{display:block!important;text-align:center;padding:20px 14px!important;overflow:hidden;min-width:0}
+#v-weather .wx-hero .wx-m{display:flex!important}
+#v-weather{overflow-x:hidden;max-width:100%}#v-weather .glass{min-width:0;max-width:100%}
+.wx-hrs,.wx-gv{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+html,body{overflow-x:clip!important;max-width:100%}

@@ -108,10 +108,12 @@ async function relOf(env, a, b) {
   if (await kvGet(env, 'bl_' + a + '_' + b, 0) || await kvGet(env, 'bl_' + b + '_' + a, 0)) return 'blocked';
   const A = await getAcc(env, a), B = await getAcc(env, b);
   if (!A || !B) return 'none';
+  if ((B.iso || B.hid) && A.role !== 'admin') return 'blocked';
   if (A.partner === b || B.partner === a) return 'ok';
   const f = await kvGet(env, frKey(a, b), null);
   if (!f) return 'none'; return f.st === 'ok' ? 'ok' : (f.by === a ? 'out' : 'in');
 }
+async function shadowed(env, viewer, id) { if (!viewer || viewer.role === 'admin' || viewer.id === id) return false; const t = await getAcc(env, id); return !!(t && (t.iso || t.hid)); }
 async function frRows(env, uid) {
   const rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'fr\\_%' ESCAPE '\\'").all(), o = [];
   for (const r of rs.results) { try { const f = JSON.parse(r.v); if (f.a === uid || f.b === uid) o.push(f); } catch (e) { } }
@@ -194,7 +196,7 @@ async function listAccs(env) {
   return o;
 }
 const effStatus = a => (a.status === 'suspended' && a.until && a.until <= Date.now()) ? 'active' : (a.status || 'active');
-const pubAcc = a => { const { salt, hash, ...o } = a; return { ...o, status: effStatus(a) }; };
+const pubAcc = a => { const { salt, hash, iso, hid, ...o } = a; return { ...o, status: effStatus(a) }; };
 let SEEDED = false;
 async function ensureSeed(env) {
   if (SEEDED) return;
@@ -583,8 +585,8 @@ export default {
       if (p === '/api/friends' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
         const me = uidOf(request), A = accOf(request), ids = new Set(), inc = [], out = [];
-        if (A.partner && (await getAcc(env, A.partner))) ids.add(A.partner);
-        for (const f of await frRows(env, me)) { const o = other(f, me); if (await kvGet(env, 'bl_' + o + '_' + me, 0)) continue; if (f.st === 'ok') ids.add(o); else if (f.by === me) out.push(o); else inc.push(o); }
+        if (A.partner && (await getAcc(env, A.partner)) && !(await shadowed(env, A, A.partner))) ids.add(A.partner);
+        for (const f of await frRows(env, me)) { const o = other(f, me); if (await kvGet(env, 'bl_' + o + '_' + me, 0)) continue; if (await shadowed(env, A, o)) continue; if (f.st === 'ok') ids.add(o); else if (f.by === me) out.push(o); else inc.push(o); }
         const pr = (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'pres\\_%' ESCAPE '\\'").all()).results, pres = {}; pr.forEach(r => { pres[r.k.slice(5)] = Number(r.v) || 0; });
         const fr = []; for (const id of ids) { if (await kvGet(env, 'bl_' + me + '_' + id, 0)) continue; const a = await getAcc(env, id); if (!a || effStatus(a) !== 'active') continue; fr.push({ ...(await miniProf(env, id, true)), pres: pres[id] || 0 }); }
         const mk = async l => { const o = []; for (const id of l) { const a = await getAcc(env, id); if (a && effStatus(a) === 'active') o.push(await miniProf(env, id, false)); } return o; };
@@ -654,7 +656,7 @@ export default {
       }
       /* ---------- منشورات الأصدقاء ---------- */
       const postVisible = async (me, id) => { const au = String(id).split('_')[1]; return au === me || (await relOf(env, me, au)) === 'ok'; };
-      const friendIds = async me => { const o = [me]; for (const f of await frRows(env, me)) if (f.st === 'ok') o.push(other(f, me)); return o; };
+      const friendIds = async me => { const A = await getAcc(env, me), o = [me]; for (const f of await frRows(env, me)) if (f.st === 'ok' && !(await shadowed(env, A, other(f, me)))) o.push(other(f, me)); return o; };
       const postOut = async (po, key, me, names) => { const au = key.split('_')[1]; if (!names[au]) { const m = await miniProf(env, au, false); names[au] = { name: m.name, gender: m.gender }; } return { k: 'p', id: key, uid: au, name: names[au].name, x: po.x || '', img: po.img || '', fl: po.fl || '', bg: po.bg || 0, t: po.t, lk: (po.lk || []).length, me: (po.lk || []).includes(me), cm: (po.cm || []).length, mine: au === me }; };
       if (p === '/api/posts' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
@@ -839,7 +841,7 @@ export default {
       }
       if (p === '/api/stories' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
-        const me = uidOf(request), t = Date.now(), ids = [me, ...(await frRows(env, me)).filter(r => r.st === 'ok').map(r => r.a === me ? r.b : r.a)];
+        const me = uidOf(request), t = Date.now(), A0 = accOf(request), ids = [me]; for (const r of await frRows(env, me)) { if (r.st !== 'ok') continue; const o = r.a === me ? r.b : r.a; if (!(await shadowed(env, A0, o))) ids.push(o); }
         const out = [];
         for (const id of ids) { const rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE ? ESCAPE '\\' ORDER BY k DESC LIMIT 12").bind('st\\_' + id + '\\_%').all(); const l = []; for (const r of rs.results) { try { const s = JSON.parse(r.v); if (t - s.t < 864e5) l.push(s); } catch (e) { } } if (l.length) { const pf = await getProfile(env, id); const names = {}; const nm = async u => names[u] || (names[u] = (await getProfile(env, u)).name); const items = []; for (const s of l.reverse()) { const o = { id: s.id, t: s.t, text: s.text, img: s.img, bg: s.bg }; const rx = s.rx || {}; o.me = rx[me] || ''; o.rc = Object.keys(rx).length; if (id === me) { o.vw = []; for (const u of (s.vw || []).slice(0, 40)) o.vw.push({ id: u, name: await nm(u), e: rx[u] || '' }); o.rp = []; for (const r of (s.rp || []).slice(-20)) o.rp.push({ name: await nm(r.u), x: r.x, t: r.t }); } items.push(o); } out.push({ id, name: pf.name, items }); } }
         return json({ users: out, now: t });
@@ -981,8 +983,12 @@ export default {
           const blocked = []; for (const id of bls) blocked.push(await row(id));
           const prs = (await env.DB.prepare("SELECT k FROM kv WHERE k LIKE 'pr\\_%' ESCAPE '\\'").all()).results.map(r => r.k.split('_')).filter(x => x[1] === u || x[2] === u);
           const stories = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('st\\_' + u + '\\_%').first()).c || 0;
-          await logAct(env, accOf(request).login, 'اطّلع على حساب ' + A.login);
-          return json({ partner: A.partner ? await row(A.partner) : null, friends: fr, incoming: inc, outgoing: out, blocked, partnerInvites: prs.length, stories, seen: Number(await kvGet(env, 'pres_' + u, 0)) || 0 });
+          const pf = await getProfile(env, u), cv = await kvGet(env, 'usr_cv_' + u, null);
+          const pr2 = (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE ? ESCAPE '\\' ORDER BY k DESC LIMIT 6").bind('po\\_' + u + '\\_%').all()).results, rp = [];
+          for (const r of pr2) { try { const po = JSON.parse(r.v); rp.push({ id: r.k, x: String(po.x || '').slice(0, 120), img: !!po.img, t: po.t, lk: (po.lk || []).length, cm: (po.cm || []).length }); } catch (e) { } }
+          const pcount = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + u + '\\_%').first()).c || 0;
+          if (url.searchParams.get('q') !== '1') await logAct(env, accOf(request).login, 'اطّلع على حساب ' + A.login);
+          return json({ profile: { status: pf.status || '', bio: pf.bio || '', cg: pf.cg || 0, gender: pf.gender || '', hasPhoto: !!pf.photo, photo: pf.photo || '', city: pf.wloc ? pf.wloc.n : '' }, cover: cv ? cv.img : '', posts: pcount, recent: rp, iso: !!A.iso, hid: !!A.hid, partner: A.partner ? await row(A.partner) : null, friends: fr, incoming: inc, outgoing: out, blocked, partnerInvites: prs.length, stories, seen: Number(await kvGet(env, 'pres_' + u, 0)) || 0 });
         }
         if (p === '/api/admin/chats' && request.method === 'GET') {
           const u = String(url.searchParams.get('u') || '').replace(/[^a-z0-9]/g, ''), peer = String(url.searchParams.get('w') || '').replace(/[^a-z0-9]/g, '');
@@ -1006,7 +1012,7 @@ export default {
           const prs = {}; (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'usr\\_%' ESCAPE '\\' AND k NOT LIKE 'usr\\_cv\\_%' ESCAPE '\\'").all()).results.forEach(r => { try { prs[r.k.slice(4)] = JSON.parse(r.v); } catch (e) { } });
           const pr = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'pres\\_%' ESCAPE '\\'").all(), pres = {};
           for (const r of pr.results) pres[r.k.slice(5)] = Number(r.v) || 0;
-          all = all.map(a => { const x = pubAcc(a), pf = prs[a.id] || {}; return { ...x, name: pf.name || a.name, bio: pf.bio || '', gender: pf.gender || '', hasPhoto: !!pf.photo, age: ageOf(a.birth), seen: pres[a.id] || 0 }; });
+          all = all.map(a => { const x = pubAcc(a), pf = prs[a.id] || {}; return { ...x, name: pf.name || a.name, bio: pf.bio || '', gender: pf.gender || '', hasPhoto: !!pf.photo, age: ageOf(a.birth), seen: pres[a.id] || 0, iso: !!a.iso, hid: !!a.hid }; });
           if (st && STATUSES.includes(st)) all = all.filter(a => a.status === st);
           if (q) all = all.filter(a => (a.login + ' ' + a.name + ' ' + a.id).toLowerCase().includes(q));
           all.sort((a, b) => (b.created || 0) - (a.created || 0));
@@ -1042,6 +1048,7 @@ export default {
           const a = all.find(x => x.id === b.id);
           if (!a) return json({ error: 'not_found' }, 404);
           const self = a.id === me.id, adminsLeft = all.filter(x => x.role === 'admin' && effStatus(x) === 'active' && x.id !== a.id).length;
+          if (act === 'flags') { if (self) return json({ error: 'self' }, 400); if ('iso' in b) a.iso = !!b.iso; if ('hid' in b) a.hid = !!b.hid; await saveAcc(env, a); await logAct(env, me.login, (a.iso ? 'عزل ' : 'رفع العزل عن ') + a.login + (a.hid ? ' · مخفي' : '')); return json({ ok: true, iso: !!a.iso, hid: !!a.hid }); }
           if (act === 'edit') {
             if ('name' in b) { const n = str(b.name, 24); if (n.length < 2) return json({ error: 'bad_name' }, 400); a.name = n; }
             if ('login' in b) { const l = str(b.login, 20).toLowerCase(); if (!/^[a-z0-9_]{1,20}$/.test(l)) return json({ error: 'bad_user' }, 400); if (all.some(x => x.login === l && x.id !== a.id)) return json({ error: 'user_taken' }, 409); a.login = l; }

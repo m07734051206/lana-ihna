@@ -1,4 +1,4 @@
-/* عسل بلس: ديكور المنزل + ألعاب ذاكرة + مزرعة الحديقة + صيد الفراشات */
+/* عسل بلس: ديكور المنزل + لعبة الذاكرة */
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,56 +49,11 @@
     };
   }
 
-  /* ---------- الحديقة: المزرعة ---------- */
-  const CROPS = { c: ['🥕', 'جزر', 120e3], s: ['🍓', 'فراولة', 240e3], f: ['🌻', 'دوّار الشمس', 360e3], t: ['🍅', 'طماطم', 180e3], k: ['🌽', 'ذرة', 300e3] };
-  const F = ls.g('lana_farm', { plots: [null, null, null, null, null, null], inv: {}, fish: 0 });
-  const save = () => ls.s('lana_farm', F);
-  function farmCard() {
-    if ($('apFarm')) return; const sc = $('agScene'); if (!sc) return;
-    const c = document.createElement('div'); c.className = 'glass kpad ap-card'; c.id = 'apFarm';
-    c.innerHTML = '<div class="row" style="justify-content:space-between"><div class="eyebrow">مزرعة عسل 🌱</div><b class="ap-stars">⭐ ' + ST.n + '</b></div><div class="ap-seeds" id="apSeeds"></div><div class="ap-plots" id="apPlots"></div><div id="apInv" class="ap-inv"></div><div class="ap-games"><button type="button" class="btn sm" id="apFish">🐟 أطعمي السمك</button><button type="button" class="btn sm ghost" id="apBf">🦋 صيد الفراشات</button></div>';
-    sc.parentNode.insertBefore(c, sc.nextSibling);
-    let seed = 'c';
-    c.onclick = e => {
-      const s = e.target.closest('[data-s]'); if (s) { seed = s.dataset.s; paintFarm(seed); return; }
-      const p = e.target.closest('[data-p]'); if (p) { plot(+p.dataset.p, seed); return; }
-      if (e.target.closest('#apFish')) { const n = Date.now(); if (F.fishT && n - F.fishT < 3600e3) { toast('السمك شبعان، ارجعي بعد شوي 🐟'); return; } F.fishT = n; save(); addStars(2); say('السمك فرحان! 🐟'); }
-      if (e.target.closest('#apBf')) butterflies();
-    };
-    paintFarm(seed); setInterval(() => { if ($('apFarm') && $('apFarm').offsetParent) paintFarm(seed); }, 5000);
-  }
-  function plot(i, seed) {
-    const p = F.plots[i], now = Date.now();
-    if (!p) { F.plots[i] = { c: seed, t: now, w: 0 }; save(); paintFarm(seed); return; }
-    const need = CROPS[p.c][2] * (p.w ? .6 : 1), ready = now - p.t >= need;
-    if (ready) { F.inv[p.c] = (F.inv[p.c] || 0) + 1; F.plots[i] = null; save(); addStars(2); say('حصاد حلو ' + CROPS[p.c][0]); }
-    else if (!p.w) { p.w = 1; p.t = p.t - 0; save(); toast('سقيتها 💧 تنمو أسرع'); }
-    else toast('لسا تكبر… شوي صبر 🌱');
-    paintFarm(seed);
-  }
-  function paintFarm(seed) {
-    const now = Date.now();
-    $('apSeeds').innerHTML = Object.keys(CROPS).map(k => `<button type="button" data-s="${k}" class="${k === seed ? 'on' : ''}">${CROPS[k][0]}<small>${CROPS[k][1]}</small></button>`).join('');
-    $('apPlots').innerHTML = F.plots.map((p, i) => { if (!p) return `<button type="button" data-p="${i}" class="empty">＋</button>`; const need = CROPS[p.c][2] * (p.w ? .6 : 1), r = Math.min(1, (now - p.t) / need); return `<button type="button" data-p="${i}" class="${r >= 1 ? 'rdy' : ''}"><b>${r >= 1 ? CROPS[p.c][0] : r > .5 ? '🌿' : '🌱'}</b><i style="width:${Math.round(r * 100)}%"></i></button>`; }).join('');
-    const inv = Object.keys(F.inv).filter(k => F.inv[k]); $('apInv').innerHTML = inv.length ? 'المحصول: ' + inv.map(k => CROPS[k][0] + '×' + F.inv[k]).join(' ') : '<small>المحصول يظهر هنا بعد الحصاد</small>';
-  }
-  /* صيد الفراشات */
-  function butterflies() {
-    const sc = $('agScene'); if (!sc || sc.querySelector('.ap-bfx')) return; let n = 0; const tot = 5;
-    toast('اضغطي الفراشات! 🦋'); const arr = [];
-    for (let i = 0; i < tot; i++) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'ap-bfx'; b.textContent = '🦋'; b.style.left = (10 + Math.random() * 75) + '%'; b.style.top = (10 + Math.random() * 55) + '%'; b.style.animationDelay = (Math.random() * -4) + 's';
-      b.onclick = () => { b.remove(); if (++n === tot) { addStars(4); say('مسكنا كل الفراشات! 🦋'); } };
-      sc.appendChild(b); arr.push(b);
-    }
-    setTimeout(() => arr.forEach(b => b.remove()), 20000);
-  }
-
   /* ---------- ربط بالصفحات ---------- */
   let last = '';
   setInterval(() => {
     const v = document.querySelector('.view.on'); const id = v ? v.id : ''; if (id === last) return; last = id;
-    if (id === 'v-kidroom') houseCard(); if (id === 'v-asalgarden') setTimeout(farmCard, 50);
+    if (id === 'v-kidroom') houseCard();
   }, 600);
   window.asalPlus = { addStars };
 })();

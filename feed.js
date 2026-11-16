@@ -29,7 +29,7 @@
     box.classList.add('ls-on');
     if (!box.querySelector('.ls-x')) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ls-x'; x.textContent = '✕ رجوع'; x.onclick = ev => { ev.stopPropagation(); box.dataset.noauto = '1'; exitLs(box); }; box.appendChild(x); }
     box.classList.toggle('ls-rot', !landscapeNow());
-    if (forced) { try { if (box.requestFullscreen && !document.fullscreenElement) box.requestFullscreen().catch(() => { }); } catch (e) { } try { screen.orientation.lock('landscape').then(() => { box.classList.remove('ls-rot'); }).catch(() => { }); } catch (e) { } }
+    if (forced) { try { if (box.requestFullscreen && !document.fullscreenElement) box.requestFullscreen().catch(() => { }); } catch (e) { } try { screen.orientation.lock('landscape').then(() => { setTimeout(() => { if (box.classList.contains('ls-on')) box.classList.toggle('ls-rot', !landscapeNow()); }, 600); }).catch(() => { }); } catch (e) { } }
   }
   function exitLs(box) {
     box.classList.remove('ls-on', 'ls-rot'); const lx = box.querySelector('.ls-x'); if (lx) lx.remove();
@@ -47,7 +47,7 @@
         else { box._wasL = false; box.dataset.noauto = ''; if (box.classList.contains('ls-on') && !box.classList.contains('ls-rot') && !document.fullscreenElement) exitLs(box); else if (box.classList.contains('ls-on') && box.classList.contains('ls-rot')) { /* تكبير يدوي على جهاز عمودي: يبقى */ } else if (box.classList.contains('ls-on')) exitLs(box); }
       }, 120);
     };
-    window.addEventListener('resize', on); window.addEventListener('orientationchange', on);
+    window.addEventListener('resize', on); window.addEventListener('orientationchange', on); try { screen.orientation.addEventListener('change', on); mqL.addEventListener('change', on); } catch (e) { }
     if (landscapeNow()) on();
   }
   window.fdLandscape = landscape; window.fdRotate = autoRotate;

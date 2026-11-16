@@ -248,7 +248,6 @@
       <div class="ag-sand" id="agSand" data-ag="sand"><span>🏰</span></div>
       <div class="ag-swing" id="agSwing" data-ag="swing"><div class="ag-bar"></div><div class="ag-pend"><i class="rope l"></i><i class="rope r"></i><div class="ag-seat" id="agSeat"></div></div></div>
       <div class="ag-slide" data-ag="slide"><div class="ag-ramp"></div><div class="ag-tower"></div><div class="ag-top" id="agTop"></div><div class="ag-lad" id="agLad"></div><div class="ag-end" id="agEnd"></div></div>
-      <i class="ag-bf b1">🦋</i><i class="ag-bf b2">🦋</i><i class="ag-bird">🐦</i>
       </div>
       <div class="ag-bar-btns"><button type="button" data-ag="ball">⚽ كرة</button><button type="button" data-ag="plane">✈️ طيارة</button></div>
     </div>`);

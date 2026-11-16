@@ -25,6 +25,7 @@
   const nameOf = id => { const u = S.users.find(x => x.id === id); return u ? u.name : id; };
   const ini = u => esc((u.name || '؟').trim().charAt(0));
   const badge = u => { const [t, k] = ST[u.status] || ST.active; return `<span class="ad-b ${k}">${t}</span>`; };
+  const flags = u => (u.iso ? '<em title="معزول">🔒</em>' : '') + (u.hid ? '<em title="مخفي">🙈</em>' : '');
 
   /* ---------- الهيكل ---------- */
   const sec = document.createElement('section'); sec.className = 'view'; sec.id = 'v-admin';
@@ -40,9 +41,9 @@
   }
   async function loadOv() { const { ok, j } = await api('/api/admin/overview'); if (ok) { S.ov = j; S.cfg = j.cfg; } return ok; }
   async function loadUsers() {
-    const qs = new URLSearchParams(); if (S.q) qs.set('q', S.q); if (S.flt) qs.set('status', S.flt);
+    const qs = new URLSearchParams(); if (S.q) qs.set('q', S.q); if (S.flt && S.flt !== 'iso' && S.flt !== 'hid') qs.set('status', S.flt);
     const { ok, j } = await api('/api/admin/users?' + qs.toString());
-    if (ok) { S.users = j.users; S.total = j.total; }
+    if (ok) { let l = j.users; if (S.flt === 'iso') l = l.filter(x => x.iso); if (S.flt === 'hid') l = l.filter(x => x.hid); S.users = l; S.total = S.flt === 'iso' || S.flt === 'hid' ? l.length : j.total; }
     return ok;
   }
   async function open() {
@@ -66,7 +67,7 @@
       ${card('👥', c.total, 'إجمالي المستخدمين', 'all', '')}${card('🟢', c.online, 'متصلون الآن', 'on', 'online')}
       ${card('✅', c.active, 'نشطون', 'ok', 'active')}${card('⏳', c.pending, 'بانتظار الموافقة', 'wait', 'pending')}
       ${card('⏸', c.disabled, 'معطّلون', 'off', 'disabled')}${card('⏱', c.suspended, 'حظر مؤقت', 'tmp', 'suspended')}
-      ${card('⛔', c.banned, 'حظر دائم', 'ban', 'banned')}${card('👑', c.admins, 'مسؤولون', 'adm', '')}</div>
+      ${card('⛔', c.banned, 'حظر دائم', 'ban', 'banned')}${card('👑', c.admins, 'مسؤولون', 'adm', '')}${card('🔒', S.users.filter(u => u.iso).length, 'معزولون', 'tmp', 'iso')}${card('🙈', S.users.filter(u => u.hid).length, 'مخفيون', 'off', 'hid')}</div>
       <div class="glass ad-card"><div class="ad-row"><div><b>إنشاء الحسابات</b><small>${sg.open ? 'مفتوح للزوار' + (sg.approve ? ' · بموافقتك' : ' · فوري') : 'معطّل حاليًا'}</small></div><span class="ad-b ${sg.open ? 'ok' : 'off'}">${sg.open ? 'مفعّل' : 'معطّل'}</span></div>
         <div class="ad-acts"><button type="button" class="btn sm" data-go2="sg">إدارة التسجيل</button><button type="button" class="btn sm ghost" id="adNew">＋ حساب جديد</button></div></div>
       <div class="glass ad-card"><b>📈 نمو المستخدمين (14 يوماً)</b><div class="ad-bars">${(() => { const e = Object.entries(o.growth || {}), mx = Math.max(1, ...e.map(x => x[1])); return e.map(([d, n]) => `<span title="${d}: ${n}"><i style="height:${Math.round(n / mx * 56) + 4}px"></i><small>${d.slice(3)}</small></span>`).join(''); })()}</div>
@@ -100,7 +101,7 @@
   function pUs() {
     const root = $$('adBody');
     root.innerHTML = `<div class="glass ad-card"><div class="ad-search"><svg class="i"><use href="#i-search"/></svg><input id="adQ" type="search" placeholder="ابحث بالاسم أو اسم المستخدم…" value="${esc(S.q)}" autocomplete="off"></div>
-      <div class="ad-chips" id="adChips">${[['', 'الكل'], ['active', 'نشط'], ['pending', 'بانتظار'], ['disabled', 'معطّل'], ['suspended', 'حظر مؤقت'], ['banned', 'حظر دائم']].map(x => `<button type="button" data-f="${x[0]}" class="${S.flt === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+      <div class="ad-chips" id="adChips">${[['', 'الكل'], ['active', 'نشط'], ['pending', 'بانتظار'], ['disabled', 'معطّل'], ['suspended', 'حظر مؤقت'], ['banned', 'حظر دائم'], ['iso', '🔒 معزول'], ['hid', '🙈 مخفي']].map(x => `<button type="button" data-f="${x[0]}" class="${S.flt === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
       <div class="ad-count"><span id="adCnt"></span><button type="button" class="btn sm" id="adNew">＋ حساب جديد</button></div></div><div id="adList" class="ad-list"></div>`;
     let t = 0;
     $$('adQ').oninput = e => { S.q = e.target.value.trim(); clearTimeout(t); t = setTimeout(() => loadUsers().then(pUsList), 250); };
@@ -113,7 +114,7 @@
     const l = $$('adList'); if (!l) return;
     $$('adCnt').textContent = 'عدد النتائج: ' + S.total + (S.ov ? ' من ' + S.ov.counts.total : '');
     l.innerHTML = S.users.map(u => `<button type="button" class="glass ad-u" data-u="${u.id}"><span class="ad-av ${u.gender === 'm' ? 'gm' : u.gender === 'f' ? 'gf' : ''}">${ini(u)}</span>
-      <span class="ad-ui"><b>${esc(u.name)} ${u.role === 'admin' ? '<em class="ad-crown">👑</em>' : ''}</b><small dir="ltr">@${esc(u.login)}</small><small>${ago(u.seen || u.last)}</small></span>${badge(u)}</button>`).join('') || '<div class="glass ad-card"><p class="muted">لا توجد نتائج مطابقة.</p></div>';
+      <span class="ad-ui"><b>${esc(u.name)} ${u.role === 'admin' ? '<em class="ad-crown">👑</em>' : ''}${flags(u)}</b><small dir="ltr">@${esc(u.login)}</small><small>${ago(u.seen || u.last)}</small></span>${badge(u)}</button>`).join('') || '<div class="glass ad-card"><p class="muted">لا توجد نتائج مطابقة.</p></div>';
   }
 
   /* ---------- النوافذ ---------- */
@@ -138,18 +139,40 @@
 
   function openUser(id) {
     const u = S.users.find(x => x.id === id); if (!u) return;
-    const self = u.id === (cachedMe() || {}).id;
+    const self = u.id === (cachedMe() || {}).id, cgs = (window.people && people.CG) || [];
     const row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
-    sheet(`<div class="ad-uh"><span class="ad-av big ${u.gender === 'm' ? 'gm' : u.gender === 'f' ? 'gf' : ''}">${ini(u)}</span><div><h3>${esc(u.name)}</h3><small dir="ltr">@${esc(u.login)}</small><div class="ad-bs">${badge(u)}<span class="ad-b ${u.role === 'admin' ? 'adm' : 'plain'}">${u.role === 'admin' ? '👑 مسؤول' : 'مستخدم'}</span></div></div></div>
+    const sw = (k, ico, t, d, on) => `<label class="ad-sw ${on ? 'on' : ''}" data-sw="${k}"><span class="ad-swi">${ico}</span><span class="ad-swt"><b>${t}</b><small>${d}</small></span><i class="ad-tg"></i></label>`;
+    sheet(`<div class="ad-hero" id="adHero" style="background:${cgs[0] || 'linear-gradient(135deg,#6d3cff,#ff5f8f)'}"><div class="ad-hc"></div></div>
+      <div class="ad-uh2"><span class="ad-av big ${u.gender === 'm' ? 'gm' : u.gender === 'f' ? 'gf' : ''}" id="adPh">${ini(u)}</span><div><h3>${esc(u.name)}</h3><small dir="ltr">@${esc(u.login)}</small>
+        <div class="ad-bs">${badge(u)}<span class="ad-b ${u.role === 'admin' ? 'adm' : 'plain'}">${u.role === 'admin' ? '👑 مسؤول' : 'مستخدم'}</span><span class="ad-b tmp" id="adBIso" style="display:${u.iso ? '' : 'none'}">🔒 معزول</span><span class="ad-b off" id="adBHid" style="display:${u.hid ? '' : 'none'}">🙈 مخفي</span></div></div></div>
+      <p class="ad-bio" id="adBio"></p>
+      <div class="ad-vs" id="adVs"><div><b>…</b><small>منشور</small></div><div><b>…</b><small>صديق</small></div><div><b>…</b><small>قصص</small></div><div><b>…</b><small>طلبات</small></div></div>
       ${u.status !== 'active' ? `<div class="ad-warn">${u.status === 'suspended' && u.until ? 'ينتهي الحظر بعد ' + left(u.until) + '. ' : ''}${u.note ? 'الملاحظة: ' + esc(u.note) : 'بدون ملاحظة'}</div>` : ''}
-      <div class="ad-rows">${row('🎂 الميلاد', u.birth ? fdate(Date.parse(u.birth)) + (u.age ? ' (' + u.age + ' سنة)' : '') : '—')}${row('📅 الانضمام', fdate(u.created))}${row('📍 الموقع عند التفعيل', u.loc ? esc((u.loc.city ? u.loc.city + '، ' : '') + (u.loc.country || '')) + ' · ' + ftime(u.loc.t) : '—')}${row('🕘 آخر دخول', ftime(u.last))}${row('🔗 الشريك', u.partner ? esc(nameOf(u.partner)) : 'بدون')}${row('🗂 المساحة', u.space === 'shared' ? 'المشتركة' : 'خاصة')}${row('🚧 صفحات محجوبة', (u.pages || []).length + (u.charOff ? ' + عسل' : ''))}</div>
+      ${self ? '' : `<div class="ad-sec">🛡 الخصوصية والتحكم</div>${sw('iso', '🔒', 'عزل المستخدم', 'لا أحد يرى منشوراته ولا يراسله ولا يرسل له طلب صداقة — أنت فقط', u.iso)}${sw('hid', '🙈', 'إخفاء الحساب', 'مخفي عن الجميع في البحث والقوائم والملفات', u.hid)}`}
+      <div class="ad-sec">ℹ️ المعلومات</div>
+      <div class="ad-rows">${row('🎂 الميلاد', u.birth ? fdate(Date.parse(u.birth)) + (u.age ? ' (' + u.age + ' سنة)' : '') : '—')}${row('📅 الانضمام', fdate(u.created))}${row('🕘 آخر ظهور', ago(u.seen || u.last))}${row('📍 الموقع عند التفعيل', u.loc ? esc((u.loc.city ? u.loc.city + '، ' : '') + (u.loc.country || '')) : '—')}${row('🔗 الشريك', u.partner ? esc(nameOf(u.partner)) : 'بدون')}${row('🗂 المساحة', u.space === 'shared' ? 'المشتركة' : 'خاصة')}${row('🚧 صفحات محجوبة', (u.pages || []).length + (u.charOff ? ' + عسل' : ''))}</div>
+      <div id="adRecent"></div>
+      <div class="ad-sec">⚙️ الحساب</div>
       <div class="ad-grid2" id="adAct">
-        <button type="button" data-a="edit">✏️ تعديل الملف والمعلومات</button><button type="button" data-a="pass">🔑 كلمة السر</button>
+        <button type="button" data-a="edit">✏️ تعديل المعلومات</button><button type="button" data-a="pass">🔑 كلمة السر</button>
         ${u.status === 'active' ? '' : '<button type="button" data-a="enable" class="good">✅ تفعيل / رفع الحظر</button>'}
         ${self ? '' : '<button type="button" data-a="disable">⏸ تعطيل</button><button type="button" data-a="suspend">⏱ حظر مؤقت</button><button type="button" data-a="ban" class="bad">⛔ حظر دائم</button>'}
-        <button type="button" data-a="pages">🚧 حجب صفحات / تعطيل شخصية</button><button type="button" data-a="partner">🔗 الشريك والمساحة</button>
-        <button type="button" data-a="view">👁 عرض الحساب</button><button type="button" data-a="chats">💬 المحادثات</button><button type="button" data-a="kick">🚪 إخراج من الأجهزة</button>${self ? '' : '<button type="button" data-a="delete" class="bad">🗑 حذف الحساب</button>'}
+        <button type="button" data-a="pages">🚧 حجب صفحات</button><button type="button" data-a="partner">🔗 الشريك والمساحة</button>
+        <button type="button" data-a="view">👁 العلاقات والطلبات</button><button type="button" data-a="chats">💬 المحادثات</button><button type="button" data-a="kick">🚪 إخراج من الأجهزة</button>${self ? '' : '<button type="button" data-a="delete" class="bad">🗑 حذف الحساب</button>'}
       </div><div class="ad-err"></div>`, el => {
+      el.querySelectorAll('[data-sw]').forEach(lb => lb.onclick = async () => {
+        const k = lb.dataset.sw, v = !lb.classList.contains('on'); if (S.busy) return;
+        if (v && !confirm(k === 'iso' ? 'عزل ' + u.name + '؟ لن يستطيع أحد رؤية منشوراته أو مراسلته أو إرسال طلب صداقة له.' : 'إخفاء حساب ' + u.name + ' عن الجميع؟')) return;
+        const r = await act(el, { act: 'flags', id: u.id, [k]: v }, v ? 'تم التفعيل ✓' : 'تم الإلغاء ✓'); if (r) { lb.classList.toggle('on', v); const b = el.querySelector(k === 'iso' ? '#adBIso' : '#adBHid'); if (b) b.style.display = v ? '' : 'none'; }
+      });
+      api('/api/admin/userview?q=1&u=' + encodeURIComponent(u.id)).then(r => {
+        if (!r.ok || !el.isConnected) return; const d = r.j, h = el.querySelector('#adHero'); if (!h) return;
+        if (d.cover) h.style.background = `center/cover url(${d.cover})`; else h.style.background = cgs[d.profile.cg] || cgs[0] || h.style.background;
+        if (d.profile.photo) { const p = el.querySelector('#adPh'); p.textContent = ''; p.style.background = `center/cover url(${d.profile.photo})`; }
+        el.querySelector('#adBio').innerHTML = (d.profile.status ? `<span class="pf-status">${esc(d.profile.status)}</span> ` : '') + esc(d.profile.bio || '');
+        el.querySelector('#adVs').innerHTML = `<div><b>${d.posts}</b><small>منشور</small></div><div><b>${d.friends.length}</b><small>صديق</small></div><div><b>${d.stories}</b><small>قصص</small></div><div><b>${d.incoming.length + d.outgoing.length}</b><small>طلبات</small></div>`;
+        el.querySelector('#adRecent').innerHTML = d.recent.length ? `<div class="ad-sec">📝 آخر المنشورات</div>` + d.recent.map(p => `<div class="ad-log"><span>${esc(p.x) || (p.img ? '📷 صورة' : '—')}</span><small>${ftime(p.t)} · ❤ ${p.lk} · 💬 ${p.cm}</small></div>`).join('') : '';
+      });
       el.querySelector('#adAct').onclick = e => {
         const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
         if (a === 'edit') editForm(u); else if (a === 'pass') passForm(u); else if (a === 'disable') stForm(u, 'disabled'); else if (a === 'suspend') stForm(u, 'suspended'); else if (a === 'ban') stForm(u, 'banned');
