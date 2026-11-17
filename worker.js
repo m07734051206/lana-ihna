@@ -161,7 +161,7 @@ async function notify(env, uid, n, pushKind) {
   await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home' });
 }
 const TOUCH = { heart: ['💓', 'لمسك', 'touch'], kiss: ['😘', 'أرسل لك قبلة', 'touch'], miss: ['🥺', 'اشتاق لك', 'touch'], morning: ['☀️', 'يقول لك صباح الخير', 'touch'], think: ['💭', 'يفكر فيك الآن', 'ping'] };
-const miniProf = async (env, id, withPhoto) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, status: p.status || '', age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { birth: a.birth || '', wloc: p.wloc || null } : {}) }; };
+const miniProf = async (env, id, withPhoto, showBirth) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, status: p.status || '', age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { wloc: p.wloc || null } : {}), ...(showBirth ? { birth: a.birth || '' } : {}) }; };
 
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), {
   status,
@@ -236,7 +236,6 @@ async function ensureSeed(env) {
 }
 const CFG0 = { signup: { open: false, approve: false, note: '' }, pages: {} };
 const APK_MIN0 = 0;
-const WA_LINK = 'https://chat.whatsapp.com/HzI7018yZ2E65QtYCPMVmA';
 async function getCfg(env) { const c = await kvGet(env, 'sys_cfg', {}); return { signup: { ...CFG0.signup, ...(c.signup || {}) }, pages: c.pages || {} }; }
 async function logAct(env, who, text) { const l = await kvGet(env, 'sys_log', []); l.unshift({ t: Date.now(), by: who, x: String(text).slice(0, 160) }); await kvPut(env, 'sys_log', l.slice(0, 80)); }
 function policyFor(a, cfg) {
@@ -401,7 +400,7 @@ export default {
         const b = parseInt(url.searchParams.get('b') || '0', 10) || 0;
         const min = Math.max(parseInt(await kvGet(env, 'sys_apkmin', 0), 10) || 0, APK_MIN0);
         const need = b < min;
-        return json(need ? { need: true, min, link: WA_LINK } : { need: false, min });
+        return json(need ? { need: true, min, link: url.origin + '/hekaya-two.apk' } : { need: false, min });
       }
       if (p === '/api/apk/release' && request.method === 'POST') {
         const tk = request.headers.get('x-apk-token') || '';
@@ -698,7 +697,7 @@ export default {
         if (A.partner && (await getAcc(env, A.partner)) && !(await shadowed(env, A, A.partner))) ids.add(A.partner);
         for (const f of await frRows(env, me)) { const o = other(f, me); if (await kvGet(env, 'bl_' + o + '_' + me, 0)) continue; if (await shadowed(env, A, o)) continue; if (f.st === 'ok') ids.add(o); else if (f.by === me) out.push(o); else inc.push(o); }
         const pr = (await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'pres\\_%' ESCAPE '\\'").all()).results, pres = {}; pr.forEach(r => { pres[r.k.slice(5)] = Number(r.v) || 0; });
-        const fr = []; for (const id of ids) { if (await kvGet(env, 'bl_' + me + '_' + id, 0)) continue; const a = await getAcc(env, id); if (!a || effStatus(a) !== 'active') continue; fr.push({ ...(await miniProf(env, id, true)), pres: pres[id] || 0 }); }
+        const fr = []; for (const id of ids) { if (await kvGet(env, 'bl_' + me + '_' + id, 0)) continue; const a = await getAcc(env, id); if (!a || effStatus(a) !== 'active') continue; fr.push({ ...(await miniProf(env, id, true, id === A.partner)), pres: pres[id] || 0 }); }
         const mk = async l => { const o = []; for (const id of l) { const a = await getAcc(env, id); if (a && effStatus(a) === 'active') o.push(await miniProf(env, id, false)); } return o; };
         const bls = (await env.DB.prepare("SELECT k FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('bl\\_' + me + '\\_%').all()).results.map(r => r.k.split('_')[2]);
         const blocked = []; for (const id of bls) { const a = await getAcc(env, id); if (a) blocked.push({ id, login: a.login, name: a.name }); }
@@ -838,7 +837,7 @@ export default {
         for (const r of rs) { const [, f, t] = r.k.split('_'); if (t === me) inc.push(f); else if (f === me) out.push(t); }
         const mk = async l => { const o = []; for (const id of l) { const a = await getAcc(env, id); if (a && effStatus(a) === 'active') o.push(await miniProf(env, id, false)); } return o; };
         const pt = A.partner ? await getAcc(env, A.partner) : null;
-        return json({ partner: pt ? await miniProf(env, pt.id, true) : null, since: pt ? (A.psince || 0) : 0, incoming: await mk(inc), outgoing: await mk(out) });
+        return json({ partner: pt ? await miniProf(env, pt.id, true, true) : null, since: pt ? (A.psince || 0) : 0, incoming: await mk(inc), outgoing: await mk(out) });
       }
       if (p === '/api/partner' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
@@ -945,7 +944,7 @@ export default {
         }
         if (sec === 'album') { const rs = await env.DB.prepare("SELECT k, size, u FROM blobs WHERE s = 'lna-album/photos' AND d = 0 AND k LIKE ? ESCAPE '\\' ORDER BY u DESC LIMIT 200").bind(ns.replace(/_/g, '\\_') + '%').all(); return json({ items: rs.results.map(r => ({ k: r.k.slice(ns.length), size: r.size, u: r.u })) }); }
         if (sec === 'songs') { const l = (await stv('songsSaved')) || []; return json({ items: l.slice(0, 200).map(x => ({ title: String(x.title || '').slice(0, 120), artist: String(x.artist || '').slice(0, 80), art: String(x.art || '').slice(0, 300) })) }); }
-        if (sec === 'occ') return json({ items: ((await stv('occCustom')) || []).slice(0, 100), birth: oa.birth || '' });
+        if (sec === 'occ') return json({ items: ((await stv('occCustom')) || []).slice(0, 100), birth: (oa.partner === me && ((await getAcc(env, me)) || {}).partner === owner) ? (oa.birth || '') : '' });
         if (sec === 'garden') { const g = (await stv('plant')) || {}; return json({ name: String(g.name || ''), born: g.born || 0, hearts: g.hearts || 0, flowers: (g.flowers || []).length, fruits: (g.fruits || []).length, waters: (g.waters || []).length, G: g.G || 0 }); }
         return json({ error: 'bad_request' }, 400);
       }

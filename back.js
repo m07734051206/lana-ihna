@@ -106,7 +106,12 @@
     const g = document.createElement('div'); g.id = 'upGate';
     g.innerHTML = '<div class="ug-t">حكاية اثنين</div><h2>يلزم تحديث التطبيق</h2><p>صدر إصدار جديد فيه تحسينات مهمة. اضغط الزر لتنزيل التحديث وتثبيته.</p><button type="button" id="ugGo">حدّث الآن</button>';
     document.body.appendChild(g);
-    $$('ugGo').onclick = () => { if (!link) return; let w = null; try { w = window.open(link, '_blank'); } catch (e) { } if (!w) location.href = link; };
+    $$('ugGo').onclick = async () => {
+      if (!link) return;
+      try { const Br = CAP.Plugins && CAP.Plugins.Browser; if (Br && Br.open) { await Br.open({ url: link }); return; } } catch (e) { }
+      try { const u = new URL(link); location.href = 'intent://' + u.host + u.pathname + '#Intent;scheme=https;action=android.intent.action.VIEW;end'; return; } catch (e) { }
+      let w = null; try { w = window.open(link, '_blank'); } catch (e) { } if (!w) location.href = link;
+    };
     ['touchmove', 'wheel'].forEach(ev => g.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   }
   if (NATIVE) { setTimeout(checkVer, 1200); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); }); setInterval(checkVer, 300000); }
