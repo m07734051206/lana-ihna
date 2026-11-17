@@ -2147,9 +2147,9 @@ body.lite .fd-c,body.lite .glass{box-shadow:none!important}
 .cv2 .vs{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px;line-height:1;padding:0;flex:none}
 
 /* ===== عسل v19: ملء الشاشة + شريط الأوامر + الصفحة الرئيسية ===== */
-:root{--cbar:104px}
+:root{--cbar:0px}
 body.asal-fs{overflow:hidden}
-body.asal-fs #nav,body.asal-fs .topbar,body.asal-fs #miniPlayer,body.asal-fs #mini,body.asal-fs #kCmdBtn,body.asal-fs .fd-fab{display:none!important}
+body.asal-fs #nav,body.asal-fs .topbar,body.asal-fs #miniPlayer,body.asal-fs #mini,body.asal-fs .fd-fab{display:none!important}
 body.asal-fs #app{padding:0!important;max-width:none;min-height:100dvh}
 #v-kidroom.on,#v-asalgarden.on{position:fixed;inset:0;z-index:40;margin:0;padding:0;overflow:hidden;background:#2a1636}
 #v-kidroom .page-head,#v-asalgarden .page-head{position:absolute;top:calc(var(--safe-t) + 8px);left:10px;right:10px;z-index:60;margin:0;pointer-events:none;align-items:flex-start}
@@ -2193,3 +2193,24 @@ body.asal-fs #app{padding:0!important;max-width:none;min-height:100dvh}
 #v-asal .stack{display:grid;gap:10px}
 #v-asalgarden.on .ag-in{bottom:var(--cbar)}
 #v-asalgarden.on #agScene .ag-bar-btns{top:calc(var(--safe-t) + 62px);left:10px;z-index:30}
+
+/* ===== قائمة عسل القوسية ===== */
+#kCmdBtn{width:46px;height:46px;font-size:22px;opacity:.9;z-index:95;transition:transform .25s,box-shadow .25s}
+#kCmdBtn::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;border:2px solid #2a1330;background:#4ac26b}
+#kCmdBtn[data-st="a"]::after{background:#4aa8ff}#kCmdBtn[data-st="z"]::after{background:#b9a3ff}
+body.kc-open #kCmdBtn{opacity:1;transform:rotate(90deg) scale(1.05);box-shadow:0 0 0 6px rgba(246,205,98,.45),0 8px 22px rgba(0,0,0,.5);background:linear-gradient(135deg,#a64cc9,#6b2a95)}
+body.asal-fs #kCmdBtn{display:grid!important;top:42%}
+#kCmd.arc{position:fixed;inset:0;z-index:92;background:rgba(10,4,24,.5);display:block;opacity:0;transition:opacity .22s}
+#kCmd.arc.on{opacity:1}
+#kCmd .kc-arc{position:absolute;inset:0;pointer-events:none}
+#kCmd .kc-o{position:absolute;width:56px;height:56px;border-radius:50%;pointer-events:auto;display:grid;place-items:center;padding:0;color:#fff;background:linear-gradient(145deg,rgba(96,52,126,.96),rgba(40,16,64,.97));border:1.5px solid rgba(246,205,98,.6);box-shadow:0 8px 22px rgba(0,0,0,.55);opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2);transition:transform .34s cubic-bezier(.2,1.1,.3,1.15) var(--d),opacity .2s var(--d)}
+#kCmd .kc-arc.on .kc-o{opacity:1;transform:none}
+#kCmd .kc-o i{font-style:normal;font-size:25px;line-height:1;margin-top:2px}
+#kCmd .kc-o span{position:absolute;top:50%;right:calc(100% + 7px);transform:translateY(-50%);padding:3px 9px;border-radius:99px;background:rgba(20,8,34,.82);font:700 12px Cairo,sans-serif;white-space:nowrap}
+#kCmd .kc-o:active{background:linear-gradient(145deg,#ffe28a,#c98d22)}
+#kCmd .kc-o.sub{background:rgba(255,255,255,.14)}
+#kWrite{position:fixed;left:12px;right:12px;top:calc(var(--safe-t,0px) + 64px);z-index:96;display:flex;gap:8px;padding:8px;border-radius:99px;background:rgba(30,12,48,.96);border:1px solid rgba(246,205,98,.45);box-shadow:0 10px 30px rgba(0,0,0,.55);opacity:0;transform:translateY(-10px);transition:.22s}
+#kWrite.on{opacity:1;transform:none}
+#kWrite input{flex:1;min-width:0;height:38px;padding:0 14px;border-radius:99px;border:0;background:rgba(255,255,255,.1);color:#fff;font:inherit}
+#kWrite button{width:38px;height:38px;border-radius:50%;border:0;background:linear-gradient(135deg,#ff7fb2,#c46bff);color:#fff;font-size:15px;padding:0}
+#kWrite .x{background:rgba(255,255,255,.14)}

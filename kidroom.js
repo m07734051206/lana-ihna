@@ -2263,22 +2263,55 @@ const kid = (() => {
     return true;
   }
   let cmdEl = null;
-  function closeCmd() { const el = cmdEl; if (!el) return; cmdEl = null; el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 280); }
+  function closeCmd() { const el = cmdEl; if (!el) return; cmdEl = null; document.body.classList.remove('kc-open'); const kb = document.getElementById('kCmdBtn'); if (kb) kb.textContent = '💬'; el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 280); }
   const CMDS = [['come', '🏃‍♀️ تعالي'], ['go', '🚶‍♀️ اذهبي'], ['sing', '🎤 غنّي'], ['song', '🎵 أغنية'], ['baba', '💬 راسلي بابا'], ['play', '🧸 العبي'], ['story', '📖 حكاية'], ['joke', '😂 نكتة'], ['dance', '💃 ارقصي'], ['hug', '🤗 حضن'], ['kiss', '😘 بوسة'], ['wr', '👗 الخزانة'], ['mute', '🔇 كتم'], ['unmute', '🔊 صوت']];
   const herePresent = () => K.vis && !hiddenNow() && K.x > -40 && K.x < innerWidth + 40;
   const herePage = () => MIS ? MIS.page : (sleepLocked() ? 'kidroom' : K.view || curView());
   const fsOn = () => document.body.classList.contains('asal-fs');
-  function openCmd() {
-    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'dock' + (fsOn() ? ' fs' : '');
-    const muted = KD.voice === false || !KD.snd;
-    const tile = c => { const i = c[1].indexOf(' '); return `<button type="button" data-c="${c[0]}"><i>${c[1].slice(0, i)}</i><span>${eh(c[1].slice(i + 1))}</span></button>`; };
-    el.innerHTML = `<div class="kc-box"><form class="kc-f"><input type="text" placeholder="قولي لـ${eh(KD.name)} شي…" maxlength="120" autocomplete="off"><button type="submit">➤</button></form><div class="kc-tiles">${(!herePresent() ? [['goher', '👣 اذهب لها']] : []).concat(CMDS.filter(c => !(c[0] === 'mute' && muted) && !(c[0] === 'unmute' && !muted))).map(tile).join('')}</div></div>`;
-    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
-    el.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; let c = b.dataset.c; if (c === 'go') c = 'goRand'; if (!fsOn()) closeCmd(); runCmd(c); });
-    const f = el.querySelector('form'); if (f) f.addEventListener('submit', e => { e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return; f.querySelector('input').value = ''; f.querySelector('input').blur(); if (!fsOn()) closeCmd(); talkTo(v); });
-    if (!fsOn()) setTimeout(() => { const off = ev => { if (!cmdEl || ev.target.closest('#kCmd,#kCmdBtn')) return; document.removeEventListener('pointerdown', off, true); closeCmd(); }; document.addEventListener('pointerdown', off, true); }, 50);
+  const GRP = {
+    mv: ['📍 حركة', [['come', '🏃‍♀️ تعالي'], ['go', '🚶‍♀️ اذهبي'], ['goher', '👣 اذهب لها']]],
+    fun: ['🎭 تسلية', [['sing', '🎤 غنّي'], ['song', '🎵 أغنية'], ['story', '📖 حكاية'], ['joke', '😂 نكتة'], ['play', '🧸 العبي'], ['dance', '💃 ارقصي']]],
+    love: ['💗 مشاعر', [['hug', '🤗 حضن'], ['kiss', '😘 بوسة'], ['baba', '💬 راسلي بابا']]]
+  };
+  function kcPlace(el, list, back) {
+    const b = document.getElementById('kCmdBtn'), r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const n = list.length, R = Math.min(150, Math.max(118, innerWidth * .36)), sp = Math.min(150, (n - 1) * 34), box = el.querySelector('.kc-arc');
+    box.innerHTML = list.map((c, i) => {
+      const t = ((n === 1 ? 0 : -sp / 2 + i * sp / (n - 1))) * Math.PI / 180;
+      let x = cx - R * Math.cos(t), y = cy + R * Math.sin(t); y = Math.max(80, Math.min(innerHeight - 90, y)); x = Math.max(34, x);
+      const k = c[1].indexOf(' ');
+      return `<button type="button" class="kc-o${c[2] ? ' sub' : ''}" data-c="${c[0]}" style="left:${x - 28}px;top:${y - 28}px;--dx:${cx - x}px;--dy:${cy - y}px;--d:${i * 45}ms"><i>${c[1].slice(0, k)}</i><span>${eh(c[1].slice(k + 1))}</span></button>`;
+    }).join('');
+    requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on')));
   }
-  window.kidFs = on => { if (on) { if (!cmdEl && KD.on !== false) openCmd(); } else closeCmd(); };
+  function openCmd() {
+    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'arc';
+    el.innerHTML = '<div class="kc-arc"></div>';
+    document.body.appendChild(el); document.body.classList.add('kc-open'); document.getElementById('kCmdBtn').textContent = '✕';
+    requestAnimationFrame(() => el.classList.add('on')); kcMain2(el);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-c]'); if (!b) { closeCmd(); return; } let c = b.dataset.c;
+      if (c === 'back') { kcMain2(el); return; }
+      if (c.startsWith('g:')) { const g = GRP[c.slice(2)]; const own = herePresent(); const L = g[1].filter(x => x[0] !== 'goher' || !own).slice(); L.unshift(['back', '↩ رجوع', 1]); el.querySelector('.kc-arc').classList.remove('on'); setTimeout(() => kcPlace(el, L), 120); return; }
+      closeCmd();
+      if (c === 'write') { kcWrite(); return; }
+      if (c === 'go') c = 'goRand'; runCmd(c);
+    });
+  }
+  function kcMain2(el) {
+    const muted = KD.voice === false || !KD.snd, box = el.querySelector('.kc-arc'); box.classList.remove('on');
+    const L = [['g:mv', GRP.mv[0]], ['g:fun', GRP.fun[0]], ['g:love', GRP.love[0]], ['write', '⌨️ كتابة'], ['wr', '👗 الخزانة'], [muted ? 'unmute' : 'mute', muted ? '🔊 صوت' : '🔇 كتم']];
+    setTimeout(() => kcPlace(el, L), 100);
+  }
+  function kcWrite() {
+    const old = document.getElementById('kWrite'); if (old) old.remove();
+    const f = document.createElement('form'); f.id = 'kWrite'; f.innerHTML = `<input type="text" placeholder="قولي لـ${eh(KD.name)} شي…" maxlength="120" autocomplete="off"><button type="submit">➤</button><button type="button" class="x">✕</button>`;
+    document.body.appendChild(f); const inp = f.querySelector('input'); requestAnimationFrame(() => { f.classList.add('on'); inp.focus(); });
+    f.addEventListener('submit', e => { e.preventDefault(); const v = inp.value.trim(); f.remove(); if (v) talkTo(v); });
+    f.querySelector('.x').addEventListener('click', () => f.remove());
+  }
+  window.kidFs = on => { if (!on) closeCmd(); };
+  (function dot() { const set = () => { const b = document.getElementById('kCmdBtn'); if (!b) return; b.dataset.st = sleepLocked() ? 'z' : herePresent() ? 'h' : 'a'; }; setInterval(set, 2500); setTimeout(set, 800); })();
   async function talkTo(v) {
     if (PEND) { PEND = null; paintAsk(); }
     if (!await ensureHere()) return;

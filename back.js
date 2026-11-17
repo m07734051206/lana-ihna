@@ -46,6 +46,8 @@
     const g = $$('gModal'); if (g && g.classList.contains('on')) { try { if (!(g.className.includes('name') && window.plGet && !plGet().name)) { window.gClose && gClose(); return true; } } catch (e) { } }
     const lb = $$('lightbox'); if (lb && lb.classList.contains('on')) { try { closeLightbox(); } catch (e) { lb.click(); } return true; }
     const st = $$('stage'); if (st && st.classList.contains('on')) { try { stopCelebration(); } catch (e) { } return true; }
+    const kc = $$('kCmd'); if (kc) { const kb = $$('kCmdBtn'); if (kb) kb.click(); return true; }
+    const kw = $$('kWrite'); if (kw) { kw.remove(); return true; }
     const ks = $$('kSheet'); if (ks && ks.classList.contains('on')) { ks.classList.remove('on'); return true; }
     let top = null, ti = -1;
     OV.forEach(id => { const e = $$(id); if (e && e.isConnected && e.id !== 'kSheet' && getComputedStyle(e).display !== 'none') { const ix = [...document.body.children].indexOf(e); if (ix >= ti) { top = e; ti = ix; } } });
