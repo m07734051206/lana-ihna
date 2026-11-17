@@ -46,6 +46,8 @@
     const g = $$('gModal'); if (g && g.classList.contains('on')) { try { if (!(g.className.includes('name') && window.plGet && !plGet().name)) { window.gClose && gClose(); return true; } } catch (e) { } }
     const lb = $$('lightbox'); if (lb && lb.classList.contains('on')) { try { closeLightbox(); } catch (e) { lb.click(); } return true; }
     const st = $$('stage'); if (st && st.classList.contains('on')) { try { stopCelebration(); } catch (e) { } return true; }
+    if ($$('clScr')) { try { callUI.back(); } catch (e) { } return true; }
+    const cp = $$('clPerm'); if (cp) { cp.click(); return true; }
     const kc = $$('kCmd'); if (kc) { const kb = $$('kCmdBtn'); if (kb) kb.click(); return true; }
     const kw = $$('kWrite'); if (kw) { kw.remove(); return true; }
     const ks = $$('kSheet'); if (ks && ks.classList.contains('on')) { ks.classList.remove('on'); return true; }

@@ -14,12 +14,13 @@
   function menu(id) {
     const F = window.friends; if (!F) return; const f = F.list().find(x => x.id === id); const nm = f ? f.name : 'الصديق';
     const pt = F.partner && F.partner(), isPt = pt && pt.id === id;
-    const items = [['prof', '👤', 'عرض الملف الشخصي'], ['chat', '💬', 'مراسلة'], ['posts', '📝', 'منشوراته']];
+    const items = [['prof', '👤', 'عرض الملف الشخصي'], ['chat', '💬', 'مراسلة'], ['callperm', '📞', 'من يستطيع الاتصال بي'], ['posts', '📝', 'منشوراته']];
     if (f) { items.push(['space', '🗂', 'مشاركة مساحتي معه']); if (!nolegacy()) { if (isPt) items.push(['unlink', '💔', 'إنهاء الارتباط']); else if (!pt) items.push(['pr', '💞', 'دعوة للارتباط كشريك']); } items.push(['rm', '➖', 'إلغاء الصداقة', 'danger'], ['bl', '🚫', 'حظر', 'danger']); }
     const sh = F.sheet(`<h3>${esc(nm)}</h3><div class="fp-menu">${items.map(i => `<button type="button" class="${i[3] || ''}" data-do="${i[0]}"><span>${i[1]}</span>${i[2]}</button>`).join('')}</div><button type="button" class="btn ghost" data-do="x">إغلاق</button>`);
     sh.onclick = async e => {
       const b = e.target.closest('[data-do]'); if (!b) return; const a = b.dataset.do; F.closeSheet(); if (a === 'x') return;
       if (a === 'prof') return open(id);
+      if (a === 'callperm') return window.callUI && callUI.permSheet();
       if (a === 'posts') return open(id, true);
       if (a === 'chat') { close(); return F.openChat(id); }
       if (a === 'space') return window.spaces && spaces.shareSheet(id);

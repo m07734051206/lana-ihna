@@ -75,7 +75,7 @@ async function fcmSend(env, token, payload) {
   const sa = JSON.parse(env.FCM_KEY), at = await fcmToken(env);
   const res = await fetch(env.FCM_SEND_URL || ('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send'), {
     method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: { token, notification: { title: payload.title, body: payload.body }, data: { kind: String(payload.kind), go: String(payload.go || 'home'), title: String(payload.title), body: String(payload.body) }, android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } } })
+    body: JSON.stringify({ message: { token, android: payload.kind === 'call' ? { priority: 'HIGH', ttl: '35s' } : { priority: 'HIGH' }, notification: { title: payload.title, body: payload.body }, data: { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title), body: String(payload.body) }, android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } } })
   });
   return res.status;
 }
@@ -95,6 +95,35 @@ async function pushTo(env, uid, payload) {
       } catch (e) { }
     }));
   } catch (e) { }
+}
+
+/* ---------- المكالمات الصوتية (إشارات WebRTC) ---------- */
+const kvJ = (env, k, v) => kvPut(env, k, JSON.stringify(v));
+const CALL_RING = 35000, CALL_MAX = 6 * 3600000;
+const callFresh = c => !!c && c.st !== 'end' && (c.st === 'ans' ? Date.now() - (c.ans || c.t) < CALL_MAX : Date.now() - c.t < CALL_RING + 6000);
+async function callOf(env, uid) { const id = await kvGet(env, 'sys_callof_' + uid, ''); if (!id) return null; const c = await kvGet(env, 'sys_call_' + id, null); if (!callFresh(c)) { if (c && c.st !== 'end') await finishCall(env, c, c.st === 'ans' ? 'done' : 'miss'); else await kvJ(env, 'sys_callof_' + uid, ''); return null; } return c; }
+async function finishCall(env, c, why) {
+  if (!c || c.st === 'end') return;
+  const had = c.st === 'ans', t = Date.now(); c.st = 'end'; c.why = why; c.end = t;
+  await kvPut(env, 'sys_call_' + c.id, c);
+  for (const u of [c.from, c.to]) if ((await kvGet(env, 'sys_callof_' + u, '')) === c.id) await kvJ(env, 'sys_callof_' + u, '');
+  let text = '';
+  if (had) { const d = Math.max(1, Math.round((t - (c.ans || t)) / 1000)); text = '📞 مكالمة صوتية · ' + Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0'); }
+  else if (why === 'decline') text = '📞 تم رفض المكالمة';
+  else text = '📞 اتصال فائت';
+  const id = 'msg_' + String(t).padStart(13, '0') + '_' + randHex(2).slice(0, 4);
+  const m = { id, from: c.from, t, room: 'main', pk: pairKey(c.from, c.to), text, call: had ? 'done' : why === 'decline' ? 'decline' : 'missed' };
+  await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?)').bind(id, JSON.stringify(m), t).run();
+  if (!had && why !== 'decline') { const me = await getProfile(env, c.from); await notify(env, c.to, { k: 'msg', from: c.from, title: me.name, body: '📞 اتصال فائت', go: 'pchat' }); }
+}
+async function iceServers(env) {
+  const base = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return base;
+  try {
+    const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(env.TURN_KEY_ID) + '/credentials/generate-ice-servers', { method: 'POST', headers: { authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: 7200 }) });
+    if (!r.ok) return base; const j = await r.json(); const l = Array.isArray(j.iceServers) ? j.iceServers : (j.iceServers ? [j.iceServers] : []);
+    return l.length ? l.concat(base.slice(1)) : base;
+  } catch (e) { return base; }
 }
 const pairKey = (a, b) => [a, b].sort().join('|');
 const msgVisible = (m, pk) => !!pk && (m.pk ? m.pk === pk : pk === 'g1|m1');
@@ -379,7 +408,7 @@ export default {
         if (!env.APK_TOKEN || tk.length < 16 || tk !== env.APK_TOKEN) return json({ error: 'forbidden' }, 403);
         let bd = {}; try { bd = await request.json(); } catch (e) { }
         const v = parseInt(bd.version, 10);
-        if (!(v > 0 && v < 100000)) return json({ error: 'bad_request' }, 400);
+        if (!(v > 0 && v < 10000000)) return json({ error: 'bad_request' }, 400);
         const cur = parseInt(await kvGet(env, 'sys_apkmin', 0), 10) || 0;
         if (v > cur) await kvPut(env, 'sys_apkmin', v);
         return json({ ok: true, min: Math.max(v, cur) });
@@ -409,6 +438,67 @@ export default {
         const out = {};
         for (const r of rs.results) out[ns ? r.k.slice(ns.length) : r.k] = { v: r.v, u: r.u };
         return json(out);
+      }
+
+      /* ---------- المكالمات الصوتية ---------- */
+      if (p.startsWith('/api/call/')) {
+        if (!(await authed(request, env))) return deny(request);
+        const uid = uidOf(request), t = Date.now();
+        if (p === '/api/call/ice' && request.method === 'GET') return json({ iceServers: await iceServers(env) });
+        if (p === '/api/call/perm') {
+          if (request.method === 'GET') return json({ v: await kvGet(env, 'sys_cp_' + uid, 'friends') });
+          let b; try { b = await readBody(request, 400); } catch { return json({ error: 'bad_request' }, 400); }
+          if (!['all', 'friends', 'partner', 'none'].includes(b.v)) return json({ error: 'bad_request' }, 400);
+          await kvJ(env, 'sys_cp_' + uid, b.v); return json({ ok: true, v: b.v });
+        }
+        if (p === '/api/call/inc' && request.method === 'GET') {
+          const c = await callOf(env, uid);
+          if (!c || c.st !== 'ring' || c.to !== uid) return json({ call: null });
+          const pr = await getProfile(env, c.from);
+          return json({ call: { id: c.id, from: c.from, name: pr.name, t: c.t, left: Math.max(0, CALL_RING - (t - c.t)) } });
+        }
+        if (p === '/api/call/start' && request.method === 'POST') {
+          let b; try { b = await readBody(request, 14000); } catch { return json({ error: 'bad_request' }, 400); }
+          const to = /^[a-z0-9]{2,16}$/.test(b.to || '') ? b.to : ''; const offer = typeof b.offer === 'string' && b.offer.length < 10000 ? b.offer : '';
+          if (!to || !offer || to === uid) return json({ error: 'bad_request' }, 400);
+          if ((await relOf(env, uid, to)) !== 'ok') return json({ error: 'not_friends' }, 403);
+          const perm = await kvGet(env, 'sys_cp_' + to, 'friends');
+          if (perm === 'none') return json({ error: 'refused' }, 403);
+          if (perm === 'partner') { const A = await getAcc(env, uid), B = await getAcc(env, to); if (!(A && B && (A.partner === to || B.partner === uid))) return json({ error: 'refused' }, 403); }
+          if (await callOf(env, to)) return json({ error: 'busy' }, 409);
+          { const mine = await callOf(env, uid); if (mine) await finishCall(env, mine, mine.st === 'ans' ? 'done' : 'cancel'); }
+          const id = 'c' + t.toString(36) + randHex(2);
+          const c = { id, from: uid, to, t, st: 'ring', sig: [{ f: uid, k: 'offer', d: offer }] };
+          await kvPut(env, 'sys_call_' + id, c); await kvJ(env, 'sys_callof_' + uid, id); await kvJ(env, 'sys_callof_' + to, id);
+          const me = await getProfile(env, uid);
+          await bg(pushTo(env, to, { kind: 'call', title: me.name, body: '📞 اتصال صوتي وارد…', go: 'pchat', call: id }));
+          return json({ ok: true, id, ring: CALL_RING });
+        }
+        let b = {}; if (request.method === 'POST') { try { b = await readBody(request, 14000); } catch { return json({ error: 'bad_request' }, 400); } }
+        const id = String(request.method === 'GET' ? url.searchParams.get('id') : b.id) || '';
+        if (!/^c[a-z0-9]{6,24}$/.test(id)) return json({ error: 'bad_request' }, 400);
+        let c = await kvGet(env, 'sys_call_' + id, null);
+        if (!c || (c.from !== uid && c.to !== uid)) return json({ error: 'not_found' }, 404);
+        if (c.st === 'ring' && t - c.t > CALL_RING + 4000) { await finishCall(env, c, 'miss'); c = await kvGet(env, 'sys_call_' + id, c); }
+        if (p === '/api/call/poll' && request.method === 'GET') {
+          const since = Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0);
+          return json({ st: c.st, why: c.why || '', n: c.sig.length, sig: c.sig.slice(since).filter(x => x.f !== uid), t: c.t });
+        }
+        if (p === '/api/call/answer' && request.method === 'POST') {
+          if (c.to !== uid || c.st !== 'ring') return json({ error: 'gone' }, 409);
+          c.st = 'ans'; c.ans = t; await kvPut(env, 'sys_call_' + id, c); return json({ ok: true });
+        }
+        if (p === '/api/call/sig' && request.method === 'POST') {
+          if (c.st === 'end') return json({ error: 'gone' }, 409);
+          if (!['answer', 'ice'].includes(b.k) || typeof b.d !== 'string' || b.d.length > 10000) return json({ error: 'bad_request' }, 400);
+          if (c.sig.length >= 160) return json({ error: 'too_many' }, 429);
+          c.sig.push({ f: uid, k: b.k, d: b.d }); await kvPut(env, 'sys_call_' + id, c); return json({ ok: true, n: c.sig.length });
+        }
+        if (p === '/api/call/end' && request.method === 'POST') {
+          const why = c.st === 'ans' ? 'done' : uid === c.from ? (b.why === 'miss' ? 'miss' : 'cancel') : 'decline';
+          await finishCall(env, c, why); return json({ ok: true });
+        }
+        return json({ error: 'not_found' }, 404);
       }
 
       if (p === '/api/push/key' && request.method === 'GET') return json({ key: VAPID.pub });
