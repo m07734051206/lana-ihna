@@ -1,11 +1,14 @@
 name: Build Android APK
 
 on:
+  push:
+    paths:
+      - 'apk-version.txt'
   workflow_dispatch:
     inputs:
       url:
-        description: 'رابط التطبيق مثل https://lana-ihna.xxxx.workers.dev (بدون / في النهاية)'
-        required: true
+        description: 'اتركه فارغاً (الرابط يُقرأ من app-url.txt)'
+        required: false
 
 permissions:
   contents: write
@@ -13,10 +16,19 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      APP_URL: ${{ inputs.url }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read version and app url
+        run: |
+          set -e
+          V=$(tr -dc '0-9' < apk-version.txt)
+          [ -n "$V" ] || { echo "apk-version.txt فارغ"; exit 1; }
+          U="${{ inputs.url }}"
+          [ -n "$U" ] || U=$(tr -d ' \r\n' < app-url.txt)
+          case "$U" in https://*) ;; *) echo "ضع رابط التطبيق في ملف app-url.txt"; exit 1;; esac
+          echo "APK_VER=$V" >> $GITHUB_ENV
+          echo "APP_URL=$U" >> $GITHUB_ENV
 
       - uses: actions/setup-node@v4
         with:
@@ -32,10 +44,10 @@ jobs:
           set -e
           mkdir -p build && cd build
           cp ../capacitor.config.json .
-          sed -i "s#__APP_URL__#${APP_URL%/}#" capacitor.config.json
+          sed -i "s#__APP_URL__#${APP_URL%/}#; s#__APK_VER__#${APK_VER}#" capacitor.config.json
           cat capacitor.config.json
           npm init -y > /dev/null
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/push-notifications@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/push-notifications@7 @capacitor/app@7 @capacitor/splash-screen@7
           mkdir -p www
           cat > www/index.html <<'HTML'
           <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -62,6 +74,12 @@ jobs:
             done
           done
           mkdir -p $RES/drawable
+          cp ../splash.png $RES/drawable/splash.png
+          cat > $RES/values/hk_splash.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="hkBlack">#040107</color></resources>
+          XML
+          sed -i "s#versionCode 1#versionCode ${APK_VER}#; s#versionName \"1.0\"#versionName \"${APK_VER}\"#" android/app/build.gradle
           convert -size 96x96 xc:none -fill white -draw "path 'M48 84 C10 56 6 36 6 28 C6 14 17 6 28 6 C37 6 44 11 48 18 C52 11 59 6 68 6 C79 6 90 14 90 28 C90 36 86 56 48 84 Z'" $RES/drawable/ic_stat_hekaya.png
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application#' $M
@@ -83,4 +101,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/android/app/build/outputs/apk/debug/app-debug.apk hekaya-two.apk
-          gh release create "apk-${{ github.run_number }}" hekaya-two.apk --title "حكاية اثنين — نسخة ${{ github.run_number }}" --notes "ثبّت ملف hekaya-two.apk على جهازك"
+          gh release create "apk-${APK_VER}-${{ github.run_number }}" hekaya-two.apk --title "حكاية اثنين — نسخة ${APK_VER}" --notes "ثبّت ملف hekaya-two.apk على جهازك"
+
+      - name: Tell the app server a new APK exists
+        env:
+          APK_TOKEN: ${{ secrets.APK_TOKEN }}
+        run: |
+          if [ -z "$APK_TOKEN" ]; then echo "APK_TOKEN غير مضبوط - تخطي إشعار الخادم"; exit 0; fi
+          curl -fsS -X POST "${APP_URL%/}/api/apk/release" -H "x-apk-token: $APK_TOKEN" -H "content-type: application/json" -d "{\"version\":${APK_VER}}"
