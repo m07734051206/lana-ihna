@@ -22,12 +22,15 @@ jobs:
       - name: Read version and app url
         run: |
           set -e
-          V=$(tr -dc '0-9' < apk-version.txt)
-          [ -n "$V" ] || { echo "apk-version.txt فارغ"; exit 1; }
+          VN=$(tr -d ' \r\n' < apk-version.txt)
+          echo "$VN" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "apk-version.txt يجب أن يكون بصيغة 1.0.0"; exit 1; }
+          IFS=. read -r VA VB VC <<< "$VN"
+          V=$((VA*10000 + VB*100 + VC))
           U="${{ inputs.url }}"
           [ -n "$U" ] || U=$(tr -d ' \r\n' < app-url.txt)
           case "$U" in https://*) ;; *) echo "ضع رابط التطبيق في ملف app-url.txt"; exit 1;; esac
           echo "APK_VER=$V" >> $GITHUB_ENV
+          echo "APK_NAME=$VN" >> $GITHUB_ENV
           echo "APP_URL=$U" >> $GITHUB_ENV
 
       - uses: actions/setup-node@v4
@@ -47,7 +50,7 @@ jobs:
           sed -i "s#__APP_URL__#${APP_URL%/}#; s#__APK_VER__#${APK_VER}#" capacitor.config.json
           cat capacitor.config.json
           npm init -y > /dev/null
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/push-notifications@7 @capacitor/app@7 @capacitor/splash-screen@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/push-notifications@7 @capacitor/app@7 @capacitor/splash-screen@7 @capacitor/browser@7
           mkdir -p www
           cat > www/index.html <<'HTML'
           <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -79,7 +82,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources><color name="hkBlack">#040107</color></resources>
           XML
-          sed -i "s#versionCode 1#versionCode ${APK_VER}#; s#versionName \"1.0\"#versionName \"${APK_VER}\"#" android/app/build.gradle
+          sed -i "s#versionCode 1#versionCode ${APK_VER}#; s#versionName \"1.0\"#versionName \"${APK_NAME}\"#" android/app/build.gradle
           convert -size 96x96 xc:none -fill white -draw "path 'M48 84 C10 56 6 36 6 28 C6 14 17 6 28 6 C37 6 44 11 48 18 C52 11 59 6 68 6 C79 6 90 14 90 28 C90 36 86 56 48 84 Z'" $RES/drawable/ic_stat_hekaya.png
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application#' $M
@@ -95,13 +98,33 @@ jobs:
           cd build/android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+          echo "FP=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')" >> $GITHUB_ENV
 
-      - name: Publish APK
+      - name: Publish APK on the app site
+        run: |
+          set -e
+          cp build/android/app/build/outputs/apk/debug/app-debug.apk hekaya-two.apk
+          git config user.name "hekaya-build"
+          git config user.email "build@users.noreply.github.com"
+          git add -f hekaya-two.apk
+          git commit -m "APK ${APK_NAME}" || echo "لا تغيير"
+          git pull --rebase origin main || true
+          git push origin HEAD:main
+          SZ=$(stat -c %s hekaya-two.apk)
+          echo "APK_SIZE=$SZ" >> $GITHUB_ENV
+          echo "ننتظر نشر الملف على الموقع..."
+          for i in $(seq 1 40); do
+            L=$(curl -sIL "${APP_URL%/}/hekaya-two.apk?v=${APK_NAME}-${{ github.run_number }}" | grep -i '^content-length:' | tail -1 | tr -dc '0-9')
+            if [ "$L" = "$SZ" ]; then echo "الملف جاهز على الموقع"; exit 0; fi
+            sleep 15
+          done
+          echo "تحذير: لم يظهر الملف على الموقع بعد 10 دقائق"; exit 1
+
+      - name: Also keep a GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/android/app/build/outputs/apk/debug/app-debug.apk hekaya-two.apk
-          gh release create "apk-${APK_VER}-${{ github.run_number }}" hekaya-two.apk --title "حكاية اثنين — نسخة ${APK_VER}" --notes "ثبّت ملف hekaya-two.apk على جهازك"
+          gh release create "apk-${APK_NAME}-${{ github.run_number }}" hekaya-two.apk --title "حكاية اثنين — ${APK_NAME}" --notes "بصمة التوقيع: ${FP}" || true
 
       - name: Tell the app server a new APK exists
         env:
