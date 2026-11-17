@@ -2159,6 +2159,7 @@ const kid = (() => {
     return true;
   }
   function note(txt, page) {
+    return; /* لا تُعرض إشعارات «راحت إلى…» */
     clearTimeout(noteT); if (noteEl) noteEl.remove();
     noteEl = document.createElement('div'); noteEl.id = 'kNote';
     noteEl.innerHTML = `<span>${eh(txt)}</span>` + (page ? `<button type="button" data-np="${page}">👀 شوفوها</button>` : '') + `<button type="button" data-np="">✕</button>`;
