@@ -112,7 +112,7 @@
     const m = document.getElementById('v-more'); if (!m || document.getElementById('lxMore')) return; const box = document.createElement('div'); box.id = 'lxMore';
     const hero = m.querySelector('.mg-hero'); m.insertBefore(box, hero || m.children[1] || null);
     // بطاقات جديدة في المزيد
-    const sec = document.createElement('div'); sec.innerHTML = '<div class="more-sec"><h3>نلعب ونشاهد معاً</h3></div><div class="more-grid"><button type="button" class="tile feat" data-go="cinema" style="--t:255,120,100"><span class="ti" style="font-size:24px">🎬</span><span><b>ليلة سينما</b><small>شاهدا معاً بتزامن</small></span></button><button type="button" class="tile feat" data-go="draw" style="--t:120,180,255"><span class="ti" style="font-size:24px">🎨</span><span><b>تحدّي الرسم</b><small>ارسم ويخمّن</small></span></button><button type="button" class="tile feat" data-go="asalgarden" style="--t:120,220,150"><span class="ti" style="font-size:24px">🛝</span><span><b>حديقة عسل</b><small>ألعابها وملعبها</small></span></button></div>';
+    const sec = document.createElement('div'); sec.innerHTML = '<div class="more-sec"><h3>نلعب ونشاهد معاً</h3></div><div class="more-grid"><button type="button" class="tile feat" data-go="cinema" style="--t:255,120,100"><span class="ti" style="font-size:24px">🎬</span><span><b>ليلة سينما</b><small>شاهدا معاً بتزامن</small></span></button><button type="button" class="tile feat" data-go="draw" style="--t:120,180,255"><span class="ti" style="font-size:24px">🎨</span><span><b>تحدّي الرسم</b><small>ارسم ويخمّن</small></span></button></div>';
     const first = m.querySelector('.more-sec'); while (sec.firstChild) m.insertBefore(sec.firstChild, first);
   }
   function paintMore() {
@@ -253,7 +253,7 @@
     </div>`);
   window.asalGarden = {
     open() {
-      const sc = $('agScene'); if (!sc) return; const t = sc.getBoundingClientRect().top + scrollY, k = sc.clientWidth / 400; sc.style.height = Math.max(540 * k, innerHeight - 80 - t) + 'px'; $('agIn').style.transform = 'scale(' + k + ')'; const h = new Date().getHours(); sc.className = 'ag-scene ' + (h >= 19 || h < 5 ? 'night' : h >= 17 ? 'dusk' : h < 7 ? 'dawn' : '');
+      const sc = $('agScene'); if (!sc) return; const t = sc.getBoundingClientRect().top + scrollY, k = sc.clientWidth / 400; sc.style.height = document.body.classList.contains('asal-fs') ? '' : Math.max(540 * k, innerHeight - 80 - t) + 'px'; $('agIn').style.transform = 'scale(' + k + ')'; const h = new Date().getHours(); sc.className = 'ag-scene ' + (h >= 19 || h < 5 ? 'night' : h >= 17 ? 'dusk' : h < 7 ? 'dawn' : '');
       if (!sc._ok) { sc._ok = true; sc.addEventListener('click', e => { const b = e.target.closest('[data-ag]'); if (!b || typeof kid === 'undefined') return; kid.agPlay(b.dataset.ag); }); }
     }
   };

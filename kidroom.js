@@ -456,9 +456,9 @@ const kid = (() => {
     const r = p.el.getBoundingClientRect(); if (r.width < 30 || r.height < 6) return null;
     return { x: r.left + r.width * p.fx, y: p.at === 'bottom' ? r.bottom : p.at === 'floor' ? r.top + r.height * p.fy : r.top + 3, r };
   }
-  const okPos = q => q && q.y > 108 && q.y < innerHeight - 90 && q.x > 24 && q.x < innerWidth - 24;
+  const okPos = q => q && q.y > 108 && q.y < innerHeight - (document.body.classList.contains('asal-fs') ? 116 : 90) && q.x > 24 && q.x < innerWidth - 24;
   function choosePerch(view, avoid) {
-    const sc = view === 'garden' ? '#gScene' : view === 'kidroom' ? '#kScene' : view === 'asalgarden' ? '#agScene' : null, out = [];
+    const sc = view === 'garden' ? '#gScene' : view === 'kidroom' ? '#kScene' : view === 'asalgarden' ? '#agIn' : null, out = [];
     if (sc) document.querySelectorAll('.view.on ' + sc).forEach(el => {
       for (let i = 0; i < 5; i++) { const p = { el, fx: rnd(.12, .88), fy: view === 'garden' ? .84 : view === 'asalgarden' ? .86 : rnd(.7, .9), at: 'floor', name: sc }; const q = perchPos(p); if (okPos(q)) out.push(p); }
     });
@@ -759,21 +759,14 @@ const kid = (() => {
     <div class="row"><div><b>الاسم</b></div><input type="text" id="ksName" maxlength="14" value="${esc(KD.name)}"></div>
     <div class="row"><div><b>تظهر بالتطبيق</b><small>تطلع من طرف الشاشة وتلعب</small></div><button type="button" class="sw ${KD.on ? 'on' : ''}" id="ksOn" aria-label="يظهر"></button></div>
     <div class="row"><div><b>الصوت</b><small>ضحكات وهمسات وأغاني</small></div><button type="button" class="sw ${KD.snd ? 'on' : ''}" id="ksSnd" aria-label="الصوت"></button></div>
-    <div class="row"><div><b>مستوى الصوت</b></div><input type="range" id="ksVol" min="10" max="100" value="${Math.round(KD.vol * 100)}" style="width:150px"></div>
-    <div class="row" style="display:block"><b>🎙️ أصوات طفلة حقيقية</b><small id="ksReal">${REAL.length ? 'عندك ' + REAL.length + ' صوت محفوظ، تستعملها بدل الصوت المُركَّب.' : 'ارفع تسجيلات قصيرة (ضحكة، «ماما»، «أحبك») أو سجّلها هنا. تنحفظ على جهازك فقط.'}</small>
-      <div class="btns"><button type="button" class="btn sm" id="ksUp">رفع تسجيلات</button><button type="button" class="btn sm ghost rec" id="ksRec">⏺ سجّل</button><button type="button" class="btn sm ghost" id="ksClr">مسح الأصوات</button></div>
-      <input type="file" id="ksFile" accept="audio/*" multiple hidden></div>
     <div class="row"><div><b>تبقى بغرفتها فقط</b><small>ما تتنقل بين الصفحات</small></div><button type="button" class="sw ${KD.only ? 'on' : ''}" id="ksOnly" aria-label="غرفته فقط"></button></div>
     <div class="row"><div><b>مشاغبة الأغاني</b><small>تغيّرها وترجّعها وتقدّمها</small></div><button type="button" class="sw ${KD.naughty ? 'on' : ''}" id="ksNg" aria-label="مشاغبة"></button></div>
-    <div class="row" style="flex-direction:column;align-items:stretch;gap:8px"><div><b>🔑 مفتاح API خاص بعسل</b><small>لكلامها وصوتها وصورها فقط، منفصل عن مفتاح التطبيق ${KD.apiKey ? '✅ مفعّل' : '(المفتاح الافتراضي الخاص بها)'}</small></div><div style="display:flex;gap:6px"><input id="ksKey" type="password" dir="ltr" autocomplete="off" placeholder="AIza…" value="${esc(KD.apiKey || '')}" style="flex:1;min-width:0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--ink)"><button type="button" class="btn sm" id="ksKeySave">حفظ</button></div></div>
-    <div class="row" style="flex-direction:column;align-items:stretch;gap:8px"><div><b>💾 ذاكرة كلامها وصوتها</b><small id="ksMem">…</small><small id="ksVErr" style="color:#ffb066"></small><small>كل شي ينحفظ بالجهاز فتتكلم بدون إنترنت وبدون ما تستهلك المفتاح</small></div><div style="display:flex;gap:6px"><button type="button" class="btn sm ghost" id="ksVT" style="flex:1">🔊 اختبار</button><button type="button" class="btn sm" id="ksExp" style="flex:1">⬇️ تصدير g.m.asl</button><button type="button" class="btn sm ghost" id="ksImp" style="flex:1">⬆️ استيراد</button></div><input type="file" id="ksImpF" hidden></div>
     <div class="row"><div><b>كلامها من الذكاء</b><small>تتعلم جمل جديدة وتحفظها</small></div><button type="button" class="sw ${KD.ai !== false ? 'on' : ''}" id="ksAI" aria-label="كلام الذكاء"></button></div>
     <div class="row"><div><b>صوت واقعي لعسل</b><small>صوت طفلة حقيقي (يحتاج إنترنت)</small></div><button type="button" class="sw ${KD.voice !== false ? 'on' : ''}" id="ksVoice" aria-label="صوت واقعي"></button></div>
     <div class="row"><div><b>تبكي لما تجوع وتنعس</b></div><button type="button" class="sw ${KD.cry ? 'on' : ''}" id="ksCry" aria-label="بكاء"></button></div>
     <div class="row"><div><b>🤖 تنفّذ طلباتها تلقائياً</b><small>بدون ما تنتظر موافقتكم</small></div><button type="button" class="sw ${KD.autoAll ? 'on' : ''}" id="ksAuto" aria-label="تلقائي"></button></div>
     <div class="row"><div><b>تطلب أغنية</b><small>تسأل وتنتظر موافقتكم</small></div><button type="button" class="sw ${KD.req ? 'on' : ''}" id="ksReq" aria-label="طلب الأغاني"></button></div>
     <div class="row"><div><b>مشغّل الأغاني</b><small>إذا شلتيه بـ ✕ ارجعيه من هنا</small></div><button type="button" class="btn sm ghost" id="ksTease">إظهار</button></div>
-    <div class="row" style="display:block"><b>جرّبي صوتها</b><div class="btns"><button type="button" class="btn sm ghost" data-ks="giggle">ضحكة</button><button type="button" class="btn sm ghost" data-ks="coo">آآ</button><button type="button" class="btn sm ghost" data-ks="yay">ياي</button><button type="button" class="btn sm ghost" data-ks="kiss">قبلة</button><button type="button" class="btn sm ghost" data-ks="hum">دندنة</button></div></div>
     <button type="button" class="btn done" id="ksDone">تمام</button></div>`;
   }
   function openSheet() { sheet.innerHTML = sheetHTML(); sheet.classList.add('on'); ac(); kvStats(); }
@@ -1180,7 +1173,8 @@ const kid = (() => {
       else if (!K.want.sleep && !bedBusy && !hiddenNow()) goBed();
       return;
     }
-    const dn = dueNap(); if (dn && since(dn) >= .6) { startSleep(dn); return; } // ما أحد نيّمها: تنام لحالها
+    const dn = dueNap(); if (dn && since(dn) >= .15) { startSleep(dn); return; } // تنام لحالها
+    { const dm0 = dueMeal(); if (dm0 && since(dm0) >= .12 && !K.drag && !MIS && (!PEND) && !autoEating) { autoEat(dm0); return; } } // وتاكل لحالها
     if (!K.vis || hiddenNow()) return;
     const dm = dueMeal(), w = dm ? 'h' : dn ? 's' : null;
     if (KD.cry && w) {
@@ -1193,6 +1187,15 @@ const kid = (() => {
       fx('💧', 2, { at: { x: K.x, y: K.y - 80 * K.ks }, cls: 'drop' });
     }
   }, 3000);
+  let autoEating = false;
+  async function autoEat(m) {
+    autoEating = true;
+    try {
+      if (!K.vis || hiddenNow()) { markDone(slotKey(m.id)); KD.fed = Date.now(); saveK(); return; }
+      const tk = ++TOK; cancelMove(); markDone(slotKey(m.id)); KD.fed = Date.now(); saveK(); obeyed(false);
+      say('ياي ' + m.e + ' وقت ' + m.n + '! 😋', 2800); snd('yum'); fx([m.e, '🍎', '💗'], 5); await emote('eat', 2600); paintRoom(); idle(tk);
+    } finally { autoEating = false; }
+  }
   async function feed() {
     closeMenu();
     if (sleepLocked()) { msg('🤫 نايمة، لا توقظينها', 2400); return; }
@@ -1235,7 +1238,7 @@ const kid = (() => {
   }
   function menu(withProps = false) {
     closeMenu(); const m = document.createElement('div'); m.id = 'kMenu';
-    m.innerHTML = (withProps ? propsHTML() : '') + `<button data-m="mute">${KD.snd ? '🔇 كتم صوتها' : '🔊 تشغيل صوتها'}</button><button data-m="out">👗 ملابس</button><button data-m="sleep">${sleepLocked() ? '☀️ أيقظيها' : '😴 نيّميها'}</button><button data-m="feed">🍼 أكّليها</button><button data-m="joke">😂 نكتة</button><button data-m="toy">🧸 لعبة</button>${K.view === 'garden' ? '<button data-m="pick">🍃 قطف</button>' : ''}`;
+    m.innerHTML = (withProps ? propsHTML() : '') + `<button data-m="mute">${KD.snd ? '🔇 كتم صوتها' : '🔊 تشغيل صوتها'}</button><button data-m="out">👗 ملابس</button><button data-m="joke">😂 نكتة</button><button data-m="toy">🧸 لعبة</button>${K.view === 'garden' ? '<button data-m="pick">🍃 قطف</button>' : ''}`;
     document.body.appendChild(m); menuEl = m;
     const H = m.offsetHeight; let top = K.y - 138 * K.ks - H + 26;
     if (top < 8) top = K.y + 14; // ما فيه مكان فوق: نحطها تحت الطفل
@@ -1469,14 +1472,41 @@ const kid = (() => {
     }).join('') + `<small style="display:block;margin-top:8px;color:var(--dim)">تنام وتجوع حسب ساعة جهازكم الحقيقية</small>`;
   };
   let roomKey = '';
-  function roomSVG() {
+  // ديكور الجزء العلوي من الجدار (يظهر عند ملء الشاشة): سقف، زينة، رفوف، ساعة، قوس قزح، فانوس
+  function topDecor(et, nt, M, wood, trim, grey) {
+    let o = ''; const lamp = M('#ffe9b0', '#ffc66a', nt), soft = M('#ffffff', '#8a86b0', nt * .6), pk = M('#ff8fb6', '#7a3a6a', nt * .6);
+    // السقف والإفريز
+    o += `<rect y="${-et}" width="400" height="12" fill="${M('#fff8fb', '#3a3560', nt * .75)}"/><rect y="${-et + 12}" width="400" height="5" fill="${trim}"/><rect y="${-et + 17}" width="400" height="3" fill="rgba(0,0,0,.14)"/>`;
+    const top = -et + 22;
+    // قوس قزح على الجدار
+    if (et > 170) { const cx = 200, cy = top + Math.min(et * .42, 180), R = Math.min(120, et * .3); ['#ff7b8e', '#ffb86b', '#ffe27a', '#8fe0a0', '#8cc8ff', '#c9a0ff'].forEach((c, i) => o += `<path d="M${cx - R + i * 8} ${cy} A${R - i * 8} ${R - i * 8} 0 0 1 ${cx + R - i * 8} ${cy}" fill="none" stroke="${M(c, '#4a4a7a', nt * .55)}" stroke-width="8" opacity=".55"/>`); [[cx - R - 6, cy], [cx + R - 4, cy]].forEach(([x, y]) => o += `<g fill="${soft}" opacity=".85"><ellipse cx="${x}" cy="${y}" rx="26" ry="10"/><ellipse cx="${x + 12}" cy="${y - 7}" rx="18" ry="9"/><ellipse cx="${x - 12}" cy="${y - 4}" rx="16" ry="8"/></g>`); }
+    // فانوس ورقي معلّق
+    if (et > 120) { const lx = 74, ly = top + 52; o += `<line x1="${lx}" y1="${top - 4}" x2="${lx}" y2="${ly - 22}" stroke="${M('#8a7a6a', '#4a4a5a', nt * .5)}" stroke-width="1.4"/><ellipse cx="${lx}" cy="${ly}" rx="22" ry="26" fill="${M('#ffd9e8', '#6a4a7a', nt * .6)}"/><path d="M${lx - 22} ${ly}q22 8 44 0M${lx - 18} ${ly - 14}q18 6 36 0M${lx - 18} ${ly + 14}q18 6 36 0" stroke="${pk}" stroke-width="1.4" fill="none" opacity=".7"/><ellipse cx="${lx}" cy="${ly}" rx="10" ry="14" fill="${lamp}" opacity="${(.25 + nt * .55).toFixed(2)}"/>`; }
+    // ساعة جدارية
+    if (et > 150) { const cx = 326, cy = top + 60, now = new Date(), hh = now.getHours() % 12 + now.getMinutes() / 60, mm = now.getMinutes(), a1 = hh / 12 * 2 * Math.PI - Math.PI / 2, a2 = mm / 60 * 2 * Math.PI - Math.PI / 2; o += `<circle cx="${cx}" cy="${cy}" r="25" fill="${wood}"/><circle cx="${cx}" cy="${cy}" r="21" fill="${M('#fffaf2', '#cfcde8', nt * .55)}"/>`; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * Math.PI; o += `<line x1="${(cx + Math.cos(a) * 17).toFixed(1)}" y1="${(cy + Math.sin(a) * 17).toFixed(1)}" x2="${(cx + Math.cos(a) * 19.5).toFixed(1)}" y2="${(cy + Math.sin(a) * 19.5).toFixed(1)}" stroke="#7a5a4a" stroke-width="1.4"/>`; } o += `<line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(a1) * 11).toFixed(1)}" y2="${(cy + Math.sin(a1) * 11).toFixed(1)}" stroke="#4a3a3a" stroke-width="2.4" stroke-linecap="round"/><line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(a2) * 16).toFixed(1)}" y2="${(cy + Math.sin(a2) * 16).toFixed(1)}" stroke="#4a3a3a" stroke-width="1.6" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2" fill="#ff6b8e"/>`; }
+    // رفوف جدارية بكتب وألعاب
+    if (et > 90) {
+      const shelf = (x, y, w, items) => { let g = `<rect x="${x}" y="${y}" width="${w}" height="6" rx="2" fill="${wood}"/><rect x="${x + 6}" y="${y + 6}" width="6" height="6" fill="${wood}" opacity=".7"/><rect x="${x + w - 12}" y="${y + 6}" width="6" height="6" fill="${wood}" opacity=".7"/>`; items.forEach(it => g += it(x, y)); return g; };
+      const book = (dx, h, c) => (x, y) => `<rect x="${x + dx}" y="${y - h}" width="9" height="${h}" rx="1.5" fill="${M(c, '#4a4a7a', nt * .5)}"/><rect x="${x + dx + 2}" y="${y - h + 5}" width="5" height="2" fill="#fff" opacity=".55"/>`;
+      const ted = dx => (x, y) => `<g transform="translate(${x + dx} ${y - 24})"><circle cx="6" cy="4" r="4" fill="#c98f5a"/><circle cx="18" cy="4" r="4" fill="#c98f5a"/><circle cx="12" cy="14" r="11" fill="#d9a06a"/><circle cx="12" cy="20" r="6" fill="#e8c090"/><circle cx="9" cy="12" r="1.3" fill="#3a2a2a"/><circle cx="15" cy="12" r="1.3" fill="#3a2a2a"/><ellipse cx="12" cy="16" rx="2.4" ry="1.6" fill="#5a3a2a"/></g>`;
+      const plant = dx => (x, y) => `<rect x="${x + dx}" y="${y - 12}" width="16" height="12" rx="2" fill="${M('#ff9ab8', '#7a4a6a', nt * .6)}"/><path d="M${x + dx + 8} ${y - 12}q-9-12-5-20 M${x + dx + 8} ${y - 12}q2-14 8-18 M${x + dx + 8} ${y - 12}q10-6 12-14" stroke="${M('#5fbf78', '#2a5a4a', nt * .6)}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+      const blk = (dx, c) => (x, y) => `<rect x="${x + dx}" y="${y - 14}" width="14" height="14" rx="2" fill="${M(c, '#4a4a7a', nt * .5)}"/><text x="${x + dx + 7}" y="${y - 3.5}" font-size="9" text-anchor="middle" fill="#fff" font-weight="700">A</text>`;
+      o += shelf(18, top + 130, 104, [book(8, 26, '#ff8fb6'), book(18, 30, '#7ab8ff'), book(28, 22, '#ffd05a'), book(38, 28, '#9be09b'), ted(58), plant(84)]);
+      o += shelf(278, top + 118, 104, [blk(10, '#ff8fb6'), blk(26, '#7ab8ff'), blk(18, '#ffd05a'), book(52, 28, '#c9a0ff'), book(62, 24, '#ff8f6a'), ted(78)]);
+      if (et > 330) o += shelf(150, top + 232, 100, [plant(10), book(36, 26, '#8cc8ff'), book(46, 30, '#ff8fb6'), blk(66, '#ffd05a')]);
+    }
+    // نجوم وقلوب على الجدار
+    [[40, .1], [180, .16], [250, .08], [370, .2], [120, .46], [350, .5], [60, .78]].forEach(([x, f], i) => { const y = top + f * (et - 20); if (y < -6) o += `<path d="M${x} ${y}l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="${i % 2 ? '#ffd05a' : pk}" opacity=".55"/>`; });
+    return o;
+  }
+  function roomSVG(et = 0, eb = 0) {
     const h = gHour(), nt = nightAmt(h), wk = (wxNow() || {}).kind || 'clear', dusk = clamp(1 - Math.abs(nt - .5) * 2.2, 0, 1), M = mixc;
     const grey = wk === 'clear' ? 0 : wk === 'part' ? .25 : .65, day = 1 - nt;
     const wall = M('#fbd3e2', '#2d2850', nt * .8), wall2 = M('#f1b6cf', '#241f45', nt * .8), wain = M('#fff4f8', '#4a4470', nt * .75), trim = M('#ffffff', '#5a5486', nt * .75);
     const f1 = M('#dca56d', '#4e3a3a', nt * .75), f2 = M('#c08850', '#3c2b2c', nt * .75);
     const skyT = M(M('#6fbdf0', '#9aa7b5', grey), '#0a1038', nt), skyB = M(M(M('#d4eeff', '#cfd6dd', grey), '#ff9a6a', dusk * .55), '#232c6a', nt * .85);
     const cur = M('#ff8fb6', '#6a2f55', nt * .7), curD = M('#e8719a', '#55244a', nt * .7), wood = M('#c98f5a', '#4d3a3a', nt * .75);
-    let o = `<svg viewBox="0 0 400 340" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs>
+    let o = `<svg viewBox="0 ${-et} 400 ${340 + et + eb}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><defs>
       <linearGradient id="rmW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${wall}"/><stop offset="1" stop-color="${wall2}"/></linearGradient>
       <linearGradient id="rmF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${f2}"/><stop offset="1" stop-color="${f1}"/></linearGradient>
       <linearGradient id="rmS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${skyT}"/><stop offset="1" stop-color="${skyB}"/></linearGradient>
@@ -1484,13 +1514,13 @@ const kid = (() => {
       <radialGradient id="rmL"><stop offset="0" stop-color="#ffd98a" stop-opacity=".95"/><stop offset="1" stop-color="#ffb35a" stop-opacity="0"/></radialGradient>
       <pattern id="rmP" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M13 7l1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fff" opacity=".2"/></pattern>
       <clipPath id="rmC"><rect x="154" y="32" width="92" height="80" rx="3"/></clipPath><filter id="rmG"><feGaussianBlur stdDeviation="2.2"/></filter></defs>`;
-    o += `<rect width="400" height="176" fill="url(#rmW)"/><rect width="400" height="118" fill="url(#rmP)"/>`;
+    o += `<rect y="${-et}" width="400" height="${176 + et}" fill="url(#rmW)"/><rect y="${-et}" width="400" height="${118 + et}" fill="url(#rmP)"/>`; if (et > 0) o += topDecor(et, nt, M, wood, trim, grey);
     // نصف الجدار السفلي
     o += `<rect y="118" width="400" height="56" fill="${wain}"/>`; for (let i = 0; i < 15; i++) o += `<rect x="${i * 28 + 4}" y="126" width="20" height="40" rx="2" fill="none" stroke="${M(wain, '#a07088', .22)}" stroke-width="1.2"/>`;
     o += `<rect y="116" width="400" height="5" fill="${trim}"/><rect y="170" width="400" height="7" fill="${trim}"/><rect y="176" width="400" height="2" fill="rgba(0,0,0,.18)"/>`;
     // الأرضية خشب بمنظور
-    o += `<rect y="177" width="400" height="163" fill="url(#rmF)"/>`;
-    for (let i = -10; i <= 10; i++) o += `<line x1="${200 + i * 20}" y1="178" x2="${200 + i * 56}" y2="340" stroke="rgba(0,0,0,.13)" stroke-width="1"/>`;
+    o += `<rect y="177" width="400" height="${163 + eb}" fill="url(#rmF)"/>`;
+    for (let i = -10; i <= 10; i++) o += `<line x1="${200 + i * 20}" y1="178" x2="${(200 + i * (20 + 36 * (162 + eb) / 162)).toFixed(0)}" y2="${340 + eb}" stroke="rgba(0,0,0,.13)" stroke-width="1"/>`; for (let y = 340; y < 340 + eb; y += 40) o += `<line x1="0" y1="${y}" x2="400" y2="${y}" stroke="rgba(0,0,0,.08)" stroke-dasharray="${70} ${30}"/>`;
     [190, 206, 228, 256, 290, 326].forEach((y, k) => { o += `<line x1="0" y1="${y}" x2="400" y2="${y}" stroke="rgba(0,0,0,.07)" stroke-dasharray="${40 + k * 12} ${26 + k * 8}"/>`; });
     // سجادة
     o += `<ellipse cx="200" cy="274" rx="130" ry="31" fill="rgba(0,0,0,.16)"/><ellipse cx="200" cy="271" rx="128" ry="29" fill="${M('#ffb6d0', '#6a3a5a', nt * .7)}"/><ellipse cx="200" cy="271" rx="108" ry="23" fill="${M('#ffdbe8', '#7c4a6a', nt * .7)}"/><ellipse cx="200" cy="271" rx="86" ry="17" fill="none" stroke="#fff" stroke-opacity=".55" stroke-dasharray="3 5"/>`;
@@ -1535,15 +1565,18 @@ const kid = (() => {
     o += `<path d="${d}" fill="none" stroke="${M('#6a5a4a', '#2a2a3a', nt * .5)}" stroke-width="1" opacity=".7"/>`;
     for (let i = 1; i < 20; i++) { const x = i * 20, y = i % 2 ? 17 : 10, c = ['#ff6b8e', '#ffd05a', '#7ab8ff', '#9be09b', '#c9a0ff'][i % 5]; o += `<circle cx="${x}" cy="${y}" r="${(8 + nt * 4).toFixed(0)}" fill="${c}" opacity="${(.08 + nt * .32).toFixed(2)}" filter="url(#rmG)"/><circle cx="${x}" cy="${y}" r="3" fill="${c}"/>`; }
     // إضاءة الليل
-    if (nt > .02) { o += `<rect width="400" height="340" fill="#0b0f3a" opacity="${(nt * .36).toFixed(2)}"/>`; o += `<g style="mix-blend-mode:screen" opacity="${nt.toFixed(2)}"><circle cx="171" cy="138" r="95" fill="url(#rmL)"/><circle cx="171" cy="270" r="70" fill="url(#rmL)" opacity=".35"/></g>`; }
+    if (nt > .02) { o += `<rect y="${-et}" width="400" height="${340 + et + eb}" fill="#0b0f3a" opacity="${(nt * .36).toFixed(2)}"/>`; o += `<g style="mix-blend-mode:screen" opacity="${nt.toFixed(2)}"><circle cx="171" cy="138" r="95" fill="url(#rmL)"/><circle cx="171" cy="270" r="70" fill="url(#rmL)" opacity=".35"/></g>`; }
     return o + '</svg>';
   }
   function roomBg() {
     const sc = document.getElementById('kScene'); if (!sc) return;
-    const key = 'v2|' + Math.round(nightAmt(gHour()) * 20) + '|' + ((wxNow() || {}).kind || '') + '|' + Math.round(gHour() * 4); let bg = document.getElementById('kBg');
+    let et = 0, eb = 0, k = 1;
+    if (document.body.classList.contains('asal-fs')) { const r = sc.getBoundingClientRect(); k = (r.width || 400) / 400; et = Math.max(0, Math.round(r.top / k)); eb = Math.max(0, Math.round((innerHeight - r.bottom) / k)); }
+    const key = 'v3|' + Math.round(nightAmt(gHour()) * 20) + '|' + ((wxNow() || {}).kind || '') + '|' + Math.round(gHour() * 4) + '|' + et + '|' + eb + '|' + (new Date().getMinutes()); let bg = document.getElementById('kBg');
     if (bg && key === roomKey) return; roomKey = key;
     if (!bg) { bg = document.createElement('div'); bg.id = 'kBg'; sc.insertBefore(bg, sc.firstChild); }
-    bg.innerHTML = roomSVG();
+    bg.style.cssText = et || eb ? `position:absolute;left:0;width:100%;top:${-et * k}px;height:${(340 + et + eb) * k}px;pointer-events:none` : '';
+    bg.innerHTML = roomSVG(et, eb);
   }
   // ===== خزانة عسل: ملابس وتسريحات وألوان وإكسسوارات بمعاينة حقيقية =====
   let wrTab = 'o', wrN = 0;
@@ -1595,27 +1628,29 @@ const kid = (() => {
   });
   // صفحة الطفل
   function paintRoom() {
-    roomBg(); { const e = $('kSched'); if (e) e.innerHTML = schedHTML(); }
+    roomBg();
     const nd = need(), bar = (l, v) => `<div class="nb"><span>${l}</span><i><b style="width:${clamp(100 - v * 100, 4, 100)}%"></b></i></div>`;
     $('krT').textContent = KD.name + ' 👧'; $('krS').textContent = K.mood === 'cry' ? 'تبكي… شوفي شنو تريد 😭' : (K.want.sleep || sleepLocked()) ? 'نايمة 😴 لين ' + fmtT(KD.sleepUntil || Date.now()) : 'تلعب بغرفتها';
     $('kNeeds').innerHTML = bar('🍼 الشبع', nd.h) + bar('😴 الراحة', nd.s) + bar('🧸 اللعب', nd.b) + bar('💗 المزاج', K.mood === 'cry' ? .9 : .1);
-    $('kBtns').innerHTML = `<button data-k="feed">🍼 أكّليها</button><button data-k="sleep">${sleepLocked() ? '☀️ أيقظيها' : '😴 نيّميها'}</button><button data-k="mute">${KD.snd && KD.voice !== false ? '🔇 كتم صوتها' : '🔊 تشغيل صوتها'}</button><button data-k="only">${KD.only ? '🌍 خليها تتنقل' : '🏠 خليها بغرفتها فقط'}</button><button data-k="set">⚙️ إعدادات</button>`;
+    $('kBtns').innerHTML = `<button data-k="mute">${KD.snd && KD.voice !== false ? '🔇 كتم صوتها' : '🔊 تشغيل صوتها'}</button><button data-k="only">${KD.only ? '🌍 خليها تتنقل' : '🏠 خليها بغرفتها فقط'}</button><button data-k="set">⚙️ إعدادات</button>`;
     $('kMomT').textContent = 'لحظات ' + KD.name + ' ✨'; { const d = age(); $('kAge').textContent = d < 1 ? KD.name + ' وُلدت اليوم 🎂' : 'عمر ' + KD.name + ': ' + d + (d > 10 ? ' يوم' : d === 1 ? ' يوم' : ' أيام'); $('kAge').textContent += ' · طبعها ' + trait(); }
     kPrevRender(); paintWords(); paintSongs();
     $('kMom').innerHTML = `<div class="nb"><span>📔 ${(KD.moments || []).length} لحظة محفوظة</span><button type="button" class="btn sm" data-mbo="1">📖 فتح الكتاب</button></div>`; sgPaint();
   }
-  window.paintRoom = paintRoom; paintEasel();
+  window.paintRoom = paintRoom; window.kidRoomResize = () => { roomKey = ''; try { roomBg(); } catch (e) { } }; addEventListener('resize', () => { if (document.body.classList.contains('asal-fs')) kidRoomResize(); }); paintEasel();
   // معاينة كبيرة لعسل بملابسها وتسريحتها
   function kPrevRender() {
     const pv = $('kPrev'); if (!pv) return; const key = KD.outfit + '|' + KD.hair + '|' + KD.hcol + '|' + (KD.acc || '') + '|' + (KD.mk || ''); if (pv.dataset.k === key) return; pv.dataset.k = key;
     pv.innerHTML = SVG.replace(/<g class="kz">.*?<\/g>/s, '').replace(/id="k/g, 'id="q').replace(/url\(#k/g, 'url(#q'); look(pv, 'q');
   }
-  document.getElementById('v-kidroom').addEventListener('click', e => {
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#v-kidroom,#v-asal')) return;
     const h = e.target.closest('[data-h]'), c = e.target.closest('[data-hc]');
     if (h) { KD.hair = h.dataset.h; applyOut(); saveK(); say('تسريحة جديدة! 🎀', 2200); snd('yay'); fx(['✨', '💗'], 5); paintRoom(); }
     else if (c) { KD.hcol = +c.dataset.hc; applyOut(); saveK(); say('شعري لون جديد! 💇‍♀️', 2200); snd('giggle'); fx(['✨', '💗'], 5); paintRoom(); }
   });
-  document.getElementById('v-kidroom').addEventListener('click', e => {
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#v-kidroom,#v-asal')) return;
     const t = e.target.closest('.toy'), k = e.target.closest('[data-k]'), o = e.target.closest('[data-o]');
     if (t) { if (K.vis) { const tk = ++TOK; cancelMove(); K.emote = null; playToy(tk, t).then(() => idle(tk)); } }
     else if (o) setOut(o.dataset.o);
@@ -2228,20 +2263,21 @@ const kid = (() => {
   }
   let cmdEl = null;
   function closeCmd() { const el = cmdEl; if (!el) return; cmdEl = null; el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 280); }
-  const CMDS = [['come', '🏃‍♀️ تعالي'], ['go', '🚶‍♀️ اذهبي…'], ['sing', '🎤 غنّي'], ['song', '🎵 شغّلي أغنية'], ['baba', '💬 راسلي بابا'], ['play', '🧸 العبي'], ['story', '📖 احكي حكاية'], ['joke', '😂 نكتة'], ['dance', '💃 ارقصي'], ['hug', '🤗 احضنيني'], ['kiss', '😘 بوسة'], ['mute', '🔇 كتم صوتها'], ['unmute', '🔊 تشغيل صوتها']];
+  const CMDS = [['come', '🏃‍♀️ تعالي'], ['go', '🚶‍♀️ اذهبي'], ['sing', '🎤 غنّي'], ['song', '🎵 أغنية'], ['baba', '💬 راسلي بابا'], ['play', '🧸 العبي'], ['story', '📖 حكاية'], ['joke', '😂 نكتة'], ['dance', '💃 ارقصي'], ['hug', '🤗 حضن'], ['kiss', '😘 بوسة'], ['wr', '👗 الخزانة'], ['mute', '🔇 كتم'], ['unmute', '🔊 صوت']];
   const herePresent = () => K.vis && !hiddenNow() && K.x > -40 && K.x < innerWidth + 40;
   const herePage = () => MIS ? MIS.page : (sleepLocked() ? 'kidroom' : K.view || curView());
-  function openCmd(sub) {
-    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd';
+  const fsOn = () => document.body.classList.contains('asal-fs');
+  function openCmd() {
+    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'dock' + (fsOn() ? ' fs' : '');
     const muted = KD.voice === false || !KD.snd;
-    el.innerHTML = `<div class="kc-box"><div class="kc-h"><b>💬 حديث مع ${eh(KD.name)}</b><button type="button" data-c="x" aria-label="إغلاق">✕</button></div>`
-      + (sub === 'go' ? `<div class="kc-g">${PLACES.map(p => `<button type="button" data-c="go:${p[0]}">${p[1]}</button>`).join('')}</div>`
-        : !herePresent() ? `<div class="kc-g"><button type="button" data-c="come">🏃‍♀️ تعالي</button><button type="button" data-c="goher">👣 اذهب لها</button></div>`
-        : `<div class="kc-g">${CMDS.filter(c => !(c[0] === 'mute' && muted) && !(c[0] === 'unmute' && !muted)).map(c => `<button type="button" data-c="${c[0]}">${c[1]}</button>`).join('')}</div><div class="kc-g" style="margin-top:8px"><button type="button" data-c="set">⚙️ إعدادات ${eh(KD.name)}</button><button type="button" data-c="wr">👗 الخزانة</button></div><form class="kc-f"><input type="text" placeholder="قولي لـ${eh(KD.name)} شي…" maxlength="120" autocomplete="off"><button type="submit">إرسال</button></form>`) + `</div>`;
+    const tile = c => { const i = c[1].indexOf(' '); return `<button type="button" data-c="${c[0]}"><i>${c[1].slice(0, i)}</i><span>${eh(c[1].slice(i + 1))}</span></button>`; };
+    el.innerHTML = `<div class="kc-box"><form class="kc-f"><input type="text" placeholder="قولي لـ${eh(KD.name)} شي…" maxlength="120" autocomplete="off"><button type="submit">➤</button></form><div class="kc-tiles">${(!herePresent() ? [['goher', '👣 اذهب لها']] : []).concat(CMDS.filter(c => !(c[0] === 'mute' && muted) && !(c[0] === 'unmute' && !muted))).map(tile).join('')}</div></div>`;
     document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
-    el.addEventListener('click', e => { if (e.target === el) { closeCmd(); return; } const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; if (c === 'x') closeCmd(); else if (c === 'go') openCmd('go'); else { closeCmd(); runCmd(c); } });
-    const f = el.querySelector('form'); if (f) f.addEventListener('submit', e => { e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return; closeCmd(); talkTo(v); });
+    el.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; let c = b.dataset.c; if (c === 'go') c = 'goRand'; if (!fsOn()) closeCmd(); runCmd(c); });
+    const f = el.querySelector('form'); if (f) f.addEventListener('submit', e => { e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return; f.querySelector('input').value = ''; f.querySelector('input').blur(); if (!fsOn()) closeCmd(); talkTo(v); });
+    if (!fsOn()) setTimeout(() => { const off = ev => { if (!cmdEl || ev.target.closest('#kCmd,#kCmdBtn')) return; document.removeEventListener('pointerdown', off, true); closeCmd(); }; document.addEventListener('pointerdown', off, true); }, 50);
   }
+  window.kidFs = on => { if (on) { if (!cmdEl && KD.on !== false) openCmd(); } else closeCmd(); };
   async function talkTo(v) {
     if (PEND) { PEND = null; paintAsk(); }
     if (!await ensureHere()) return;
@@ -2257,11 +2293,13 @@ const kid = (() => {
     if (c === 'mute') { KD.voice = false; KD.snd = false; saveK(); stopVoice(); paintRoom(); toast('🔇 انكتم صوتها'); return; }
     if (c === 'unmute') { KD.voice = true; KD.snd = true; saveK(); paintRoom(); toast('🔊 رجع صوتها'); if (K.vis && !isAsleep()) sayNow('رجع صوتي! 🎤', 2200); return; }
     if (PEND) { PEND = null; paintAsk(); }
+    if (c === 'goRand') { if (isAsleep()) { if (KD.sleepKey) markDone(KD.sleepKey); KD.sleepUntil = 0; KD.sleepKey = ''; KD.rested = Date.now(); saveK(); K.want.sleep = 0; K.want.sit = 0; root.classList.remove('sleeping'); bedBusy = false; } const pg = pick(PLACES.filter(p => p[0] !== curView() && p[0] !== 'chat')); PEND = null; paintAsk(); startMission({ kind: 'visit', page: pg[0] }); return; }
     if (c.startsWith('go:')) { const pg = c.slice(3); if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } PEND = null; paintAsk(); startMission({ kind: 'visit', page: pg }); return; }
     if (c === 'baba') { if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } startMission({ kind: 'chat', page: 'chat' }); return; }
     if (c === 'play') { if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } startMission({ kind: 'play', page: Math.random() < .5 ? 'garden' : 'kidroom' }); return; }
     if (c === 'come') {
-      if (isAsleep()) { toast(KD.name + ' نايمة 🤫'); return; } MIS = null; const tk = ++TOK; cancelMove();
+      if (isAsleep() || sleepLocked()) { if (KD.sleepKey) markDone(KD.sleepKey); KD.sleepUntil = 0; KD.sleepKey = ''; KD.rested = Date.now(); saveK(); K.want.sleep = 0; K.want.sit = 0; root.classList.remove('sleeping'); bedBusy = false; snd('yawn'); }
+      MIS = null; const tk = ++TOK; cancelMove();
       if (K.vis && K.x > -40 && K.x < innerWidth + 40) { K.want.sit = 0; K.perch = null; if (!await MV(tk, clamp(ptr.x, 60, innerWidth - 60), floorY(), 'run')) return; if (!PEND) { say('جيت! 🏃‍♀️', 2200); snd('giggle'); } K.want.sit = 1; idle(tk); }
       else arrive(curView(), true);
       return;

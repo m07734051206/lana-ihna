@@ -1,3 +1,5 @@
+/* أداء: لا نشغّل المؤقتات الدورية والتطبيق في الخلفية */
+(function(){const _si=window.setInterval.bind(window);window.setInterval=function(f,t,...a){if(typeof f!=='function')return _si(f,t,...a);return _si(function(){if(document.hidden)return;return f.apply(this,arguments)},t,...a)}})();
 /* ===================== المحتوى ===================== */
 const DAILY={
  morning:{icon:'🌅',eyebrow:'صباح الخير يا قلبي',title:'صباحج ورد يا غدير',list:[
@@ -407,21 +409,21 @@ $('meBtn').onclick = () => go('profile');
 $('adminBtn').onclick = () => go('admin');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['asal','weather','events','movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const VIEWS = ['inbox','asal','weather','events','movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 const SUBS = ['asal','weather','events','movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 const GONE = ['daily', 'garden', 'news', 'album', 'occ'];
 function go(name) {
   if (GONE.includes(name)) name = 'home';
   if (!VIEWS.includes(name)) return;
   if (name === 'admin' && !acct.isAdmin()) return;
-  if ((name === 'couple' || name === 'miles') && document.body.classList.contains('nolegacy')) { toast('هذه الصفحة خاصة بالحسابين المرتبطين'); return; }
+  if ((name === 'couple' || name === 'miles') && document.body.classList.contains('nolegacy') && !document.body.classList.contains('haspt')) { toast('تفتح هذه الصفحة عندما ترتبط بشريك من صفحة الأصدقاء 💞'); return; }
   { const L = acct.lock(name); if (L && name !== 'home') { acct.show(name, L); return; } }
   if (name === 'cinema') name = 'movies';
   if (name === 'weather' && window.weatherPage) setTimeout(() => weatherPage.open(), 30);
   if (name === 'events' && window.eventsPage) setTimeout(() => eventsPage.open(), 30);
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
   document.querySelectorAll('#nav button').forEach(b => {
-    const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && name === 'pchat') || (b.dataset.nav === 'more' && SUBS.includes(name) && name !== 'friends');
+    const on = b.dataset.nav === name || (b.dataset.nav === 'chat' && (name === 'pchat' || name === 'inbox')) || (b.dataset.nav === 'more' && SUBS.includes(name) && name !== 'friends');
     b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   });
   document.body.classList.toggle('chatmode', name === 'chat' || name === 'pchat');
@@ -449,7 +451,7 @@ function go(name) {
   if (name === 'asalgarden' && window.asalGarden) asalGarden.open();
   if (name === 'asal' && window.asalHub) setTimeout(() => asalHub.open(), 20);
   if (name === 'admin' && window.adminUI) adminUI.open();
-  if ((name === 'friends' || name === 'notifs') && window.friends) friends.onGo(name);
+  if ((name === 'friends' || name === 'notifs' || name === 'inbox') && window.friends) friends.onGo(name);
   if (name === 'movies' && window.cinema) cinema.onGo(name);
   if (window.neutralView) neutralView(name);
   if (window.liveOnGo) liveOnGo(name);

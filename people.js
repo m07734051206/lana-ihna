@@ -314,7 +314,7 @@
   mk('pchat', `
     <div class="chat-wrap pc">
       <header class="chat-head pc-head">
-        <button type="button" class="ico" data-go="friends" aria-label="رجوع"><svg class="i"><use href="#i-back"/></svg></button>
+        <button type="button" class="ico" data-go="inbox" aria-label="رجوع"><svg class="i"><use href="#i-back"/></svg></button>
         <button type="button" class="pc-who" id="pcWho" aria-label="ملف الطرف الآخر"><span class="av-wrap pc-av"></span><span class="ch-t"><b>…</b><small></small></span></button>
         <div class="ch-acts">
           <button type="button" class="ico" id="pcLook" aria-label="شكل الدردشة" title="شكل الدردشة وثيماتها">🎨</button>
@@ -527,7 +527,7 @@
     const t = document.querySelector('#v-chat .ch-t b'); if (t) t.textContent = 'مصطفى 🤖 الذكي';
   })();
   /* الزر السفلي «الرسائل» يفتح الدردشة الحقيقية */
-  document.querySelector('#nav [data-nav="chat"]').addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); go('pchat'); }, true);
+  document.querySelector('#nav [data-nav="chat"]').addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); go('inbox'); }, true);
 
   /* ---------------- دردشة السينما ---------------- */
   let cMode = lsGet('lana_cnmode', 'over');

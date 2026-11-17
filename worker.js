@@ -113,6 +113,7 @@ async function relOf(env, a, b) {
   const f = await kvGet(env, frKey(a, b), null);
   if (!f) return 'none'; return f.st === 'ok' ? 'ok' : (f.by === a ? 'out' : 'in');
 }
+async function ensureFriends(env, a, b) { if (!a || !b || a === b) return; const f = await kvGet(env, frKey(a, b), null); if (f && f.st === 'ok') return; const s = [a, b].sort(); await kvPut(env, frKey(a, b), { a: s[0], b: s[1], st: 'ok', by: a, t: Date.now() }); }
 async function shadowed(env, viewer, id) { if (!viewer || viewer.role === 'admin' || viewer.id === id) return false; const t = await getAcc(env, id); return !!(t && (t.iso || t.hid)); }
 async function frRows(env, uid) {
   const rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'fr\\_%' ESCAPE '\\'").all(), o = [];
@@ -205,6 +206,8 @@ async function ensureSeed(env) {
   SEEDED = true;
 }
 const CFG0 = { signup: { open: false, approve: false, note: '' }, pages: {} };
+const APK_MIN0 = 0;
+const WA_LINK = 'https://chat.whatsapp.com/HzI7018yZ2E65QtYCPMVmA';
 async function getCfg(env) { const c = await kvGet(env, 'sys_cfg', {}); return { signup: { ...CFG0.signup, ...(c.signup || {}) }, pages: c.pages || {} }; }
 async function logAct(env, who, text) { const l = await kvGet(env, 'sys_log', []); l.unshift({ t: Date.now(), by: who, x: String(text).slice(0, 160) }); await kvPut(env, 'sys_log', l.slice(0, 80)); }
 function policyFor(a, cfg) {
@@ -364,6 +367,23 @@ export default {
     }
 
     try {
+      /* ---------- إصدار التطبيق (شاشة التحديث الإجباري) ---------- */
+      if (p === '/api/appver' && request.method === 'GET') {
+        const b = parseInt(url.searchParams.get('b') || '0', 10) || 0;
+        const min = Math.max(parseInt(await kvGet(env, 'sys_apkmin', 0), 10) || 0, APK_MIN0);
+        const need = b < min;
+        return json(need ? { need: true, min, link: WA_LINK } : { need: false, min });
+      }
+      if (p === '/api/apk/release' && request.method === 'POST') {
+        const tk = request.headers.get('x-apk-token') || '';
+        if (!env.APK_TOKEN || tk.length < 16 || tk !== env.APK_TOKEN) return json({ error: 'forbidden' }, 403);
+        let bd = {}; try { bd = await request.json(); } catch (e) { }
+        const v = parseInt(bd.version, 10);
+        if (!(v > 0 && v < 100000)) return json({ error: 'bad_request' }, 400);
+        const cur = parseInt(await kvGet(env, 'sys_apkmin', 0), 10) || 0;
+        if (v > cur) await kvPut(env, 'sys_apkmin', v);
+        return json({ ok: true, min: Math.max(v, cur) });
+      }
       if (p === '/api/login' && request.method === 'POST') return await login(request, env);
       if (p === '/api/signup' && request.method === 'GET') { await ensureSeed(env); const c = (await getCfg(env)).signup; return json({ open: !!c.open, approve: !!c.approve, note: c.open ? '' : (c.note || '') }); }
       if (p === '/api/signup' && request.method === 'POST') return await signup(request, env);
@@ -728,7 +748,7 @@ export default {
         for (const r of rs) { const [, f, t] = r.k.split('_'); if (t === me) inc.push(f); else if (f === me) out.push(t); }
         const mk = async l => { const o = []; for (const id of l) { const a = await getAcc(env, id); if (a && effStatus(a) === 'active') o.push(await miniProf(env, id, false)); } return o; };
         const pt = A.partner ? await getAcc(env, A.partner) : null;
-        return json({ partner: pt ? await miniProf(env, pt.id, true) : null, incoming: await mk(inc), outgoing: await mk(out) });
+        return json({ partner: pt ? await miniProf(env, pt.id, true) : null, since: pt ? (A.psince || 0) : 0, incoming: await mk(inc), outgoing: await mk(out) });
       }
       if (p === '/api/partner' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
@@ -737,7 +757,7 @@ export default {
         const kIn = 'pr_' + id + '_' + me, kOut = 'pr_' + me + '_' + id, del = k => env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(k).run();
         if (act === 'unlink') {
           const pid = A.partner; if (!pid) return json({ ok: true });
-          const O = await getAcc(env, pid); A.partner = ''; await saveAcc(env, A);
+          await ensureFriends(env, me, pid); const O = await getAcc(env, pid); A.partner = ''; await saveAcc(env, A);
           if (O && O.partner === me) { O.partner = ''; await saveAcc(env, O); }
           return json({ ok: true });
         }
@@ -756,7 +776,7 @@ export default {
         if (act === 'accept') {
           if (!(await kvGet(env, kIn, null))) return json({ error: 'no_invite' }, 404);
           if (A.partner || tg.partner) { await del(kIn); return json({ error: 'taken' }, 409); }
-          A.partner = id; tg.partner = me; await saveAcc(env, A); await saveAcc(env, tg);
+          await ensureFriends(env, me, id); const ps = Date.now(); A.partner = id; tg.partner = me; A.psince = ps; tg.psince = ps; await saveAcc(env, A); await saveAcc(env, tg);
           await del(kIn); await del(kOut);
           for (const x of [me, id]) for (const y of [me, id]) if (x !== y) await del('pr_' + x + '_' + y);
           await bg(notify(env, id, { k: 'partner', from: me, title: mp.name, body: 'قبل دعوة الارتباط 🎉', go: 'home' }, 'friend'));
@@ -1058,9 +1078,9 @@ export default {
             if ('partner' in b) {
               const np = b.partner ? all.find(x => x.id === b.partner && x.id !== a.id) : null;
               if (b.partner && !np) return json({ error: 'bad_partner' }, 400);
-              for (const x of all) if (x.id !== a.id && x.partner === a.id) { x.partner = ''; await saveAcc(env, x); }
-              if (a.partner) { const old = all.find(x => x.id === a.partner); if (old && old.partner === a.id) { old.partner = ''; await saveAcc(env, old); } }
-              a.partner = np ? np.id : '';
+              for (const x of all) if (x.id !== a.id && x.partner === a.id) { await ensureFriends(env, a.id, x.id); x.partner = ''; await saveAcc(env, x); }
+              if (a.partner) { await ensureFriends(env, a.id, a.partner); const old = all.find(x => x.id === a.partner); if (old && old.partner === a.id) { old.partner = ''; await saveAcc(env, old); } }
+              a.partner = np ? np.id : ''; if (np) { await ensureFriends(env, a.id, np.id); const ps = Date.now(); a.psince = ps; np.psince = ps; await saveAcc(env, np); }
               if (np) { if (np.partner && np.partner !== a.id) { const o2 = all.find(x => x.id === np.partner); if (o2 && o2.partner === np.id) { o2.partner = ''; await saveAcc(env, o2); } } np.partner = a.id; await saveAcc(env, np); }
             }
             await saveAcc(env, a);

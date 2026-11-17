@@ -22,10 +22,19 @@
   const nameOf = id => { const f = F.friends.find(x => x.id === id) || F.incoming.find(x => x.id === id) || F.outgoing.find(x => x.id === id); return f ? f.name : '—'; };
 
   /* ---------- تحميل ---------- */
+  /* الارتباط: تفعيل صفحات «أنا وحبيبي» و«مسار أيامنا» لأي مستخدم له شريك، بتاريخ الارتباط الفعلي */
+  function syncPt() {
+    try {
+      const pt = F.pt && F.pt.partner, b = document.body, was = b.classList.contains('haspt'); window.PT = pt ? { id: pt.id, name: pt.name, gender: pt.gender || '', since: F.pt.since || 0 } : null;
+      b.classList.toggle('haspt', !!pt);
+      if (b.classList.contains('nolegacy')) { const m = people().me && people().me(), d0 = pt && F.pt.since ? new Date(F.pt.since) : m && m.created ? new Date(m.created) : null; window.START_ME = d0 ? new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()) : null; }
+      if (was !== !!pt) { ['couple', 'miles'].includes(curV()) && (typeof renderCouple === 'function') && (curV() === 'couple' ? renderCouple() : renderMiles()); try { window.go && !pt && ['couple', 'miles'].includes(curV()) && go('home'); } catch (e) { } }
+    } catch (e) { }
+  }
   async function loadFriends() {
     const { ok, j } = await api('/api/friends'); if (!ok || !j) return;
     F.friends = j.friends || []; F.incoming = j.incoming || []; F.outgoing = j.outgoing || []; F.blocked = j.blocked || [];
-    try { const r = await api('/api/partner'); if (r.ok && r.j) { F.pt = r.j; people().addProfiles([r.j.partner].filter(Boolean).concat(r.j.incoming || [], r.j.outgoing || [])); } } catch (e) { }
+    try { const r = await api('/api/partner'); if (r.ok && r.j) { F.pt = r.j; people().addProfiles([r.j.partner].filter(Boolean).concat(r.j.incoming || [], r.j.outgoing || [])); syncPt(); } } catch (e) { }
     try { people().addProfiles(F.friends); } catch (e) { }
     F.ready = true; rebuildBd();
   }
@@ -304,11 +313,28 @@
 
   /* ---------- دورة الحياة ---------- */
   function paint() { paintBadges(); if (curV() === 'friends') paintFriends(); if (curV() === 'notifs') paintNotifs(); }
-  function onGo(name) { if (name === 'friends') { paintFriends(); refresh(); loadStories(); paintStories(); window.spaces && spaces.load(); } if (name === 'notifs') { paintNotifs(); pollNotifs(true); } }
+  /* ---------- صندوق الرسائل: كل من راسلتهم ---------- */
+  (function mkInbox() {
+    const base = $$('v-friends'); if (!base || $$('v-inbox')) return;
+    const sct = document.createElement('section'); sct.className = 'view'; sct.id = 'v-inbox';
+    sct.innerHTML = '<div class="page-head"><div><h2 class="gold">الرسائل 💬</h2><p id="ibSub"></p></div><button type="button" class="btn ghost sm" data-go="friends"><svg class="i"><use href="#i-users"/></svg>رسالة جديدة</button></div><div class="stack"><div class="ib-list" id="ibList"></div></div>';
+    base.parentNode.insertBefore(sct, base.nextSibling);
+    sct.addEventListener('click', e => { const b = e.target.closest('[data-chat]'); if (b) openChat(b.dataset.chat); });
+  })();
+  function inboxUser(id) { return F.friends.find(x => x.id === id) || (F.pt.partner && F.pt.partner.id === id ? F.pt.partner : null) || Object.assign({ id }, (people().prof && people().prof(id)) || {}); }
+  function paintInbox() {
+    const box = $$('ibList'); if (!box) return;
+    const ids = Object.keys(F.chats).filter(id => F.chats[id] && F.chats[id].t).sort((a, b) => F.chats[b].t - F.chats[a].t);
+    $$('ibSub').textContent = ids.length ? ids.length + ' محادثة' : '';
+    box.innerHTML = ids.length ? ids.map(id => { const f = inboxUser(id), c = F.chats[id], u = F.mu[id] || 0; const pv = c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : ''); return `<button type="button" class="fr-row ib-row${u ? ' unr' : ''}" data-chat="${id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name || '—')}</b><small>${c.from !== id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${ago(c.t)}${u ? `<i class="fr-u">${u > 9 ? '9+' : u}</i>` : ''}</span></button>`; }).join('')
+      : emptyBox('💬', 'لا توجد محادثات بعد', 'اضغط «رسالة جديدة» واختر صديقاً لتبدأ الدردشة.');
+  }
+  async function onInbox() { paintInbox(); if (!F.ready) await loadFriends(); await Promise.all([loadChats(), pollNotifs(true)]); paintInbox(); }
+  function onGo(name) { if (name === 'friends') { paintFriends(); refresh(); loadStories(); paintStories(); window.spaces && spaces.load(); } if (name === 'notifs') { paintNotifs(); pollNotifs(true); } if (name === 'inbox') onInbox(); }
   let running = false;
   async function loop() {
     if (running) return; running = true;
-    try { if (isIn()) { if (!F.ready) { await loadFriends(); await loadChats(); paint(); } await pollNotifs(); if (curV() === 'friends' && F.tab === 'chats') { await loadChats(); paintFriends(); } } } catch (e) { }
+    try { if (isIn()) { if (!F.ready) { await loadFriends(); await loadChats(); paint(); } await pollNotifs(); if (curV() === 'friends' && F.tab === 'chats') { await loadChats(); paintFriends(); } if (curV() === 'inbox') { await loadChats(); paintInbox(); } } } catch (e) { }
     running = false; setTimeout(loop, !isIn() ? 2000 : document.hidden ? 20000 : curV() === 'friends' ? 2500 : 3500);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNotifs(); });

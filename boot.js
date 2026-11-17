@@ -6,9 +6,9 @@ authBoot();
 /* وضع خفيف تلقائي: لو الجهاز بطيء (أقل من ~38 إطار/ثانية) نوقف التمويه والحركات اللانهائية */
 (function () {
   const KEY = 'lana_lite';
-  let lite = false; try { lite = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  let lite = true; try { lite = localStorage.getItem(KEY) !== '0'; } catch (e) {}
   const apply = on => { document.body.classList.toggle('lite', on); if (on) document.body.classList.remove('fx'); };
-  if (lite) apply(true);
+  apply(lite);
   let tries = 0;
   function probe() {
     if (!document.body.classList.contains('in') || document.hidden) { if (tries++ < 20) setTimeout(probe, 3000); return; }
@@ -19,6 +19,5 @@ authBoot();
       else if (fps >= 55 && lite) { /* جهاز قوي بوضع خفيف: نتركه كما هو لتفادي التذبذب */ }
     })();
   }
-  setTimeout(probe, 6000);
-  window.lanaLite = { on: () => { apply(true); try { localStorage.setItem(KEY, '1'); } catch (e) {} }, off: () => { apply(false); document.body.classList.add('fx'); try { localStorage.removeItem(KEY); } catch (e) {} } };
+  window.lanaLite = { on: () => { apply(true); try { localStorage.removeItem(KEY); } catch (e) {} }, off: () => { apply(false); document.body.classList.add('fx'); try { localStorage.setItem(KEY, '0'); } catch (e) {} } };
 })();

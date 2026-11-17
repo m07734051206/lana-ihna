@@ -302,7 +302,7 @@ function renderCouple() {
   $('cWeeks').textContent = Math.floor(d / 7);
   $('cMonths').textContent = e.months;
   $('cSince').textContent = d === 0 ? 'أول يوم بحكايتنا' : `${e.months ? e.months + ' شهر و ' : ''}${e.extra} يوم وياج`;
-  const pool = d === 0 ? ['أهلًا بأول يوم، وأحلى بداية يا غدير ❤️'] : POST_MSGS;
+  const pool = d === 0 ? ['أهلًا بأول يوم، وأحلى بداية' + (window.PT && PT.name ? ' يا ' + PT.name : document.body.classList.contains('nolegacy') ? '' : ' يا غدير') + ' ❤️'] : POST_MSGS;
   $('cSay').textContent = pool[d % pool.length];
   $('cLine').textContent = loveLines[(d + 3) % loveLines.length];
   const today = today0(), thisAnn = e.months > 0 ? addMonths(START, e.months) : null;

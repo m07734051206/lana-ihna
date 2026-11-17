@@ -47,12 +47,12 @@
   const RULES = [['ذكرياتنا', 'ذكرياتي'], ['أغانينا', 'أغنياتي'], ['أغنياتنا', 'أغنياتي'], ['مناسباتنا', 'مناسباتي'], ['حكايتنا', 'حكايتي'], ['نبتتنا', 'نبتتي'], ['أوسمتكم', 'أوسمتك'], ['ألبومكم', 'ألبومك'], ['ابدأوا', 'ابدأ'], ['أضيفوا', 'أضف'], ['خلّوا', 'خلّي'], ['جهازكم', 'جهازك'], ['صوركم', 'صورك'], ['مساحتنا', 'مساحتك'], ['قصتنا', 'قصتي'], ['وياكم', 'وياك'], ['على حبنا', 'معنا'], ['سنتكم', 'سنتك'], ['رصيد المتجر', 'رصيدك'], ['لحظاتنا', 'لحظاتي'], ['مشاعرنا', 'مشاعري'], ['صورنا', 'صوري'], ['كل يوم حلو ننتظره سوا', 'كل يوم حلو ننتظره'], ['حديقتنا', 'حديقتي'], ['أحلامنا', 'أحلامي'], ['رسائلنا', 'رسائلي'], ['من مصطفى إلج. ', ''], ['رسالة صوتية طويلة من مصطفى', 'رسالة صوتية طويلة'], ['وقصتها من مصطفى', 'وقصتها']];
   const ATTR = ['placeholder', 'title', 'aria-label'];
   function neutral(root) {
-    if (!document.body.classList.contains('nolegacy') || !root) return;
+    if (!document.body.classList.contains('nolegacy') || document.body.classList.contains('haspt') || !root) return;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) { let t = n.nodeValue; if (!t || !/[\u0600-\u06FF]/.test(t)) continue; let o = t; for (const [a, b] of RULES) if (o.includes(a)) o = o.split(a).join(b); if (o !== t) n.nodeValue = o; }
     root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e => ATTR.forEach(a => { const v = e.getAttribute(a); if (!v) return; let o = v; for (const [x, y] of RULES) if (o.includes(x)) o = o.split(x).join(y); if (o !== v) e.setAttribute(a, o); }));
   }
   window.neutralize = neutral;
-  window.neutralView = name => { if (!document.body.classList.contains('nolegacy')) return; const el = document.getElementById('v-' + name); [0, 500, 1800].forEach(t => setTimeout(() => neutral(el), t)); const nb = document.querySelector('[data-nav="chat"]'); if (nb) for (const n of nb.childNodes) if (n.nodeType === 3 && n.nodeValue.trim() === 'الرسائل') n.nodeValue = 'الرفيق'; };
+  window.neutralView = name => { if (!document.body.classList.contains('nolegacy') || document.body.classList.contains('haspt')) return; const el = document.getElementById('v-' + name); [0, 500, 1800].forEach(t => setTimeout(() => neutral(el), t)); const nb = document.querySelector('[data-nav="chat"]'); if (nb) for (const n of nb.childNodes) if (n.nodeType === 3 && n.nodeValue.trim() === 'الرسائل') n.nodeValue = 'الرفيق'; };
   window.applyIdentity = apply;
 })();
