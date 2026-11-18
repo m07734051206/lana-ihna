@@ -240,10 +240,32 @@ jobs:
       - name: Sign with fixed key and build
         run: |
           set -e
-          mkdir -p ~/.android
-          cp hekaya.keystore ~/.android/debug.keystore
+          KS="$GITHUB_WORKSPACE/hekaya.keystore"
+          WANT=$(keytool -list -v -keystore "$KS" -storepass android 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
+          echo "بصمة المفتاح الثابت: $WANT"
+          echo "FP=$WANT" >> $GITHUB_ENV
+          addsign() {
+            cat >> app/build.gradle <<GRADLE
+
+          android {
+              signingConfigs {
+                  hekaya {
+                      storeFile file("$KS")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.hekaya }
+                  release { signingConfig signingConfigs.hekaya }
+              }
+          }
+          GRADLE
+          }
           cd build/android
           chmod +x gradlew
+          addsign
           if ! ./gradlew assembleDebug --no-daemon; then
             echo "::warning::فشل بناء شاشة الاتصال الأصلية — سنبني النسخة بدونها (الاتصال داخل التطبيق يعمل)"
             rm -f app/src/main/java/app/hekaya/two/CallMessagingService.java app/src/main/java/app/hekaya/two/CallActionReceiver.java
@@ -251,9 +273,15 @@ jobs:
             cp /tmp/build.gradle.nonative app/build.gradle
             cp /tmp/cap.nonative app/src/main/assets/capacitor.config.json
             echo "NATIVE_CALL=0" >> $GITHUB_ENV
+            addsign
             ./gradlew assembleDebug --no-daemon
           fi
-          echo "FP=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')" >> $GITHUB_ENV
+          APKF=app/build/outputs/apk/debug/app-debug.apk
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          GOT=$($AS verify --print-certs $APKF | grep -m1 'SHA-256 digest' | sed 's/.*: *//' | tr -d ':' | tr 'a-f' 'A-F')
+          WANTN=$(echo "$WANT" | tr -d ':' | tr 'a-f' 'A-F')
+          echo "بصمة توقيع الملف الناتج: $GOT"
+          if [ "$GOT" != "$WANTN" ]; then echo "::error::توقيع الملف ليس المفتاح الثابت — لن ننشره"; exit 1; fi
 
       - name: Publish APK on the app site
         run: |
