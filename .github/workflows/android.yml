@@ -30,6 +30,7 @@ jobs:
           [ -n "$U" ] || U=$(tr -d ' \r\n' < app-url.txt)
           case "$U" in https://*) ;; *) echo "ضع رابط التطبيق في ملف app-url.txt"; exit 1;; esac
           echo "APK_VER=$V" >> $GITHUB_ENV
+          echo "NATIVE_MODE=$(tr -d ' \r\n' < native-call.txt 2>/dev/null || true)" >> $GITHUB_ENV
           echo "APK_NAME=$VN" >> $GITHUB_ENV
           echo "APP_URL=$U" >> $GITHUB_ENV
 
@@ -99,7 +100,7 @@ jobs:
           cp $M /tmp/manifest.nonative
           cp app/build.gradle /tmp/build.gradle.nonative
           cp $CFG /tmp/cap.nonative
-          if [ "$(tr -d ' \r\n' < $GITHUB_WORKSPACE/native-call.txt 2>/dev/null)" = "off" ]; then
+          if [ "$NATIVE_MODE" = "off" ]; then
             echo "native-call.txt = off → نبني بدون شاشة الاتصال الأصلية"
             echo "NATIVE_CALL=0" >> $GITHUB_ENV
             exit 0
@@ -290,6 +291,7 @@ jobs:
           unzip -tq $APKF
           AAPT=$(ls -d $ANDROID_HOME/build-tools/*/aapt2 | sort -V | tail -1)
           $AAPT dump badging $APKF | grep -E "^package|sdkVersion|targetSdk|uses-permission" | head -20
+          $AAPT dump xmltree --file AndroidManifest.xml $APKF | grep -E "E: (service|receiver|activity|uses-permission)|A: android:name|A: android:scheme|A: android:host" | head -80
           $AS verify -v $APKF | grep -E "^Verif|Number of signers" | head
           if [ "$GOT" != "$WANTN" ]; then echo "::error::توقيع الملف ليس المفتاح الثابت — لن ننشره"; exit 1; fi
 
@@ -303,16 +305,20 @@ jobs:
           for t in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard origin/main
-            cp /tmp/new.apk hekaya-two.apk
             cp /tmp/new.apk "hekaya-two-${APK_NAME}.apk"
-            OLD=$(git ls-files 'hekaya-two-*.apk' | grep -vx "hekaya-two-${APK_NAME}.apk" || true)
-            [ -z "$OLD" ] || git rm -q -f $OLD
-            git add -f hekaya-two.apk "hekaya-two-${APK_NAME}.apk"
+            if [ "$NATIVE_MODE" = "test" ]; then
+              git add -f "hekaya-two-${APK_NAME}.apk"
+            else
+              cp /tmp/new.apk hekaya-two.apk
+              OLD=$(git ls-files 'hekaya-two-*.apk' | grep -vx "hekaya-two-${APK_NAME}.apk" || true)
+              [ -z "$OLD" ] || git rm -q -f $OLD
+              git add -f hekaya-two.apk "hekaya-two-${APK_NAME}.apk"
+            fi
             git commit -m "APK ${APK_NAME}" || true
             if git push origin HEAD:main; then break; fi
             sleep 5
           done
-          cp /tmp/new.apk hekaya-two.apk
+          [ "$NATIVE_MODE" = "test" ] || cp /tmp/new.apk hekaya-two.apk
           cp /tmp/new.apk "hekaya-two-${APK_NAME}.apk"
           echo "SITE_OK=0" >> $GITHUB_ENV
           echo "ننتظر نشر الملف على الموقع..."
@@ -334,6 +340,7 @@ jobs:
         env:
           APK_TOKEN: ${{ secrets.APK_TOKEN }}
         run: |
+          if [ "$NATIVE_MODE" = "test" ]; then echo "وضع التجربة: لن نُبلغ الخادم ولن تظهر شاشة التحديث لأحد"; exit 0; fi
           if [ "$SITE_OK" != "1" ]; then echo "الملف لم يُنشر على الموقع - لن نُظهر شاشة التحديث"; exit 1; fi
           if [ -z "$APK_TOKEN" ]; then echo "APK_TOKEN غير مضبوط - تخطي إشعار الخادم"; exit 0; fi
           curl -fsS -X POST "${APP_URL%/}/api/apk/release" -H "x-apk-token: $APK_TOKEN" -H "content-type: application/json" -d "{\"version\":${APK_VER}}"
