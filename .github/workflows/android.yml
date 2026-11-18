@@ -87,7 +87,154 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application#' $M
           mkdir -p android/app/src/main/res/raw && cp ../snd_*.wav android/app/src/main/res/raw/ 2>/dev/null || true
+          cp ../call_ring.wav android/app/src/main/res/raw/call_ring.wav
           sed -i 's#</application>#    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_hekaya" />\n        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@android:color/white" />\n    </application>#' $M
+          cat $M
+
+      - name: Native incoming-call screen (ring + answer / decline outside the app)
+        run: |
+          cd build/android
+          M=app/src/main/AndroidManifest.xml
+          CFG=app/src/main/assets/capacitor.config.json
+          cp $M /tmp/manifest.nonative
+          cp app/build.gradle /tmp/build.gradle.nonative
+          cp $CFG /tmp/cap.nonative
+          J=app/src/main/java/app/hekaya/two
+          mkdir -p $J
+          cat > $J/CallMessagingService.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.app.ActivityManager;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.media.AudioAttributes;
+          import android.net.Uri;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+          import androidx.core.app.NotificationManagerCompat;
+          import com.capacitorjs.plugins.pushnotifications.MessagingService;
+          import com.google.firebase.messaging.RemoteMessage;
+          import java.util.List;
+          import java.util.Map;
+
+          public class CallMessagingService extends MessagingService {
+            static final String CH = "hk_call_v1";
+            static final int NID = 7001;
+
+            @Override
+            public void onMessageReceived(RemoteMessage m) {
+              Map<String, String> d = m.getData();
+              String kind = d == null ? null : d.get("kind");
+              try {
+                if ("callend".equals(kind)) { NotificationManagerCompat.from(this).cancel(NID); return; }
+                if ("call".equals(kind) && m.getNotification() == null) {
+                  if (!foreground()) show(d);
+                }
+              } catch (Throwable t) { }
+              super.onMessageReceived(m);
+            }
+
+            private boolean foreground() {
+              try {
+                ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                List<ActivityManager.RunningAppProcessInfo> l = am.getRunningAppProcesses();
+                if (l == null) return false;
+                for (ActivityManager.RunningAppProcessInfo p : l)
+                  if (p.processName.equals(getPackageName())) return p.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+              } catch (Throwable t) { }
+              return false;
+            }
+
+            private void show(Map<String, String> d) {
+              Context c = this;
+              String id = d.get("call"), dt = d.get("dt"), base = d.get("base"), name = d.get("name");
+              if (id == null || id.isEmpty()) return;
+              if (name == null || name.isEmpty()) name = d.get("title");
+              Uri snd = Uri.parse("android.resource://" + getPackageName() + "/raw/call_ring");
+              if (Build.VERSION.SDK_INT >= 26) {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm.getNotificationChannel(CH) == null) {
+                  NotificationChannel ch = new NotificationChannel(CH, "المكالمات الواردة", NotificationManager.IMPORTANCE_HIGH);
+                  ch.setDescription("رنة وأزرار الرد والرفض للمكالمات الصوتية");
+                  ch.setSound(snd, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                  ch.enableVibration(true);
+                  ch.setVibrationPattern(new long[]{0, 500, 250, 500, 250, 500});
+                  ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+                  nm.createNotificationChannel(ch);
+                }
+              }
+              int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+              Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/ring?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+              Intent ans = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/accept?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+              Intent dec = new Intent(c, CallActionReceiver.class).setAction("app.hekaya.two.DECLINE").putExtra("id", id).putExtra("dt", dt).putExtra("base", base);
+              PendingIntent pOpen = PendingIntent.getActivity(c, 11, open, fl);
+              PendingIntent pAns = PendingIntent.getActivity(c, 12, ans, fl);
+              PendingIntent pDec = PendingIntent.getBroadcast(c, 13, dec, fl);
+              NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
+                .setSmallIcon(R.drawable.ic_stat_hekaya)
+                .setContentTitle(name == null ? "حكاية اثنين" : name)
+                .setContentText("📞 اتصال صوتي وارد…")
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true).setAutoCancel(true).setOnlyAlertOnce(false)
+                .setTimeoutAfter(35000)
+                .setSound(snd, android.media.AudioManager.STREAM_RING)
+                .setVibrate(new long[]{0, 500, 250, 500, 250, 500})
+                .setContentIntent(pOpen)
+                .setFullScreenIntent(pOpen, true)
+                .addAction(0, "رد", pAns)
+                .addAction(0, "رفض", pDec);
+              android.app.Notification n = b.build();
+              n.flags |= android.app.Notification.FLAG_INSISTENT;
+              NotificationManagerCompat.from(c).notify(NID, n);
+            }
+          }
+          JAVA
+          cat > $J/CallActionReceiver.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import androidx.core.app.NotificationManagerCompat;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+
+          public class CallActionReceiver extends BroadcastReceiver {
+            @Override
+            public void onReceive(Context c, Intent i) {
+              try { NotificationManagerCompat.from(c).cancel(CallMessagingService.NID); } catch (Throwable t) { }
+              final String id = i.getStringExtra("id"), dt = i.getStringExtra("dt"), base = i.getStringExtra("base");
+              if (id == null || dt == null || base == null || !base.startsWith("https://")) return;
+              final PendingResult pr = goAsync();
+              new Thread(new Runnable() {
+                public void run() {
+                  try {
+                    HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/call/decline").openConnection();
+                    h.setRequestMethod("POST"); h.setConnectTimeout(8000); h.setReadTimeout(8000); h.setDoOutput(true);
+                    h.setRequestProperty("content-type", "application/json");
+                    OutputStream o = h.getOutputStream();
+                    o.write(("{\"id\":\"" + id + "\",\"dt\":\"" + dt + "\"}").getBytes("UTF-8")); o.close();
+                    h.getResponseCode(); h.disconnect();
+                  } catch (Throwable t) { }
+                  finally { pr.finish(); }
+                }
+              }).start();
+            }
+          }
+          JAVA
+          sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' $M
+          sed -i 's#<application#<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n    <application#' $M
+          sed -i '0,/<\/activity>/s#</activity>#    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="hekaya" android:host="call" />\n            </intent-filter>\n        </activity>#' $M
+          sed -i 's#</application>#    <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />\n        <service android:name=".CallMessagingService" android:exported="false">\n            <intent-filter android:priority="100"><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>\n        </service>\n        <receiver android:name=".CallActionReceiver" android:exported="false" />\n    </application>#' $M
+          sed -i '0,/dependencies {/s#dependencies {#dependencies {\n    implementation "com.google.firebase:firebase-messaging:24.1.0"#' app/build.gradle
+          sed -i "s#HekayaApk/${APK_VER}#HekayaApk/${APK_VER} HekayaCall/1#" $CFG
+          grep -n "HekayaCall" $CFG
           cat $M
 
       - name: Sign with fixed key and build
@@ -97,7 +244,15 @@ jobs:
           cp hekaya.keystore ~/.android/debug.keystore
           cd build/android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          if ! ./gradlew assembleDebug --no-daemon; then
+            echo "::warning::فشل بناء شاشة الاتصال الأصلية — سنبني النسخة بدونها (الاتصال داخل التطبيق يعمل)"
+            rm -f app/src/main/java/app/hekaya/two/CallMessagingService.java app/src/main/java/app/hekaya/two/CallActionReceiver.java
+            cp /tmp/manifest.nonative app/src/main/AndroidManifest.xml
+            cp /tmp/build.gradle.nonative app/build.gradle
+            cp /tmp/cap.nonative app/src/main/assets/capacitor.config.json
+            echo "NATIVE_CALL=0" >> $GITHUB_ENV
+            ./gradlew assembleDebug --no-daemon
+          fi
           echo "FP=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')" >> $GITHUB_ENV
 
       - name: Publish APK on the app site
