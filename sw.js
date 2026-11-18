@@ -1,5 +1,5 @@
 /* حكاية اثنين — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
-const CACHE = 'lana-shell-v17';
+const CACHE = 'lana-shell-v18';
 const SHELL = ['/', 'index.html', 'style.css', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'perms.js', 'feed.js', 'weather.js', 'events.js', 'asal.js', 'datepick.js', 'fprofile.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'back.js', 'call.js', 'splash.jpg', 'manifest.json', 'icon-192.png', 'bot.jpg'];
 const VIB = { msg: [70], ping: [70, 80, 70], touch: [90, 70, 90, 420, 90, 70, 90] };
 
@@ -14,19 +14,18 @@ self.addEventListener('activate', e => {
   })());
 });
 
-/* الشبكة أولاً (حتى تصل التحديثات فوراً)، وعند انقطاع الإنترنت نستخدم النسخة المحفوظة */
+/* الذاكرة أولاً للفتح السريع + تحديث بالخلفية (التحديث يظهر في الفتح التالي) */
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || r.headers.has('range')) return;
   if (/\.(m4a|mp3|mp4|wav|apk)$/i.test(u.pathname) || /^\/get(\.html)?$/.test(u.pathname)) return;
   e.respondWith((async () => {
-    try {
-      const res = await fetch(r);
-      if (res.ok && res.type === 'basic') { const c = await caches.open(CACHE); c.put(r, res.clone()).catch(() => { }); }
-      return res;
-    } catch (err) {
-      const c = await caches.open(CACHE);
-      return (await c.match(r, { ignoreSearch: true })) || (r.mode === 'navigate' ? (await c.match('index.html')) || (await c.match('/')) : undefined) || Response.error();
+    const c = await caches.open(CACHE);
+    const hit = (await c.match(r, { ignoreSearch: r.mode !== 'navigate' ? false : true }));
+    const net = fetch(r).then(res => { if (res.ok && res.type === 'basic') c.put(r, res.clone()).catch(() => { }); return res; });
+    if (hit) { e.waitUntil(net.catch(() => { })); return hit; }          // فتح سريع: من الذاكرة فوراً، ونحدّثها بالخلفية للمرة القادمة
+    try { return await net; } catch (err) {
+      return (r.mode === 'navigate' ? (await c.match('index.html')) || (await c.match('/')) : undefined) || Response.error();
     }
   })());
 });
