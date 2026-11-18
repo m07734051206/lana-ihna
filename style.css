@@ -2281,3 +2281,10 @@ body.asal-fs #kCmdBtn{display:grid!important;top:42%}
 .cl[data-mode="in"] .cl-halo.h2,.cl[data-mode="out"] .cl-halo.h2{animation:clPulse 2s ease-out infinite;opacity:.5}
 @keyframes clPulse{0%{transform:scale(.92);opacity:.6}100%{transform:scale(1.18);opacity:0}}
 .cl h2{font-size:32px}
+
+/* رأس المحادثة ثابت أعلى الشاشة + زر الاتصال */
+.pc-head{position:sticky;top:0;z-index:6;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:linear-gradient(180deg,rgba(24,10,40,.92),rgba(24,10,40,.78))}
+.pc-call{width:42px;height:42px;border-radius:50%!important;display:grid;place-items:center;background:linear-gradient(145deg,#3ddc84,#1a9e55)!important;color:#fff!important;box-shadow:0 6px 16px -6px rgba(61,220,132,.7);border:0!important}
+.pc-call svg{width:20px;height:20px}
+.pc-call:active{transform:scale(.92)}
+.cl-mid h2,#clName{font:800 30px/1.25 Cairo,sans-serif;text-shadow:0 2px 14px rgba(0,0,0,.55)}

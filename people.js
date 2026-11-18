@@ -320,7 +320,6 @@
         <div class="ch-acts">
           <button type="button" class="ico" id="pcLook" aria-label="شكل الدردشة" title="شكل الدردشة وثيماتها">🎨</button>
           <button type="button" class="ico" id="pcMore" aria-label="خيارات" title="خيارات">⋮</button>
-          <button type="button" class="ico" id="pcBot" aria-label="مصطفى الذكي" title="الدردشة مع مصطفى الذكي 🤖">🤖</button>
         </div>
       </header>
       <div class="log pc-log" id="pcLog" aria-live="polite"></div>
@@ -508,7 +507,6 @@
   };
   $$('pcReplyX').onclick = () => setReply('');
   $$('pcLook').onclick = openLook;
-  $$('pcBot').onclick = () => { window.__bot = 1; go('chat'); window.__bot = 0; };
   $$('pcWho').onclick = () => { const o = otherId(); if (o && window.fprof) fprof.open(o); else go('profile'); };
   $$('pcMore').onclick = () => { const o = otherId(); if (o && window.fprof) fprof.menu(o); };
   $$('pcDown').onclick = () => { const l = $$('pcLog'); l.scrollTop = l.scrollHeight; $$('pcDown').hidden = true; };

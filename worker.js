@@ -459,6 +459,17 @@ export default {
         if (c.st === 'ring') await finishCall(env, c, 'decline');
         return json({ ok: true });
       }
+      if (p === '/api/call/avatar' && request.method === 'GET') {      // صورة المتصل لشاشة الاتصال الأصلية (برمز المكالمة المؤقت)
+        const id = String(url.searchParams.get('id') || ''), dt = String(url.searchParams.get('dt') || '');
+        if (!/^c[a-z0-9]{6,24}$/.test(id) || !/^[a-f0-9]{8,32}$/.test(dt)) return new Response('', { status: 400 });
+        const c = await kvGet(env, 'sys_call_' + id, null);
+        if (!c || !c.dt || c.dt !== dt || Date.now() - c.t > 120000) return new Response('', { status: 404 });
+        const pr = await getProfile(env, c.from);
+        const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(pr.photo || '');
+        if (!m) return new Response('', { status: 404 });
+        const bin = Uint8Array.from(atob(m[2]), ch => ch.charCodeAt(0));
+        return new Response(bin, { headers: { 'content-type': m[1], 'cache-control': 'no-store' } });
+      }
       if (p.startsWith('/api/call/')) {
         if (!(await authed(request, env))) return deny(request);
         const uid = uidOf(request), t = Date.now();

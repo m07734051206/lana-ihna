@@ -4,6 +4,8 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const PE = () => window.people || {};
+  const HLM = /[?&]callacc=([a-z0-9]+)/.exec(location.search); window.__hkHeadless = !!HLM;
+  const HK = () => window.HkNative || null;
   const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   const lsG = (k, d) => { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -37,7 +39,7 @@
     try { fetch('/ring.wav').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ac().decodeAudioData(b, ok, no))).then(d => { ringBuf = d; }).catch(() => { }); } catch (e) { }
   }
   function ringStart(kind) {
-    ringStop();
+    ringStop(); if (window.__hkHeadless) return;
     if (kind === 'in') {
       try { loadRing(); } catch (e) { }
       const vib = () => { try { navigator.vibrate && navigator.vibrate([500, 220, 500, 220, 500]); } catch (e) { } };
@@ -148,7 +150,7 @@
   }
   async function flushIce() { if (!C || !C.q || !C.q.length || !C.id) return; const l = C.q.splice(0, 20); for (const d of l) await post('/api/call/sig', { id: C.id, k: 'ice', d }); }
   function onConnected() {
-    if (!C || C.connected) return; C.connected = true; C.t0 = Date.now(); ringStop(); setMode('act');
+    if (!C || C.connected) return; C.connected = true; C.t0 = Date.now(); ringStop(); setMode('act'); try { HK() && HK().connected(); } catch (e) { }
     clearInterval(tmr); tmr = setInterval(() => st(fmt((Date.now() - C.t0) / 1000)), 500); st('0:00');
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) { }
   }
@@ -179,7 +181,7 @@
   function cleanup() {
     if (!C) return; const my = C; C = null; ringStop(); clearTimeout(my.pt); clearTimeout(my.dc); clearTimeout(my.to); clearInterval(my.fl); clearInterval(tmr); cancelAnimationFrame(raf);
     try { my.pc && my.pc.close(); } catch (e) { } try { my.mic && my.mic.getTracks().forEach(t => t.stop()); } catch (e) { } try { if (my.au) { my.au.pause(); my.au.srcObject = null; } } catch (e) { }
-    my.dead = 1;
+    my.dead = 1; try { HK() && HK().ended(); } catch (e) { }
   }
   async function endCall(why, tell) {
     if (!C) return; const my = C, id = my.id, was = my.connected;
@@ -271,7 +273,7 @@
       const r = await api('/api/call/inc');
       if (r.ok && r.j && r.j.call && r.j.call.id === m[2] && !C) { chk = 0; await incoming(r.j.call); clearNotifs(); if (want) accept(); }
       else if (r.ok && r.j && !r.j.call) { return; }
-      else if (++n < 4) setTimeout(go, 1200);
+      else if (++n < 12) setTimeout(go, 1200);
     };
     go();
   }
@@ -284,6 +286,8 @@
       if (++n > 30) clearInterval(t);
     }, 700);
   })();
+
+  if (HLM) setTimeout(() => fromLink('hekaya://call/accept?id=' + HLM[1]), 1800);
 
   /* ---------- زر الاتصال في المحادثة ---------- */
   function mountBtn() {
@@ -308,5 +312,5 @@
     el.addEventListener('click', async e => { if (e.target === el) return close(); const b = e.target.closest('[data-v]'); if (!b) return; el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const s = await post('/api/call/perm', { v: b.dataset.v }); tt(s.ok ? 'تم الحفظ ✅' : 'تعذّر الحفظ'); setTimeout(close, 350); });
   }
 
-  window.callUI = { start, permSheet, active: () => !!$('clScr'), back() { const m = $('clMix'); if (m && !m.hidden) { m.hidden = true; return true; } return true; } };
+  window.callUI = { hangup() { if (C) endCall('hang', true); else try { HK() && HK().ended(); } catch (e) { } }, start, permSheet, active: () => !!$('clScr'), back() { const m = $('clMix'); if (m && !m.hidden) { m.hidden = true; return true; } return true; } };
 })();
