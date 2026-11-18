@@ -294,17 +294,21 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             cp /tmp/new.apk hekaya-two.apk
-            git add -f hekaya-two.apk
+            cp /tmp/new.apk "hekaya-two-${APK_NAME}.apk"
+            OLD=$(git ls-files 'hekaya-two-*.apk' | grep -vx "hekaya-two-${APK_NAME}.apk" || true)
+            [ -z "$OLD" ] || git rm -q -f $OLD
+            git add -f hekaya-two.apk "hekaya-two-${APK_NAME}.apk"
             git commit -m "APK ${APK_NAME}" || true
             if git push origin HEAD:main; then break; fi
             sleep 5
           done
           cp /tmp/new.apk hekaya-two.apk
+          cp /tmp/new.apk "hekaya-two-${APK_NAME}.apk"
           echo "SITE_OK=0" >> $GITHUB_ENV
           echo "ننتظر نشر الملف على الموقع..."
           for i in $(seq 1 30); do
             rm -f /tmp/chk.apk
-            curl -sL --max-time 180 -o /tmp/chk.apk "${APP_URL%/}/hekaya-two.apk?v=${{ github.run_number }}-$i" || true
+            curl -sL --max-time 180 -o /tmp/chk.apk "${APP_URL%/}/hekaya-two-${APK_NAME}.apk?v=${{ github.run_number }}-$i" || true
             if [ -f /tmp/chk.apk ] && cmp -s /tmp/chk.apk /tmp/new.apk; then echo "الملف جاهز على الموقع"; echo "SITE_OK=1" >> $GITHUB_ENV; exit 0; fi
             sleep 20
           done
@@ -314,7 +318,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "apk-${APK_NAME}-${{ github.run_number }}" hekaya-two.apk --title "حكاية اثنين — ${APK_NAME}" --notes "بصمة التوقيع: ${FP}" || true
+          gh release create "apk-${APK_NAME}-${{ github.run_number }}" "hekaya-two-${APK_NAME}.apk" --title "حكاية اثنين — ${APK_NAME}" --notes "بصمة التوقيع: ${FP}" || true
 
       - name: Tell the app server a new APK exists
         env:
