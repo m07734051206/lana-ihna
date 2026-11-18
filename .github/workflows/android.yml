@@ -99,6 +99,11 @@ jobs:
           cp $M /tmp/manifest.nonative
           cp app/build.gradle /tmp/build.gradle.nonative
           cp $CFG /tmp/cap.nonative
+          if [ "$(tr -d ' \r\n' < $GITHUB_WORKSPACE/native-call.txt 2>/dev/null)" = "off" ]; then
+            echo "native-call.txt = off → نبني بدون شاشة الاتصال الأصلية"
+            echo "NATIVE_CALL=0" >> $GITHUB_ENV
+            exit 0
+          fi
           J=app/src/main/java/app/hekaya/two
           mkdir -p $J
           cat > $J/CallMessagingService.java <<'JAVA'
@@ -281,6 +286,11 @@ jobs:
           GOT=$($AS verify --print-certs $APKF | grep -m1 'SHA-256 digest' | sed 's/.*: *//' | tr -d ':' | tr 'a-f' 'A-F')
           WANTN=$(echo "$WANT" | tr -d ':' | tr 'a-f' 'A-F')
           echo "بصمة توقيع الملف الناتج: $GOT"
+          echo "--- فحص سلامة الملف ---"
+          unzip -tq $APKF
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/*/aapt2 | sort -V | tail -1)
+          $AAPT dump badging $APKF | grep -E "^package|sdkVersion|targetSdk|uses-permission" | head -20
+          $AS verify -v $APKF | grep -E "^Verif|Number of signers" | head
           if [ "$GOT" != "$WANTN" ]; then echo "::error::توقيع الملف ليس المفتاح الثابت — لن ننشره"; exit 1; fi
 
       - name: Publish APK on the app site
