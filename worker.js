@@ -75,7 +75,12 @@ async function fcmSend(env, token, payload) {
   const sa = JSON.parse(env.FCM_KEY), at = await fcmToken(env);
   const res = await fetch(env.FCM_SEND_URL || ('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send'), {
     method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: { token, android: payload.kind === 'call' ? { priority: 'HIGH', ttl: '35s' } : { priority: 'HIGH' }, notification: { title: payload.title, body: payload.body }, data: { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title), body: String(payload.body) }, android: { priority: 'HIGH', ttl: '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } } })
+    body: JSON.stringify({ message: (() => {
+      const data = { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title || ''), body: String(payload.body || ''), dt: String(payload.dt || ''), base: String(payload.base || ''), name: String(payload.name || '') };
+      if (payload.kind === 'callend') return { token, android: { priority: 'HIGH', ttl: '30s' }, data };
+      if (payload.kind === 'call' && payload.native) return { token, android: { priority: 'HIGH', ttl: '35s' }, data };
+      return { token, notification: { title: payload.title, body: payload.body }, data, android: { priority: 'HIGH', ttl: payload.kind === 'call' ? '35s' : '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } };
+    })() })
   });
   return res.status;
 }
@@ -84,11 +89,12 @@ async function pushTo(env, uid, payload) {
   try {
     const tg = await getAcc(env, uid); if (!tg || effStatus(tg) !== 'active') return;
     const rs = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('sub\\_' + uid + '\\_%').all();
-    const text = JSON.stringify(payload);
+    const text = JSON.stringify(Object.assign({}, payload, { dt: undefined, base: undefined }));
     await Promise.all(rs.results.map(async r => {
       try {
         const sub = JSON.parse(r.v);
-        if (sub.fcm) { if (env.FCM_KEY) { const st = await fcmSend(env, sub.fcm, Object.assign({}, payload, { channel: (sub.ch && sub.ch[payload.kind]) || '' })); if (st === 404 || st === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run(); } return; }
+        if (sub.fcm) { if (env.FCM_KEY) { const st = await fcmSend(env, sub.fcm, Object.assign({}, payload, { native: !!sub.cn, channel: (sub.ch && sub.ch[payload.kind]) || '' })); if (st === 404 || st === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run(); } return; }
+        if (payload.kind === 'callend') return;
         const body = await encryptPush(sub, text);
         const res = await fetch(sub.endpoint, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high', Authorization: await vapidAuth(sub.endpoint) }, body });
         if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run();
@@ -107,6 +113,7 @@ async function finishCall(env, c, why) {
   const had = c.st === 'ans', t = Date.now(); c.st = 'end'; c.why = why; c.end = t;
   await kvPut(env, 'sys_call_' + c.id, c);
   for (const u of [c.from, c.to]) if ((await kvGet(env, 'sys_callof_' + u, '')) === c.id) await kvJ(env, 'sys_callof_' + u, '');
+  if (!had) await pushTo(env, c.to, { kind: 'callend', call: c.id });
   let text = '';
   if (had) { const d = Math.max(1, Math.round((t - (c.ans || t)) / 1000)); text = '📞 مكالمة صوتية · ' + Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0'); }
   else if (why === 'decline') text = '📞 تم رفض المكالمة';
@@ -120,9 +127,10 @@ async function iceServers(env) {
   const base = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
   if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return base;
   try {
-    const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(env.TURN_KEY_ID) + '/credentials/generate-ice-servers', { method: 'POST', headers: { authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: 7200 }) });
+    const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(env.TURN_KEY_ID) + '/credentials/generate', { method: 'POST', headers: { authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: 7200 }) });
     if (!r.ok) return base; const j = await r.json(); const l = Array.isArray(j.iceServers) ? j.iceServers : (j.iceServers ? [j.iceServers] : []);
-    return l.length ? l.concat(base.slice(1)) : base;
+    const out = l.map(x => ({ ...x, urls: (Array.isArray(x.urls) ? x.urls : [x.urls]).filter(u => u && !/:53(\?|$)/.test(u)) })).filter(x => x.urls.length);
+    return out.length ? out.concat(base.slice(1)) : base;
   } catch (e) { return base; }
 }
 const pairKey = (a, b) => [a, b].sort().join('|');
@@ -440,6 +448,14 @@ export default {
       }
 
       /* ---------- المكالمات الصوتية ---------- */
+      if (p === '/api/call/decline' && request.method === 'POST') {   // من زر «رفض» في إشعار الجوال (بدون فتح التطبيق)
+        let b; try { b = await readBody(request, 600); } catch { return json({ error: 'bad_request' }, 400); }
+        const id = String(b.id || ''); if (!/^c[a-z0-9]{6,24}$/.test(id) || !/^[a-f0-9]{8,32}$/.test(String(b.dt || ''))) return json({ error: 'bad_request' }, 400);
+        const c = await kvGet(env, 'sys_call_' + id, null);
+        if (!c || !c.dt || c.dt !== b.dt) return json({ error: 'not_found' }, 404);
+        if (c.st === 'ring') await finishCall(env, c, 'decline');
+        return json({ ok: true });
+      }
       if (p.startsWith('/api/call/')) {
         if (!(await authed(request, env))) return deny(request);
         const uid = uidOf(request), t = Date.now();
@@ -467,10 +483,10 @@ export default {
           if (await callOf(env, to)) return json({ error: 'busy' }, 409);
           { const mine = await callOf(env, uid); if (mine) await finishCall(env, mine, mine.st === 'ans' ? 'done' : 'cancel'); }
           const id = 'c' + t.toString(36) + randHex(2);
-          const c = { id, from: uid, to, t, st: 'ring', sig: [{ f: uid, k: 'offer', d: offer }] };
+          const c = { id, from: uid, to, t, st: 'ring', dt: randHex(8), sig: [{ f: uid, k: 'offer', d: offer }] };
           await kvPut(env, 'sys_call_' + id, c); await kvJ(env, 'sys_callof_' + uid, id); await kvJ(env, 'sys_callof_' + to, id);
           const me = await getProfile(env, uid);
-          await bg(pushTo(env, to, { kind: 'call', title: me.name, body: '📞 اتصال صوتي وارد…', go: 'pchat', call: id }));
+          await bg(pushTo(env, to, { kind: 'call', title: me.name, body: '📞 اتصال صوتي وارد…', go: 'pchat', call: id, dt: c.dt, base: url.origin, name: me.name }));
           return json({ ok: true, id, ring: CALL_RING });
         }
         let b = {}; if (request.method === 'POST') { try { b = await readBody(request, 14000); } catch { return json({ error: 'bad_request' }, 400); } }
@@ -506,7 +522,7 @@ export default {
         let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
         const uid = uidOf(request);
         if (typeof b.fcm === 'string' && b.fcm.length >= 40 && b.fcm.length <= 400 && /^[A-Za-z0-9_:\-.]+$/.test(b.fcm)) {
-          await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(b.fcm)).slice(0, 24), JSON.stringify({ fcm: b.fcm, ch: (b.ch && typeof b.ch === 'object') ? Object.fromEntries(['msg', 'ping', 'touch'].filter(k => typeof b.ch[k] === 'string' && /^[a-z0-9_]{3,40}$/.test(b.ch[k])).map(k => [k, b.ch[k]])) : {} }), Date.now()).run();
+          await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(b.fcm)).slice(0, 24), JSON.stringify({ fcm: b.fcm, cn: b.cn ? 1 : 0, ch: (b.ch && typeof b.ch === 'object') ? Object.fromEntries(['msg', 'ping', 'touch'].filter(k => typeof b.ch[k] === 'string' && /^[a-z0-9_]{3,40}$/.test(b.ch[k])).map(k => [k, b.ch[k]])) : {} }), Date.now()).run();
           return json({ ok: true });
         }
         if (b.off) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('sub_' + uid + '_' + (await sha256(String(b.off))).slice(0, 24)).run(); return json({ ok: true }); }

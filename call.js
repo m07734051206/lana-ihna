@@ -31,15 +31,27 @@
       o.connect(g); g.connect(x.destination); o.start(x.currentTime + at); o.stop(x.currentTime + at + dur + 0.05);
     } catch (e) { }
   }
+  let ringSrc = null, ringBuf = null, ringLoading = 0;
+  function loadRing() {
+    if (ringBuf || ringLoading) return; ringLoading = 1;
+    try { fetch('/ring.wav').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ac().decodeAudioData(b, ok, no))).then(d => { ringBuf = d; }).catch(() => { }); } catch (e) { }
+  }
   function ringStart(kind) {
     ringStop();
-    const play = () => {
-      if (kind === 'in') { [659, 784, 988, 784, 659, 880].forEach((f, i) => tone(f, i * 0.2, 0.32, 0.22)); try { navigator.vibrate && navigator.vibrate([420, 160, 420]); } catch (e) { } }
-      else { tone(440, 0, 0.9, 0.12); tone(480, 0, 0.9, 0.12); }
-    };
-    play(); ringT = setInterval(play, kind === 'in' ? 2600 : 3000);
+    if (kind === 'in') {
+      try { loadRing(); } catch (e) { }
+      const vib = () => { try { navigator.vibrate && navigator.vibrate([500, 220, 500, 220, 500]); } catch (e) { } };
+      const play = () => {
+        if (ringBuf) { if (!ringSrc) { try { const x = ac(), s = x.createBufferSource(), g = x.createGain(); s.buffer = ringBuf; s.loop = true; g.gain.value = 0.9; s.connect(g); g.connect(x.destination); s.start(); ringSrc = s; } catch (e) { } } }
+        else { [784, 988, 1175, 1568, 0, 1175, 1568, 1976].forEach((f, i) => f && tone(f, i * 0.18, 0.5, 0.2)); }
+        vib();
+      };
+      play(); ringT = setInterval(() => { if (ringBuf && ringSrc) { vib(); } else play(); }, 3000); return;
+    }
+    const play = () => { tone(440, 0, 0.9, 0.12); tone(480, 0, 0.9, 0.12); };
+    play(); ringT = setInterval(play, 3000);
   }
-  function ringStop() { clearInterval(ringT); ringT = 0; try { navigator.vibrate && navigator.vibrate(0); } catch (e) { } }
+  function ringStop() { clearInterval(ringT); ringT = 0; try { if (ringSrc) ringSrc.stop(); } catch (e) { } ringSrc = null; try { navigator.vibrate && navigator.vibrate(0); } catch (e) { } }
 
   /* ---------- الواجهة ---------- */
   const ICO = { spk: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>', mic: '<svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg>', micoff: '<svg viewBox="0 0 24 24"><path d="M19 11h-2a5 5 0 0 1-.6 2.4l1.5 1.5A7 7 0 0 0 19 11zM15 11.2V6a3 3 0 0 0-5.7-1.3L15 11.2zM4.3 3 3 4.3l6 6V12a3 3 0 0 0 4.4 2.7l1.3 1.3A5 5 0 0 1 7 12H5a7 7 0 0 0 6 6.92V21h2v-2.08c.9-.13 1.7-.45 2.4-.9l4.3 4.3 1.3-1.3L4.3 3z"/></svg>', end: '<svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 14.3c-.2-.2-.3-.4-.3-.7s.1-.5.3-.7C3.3 10 7.4 8 12 8s8.7 2 11.7 4.9c.2.2.3.4.3.7s-.1.5-.3.7l-2.4 2.3c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8-.4-.2-.6-.5-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg>', ans: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>', mix: '<svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>' };
@@ -198,7 +210,7 @@
 
   async function incoming(info) {
     if (C || !info || !info.id) return;
-    ac(); C = { dir: 'in', id: info.id, peer: info.from, since: 0, muted: false }; const my = C;
+    clearNotifs(); ac(); C = { dir: 'in', id: info.id, peer: info.from, since: 0, muted: false }; const my = C;
     screen(info.from, 'in', info.name); st('يتصل بك…'); ringStart('in');
     my.to = setTimeout(() => { if (C === my && !my.connected && !my.acc) { cleanup(); setMode('end', 'اتصال فائت'); hide(1200); } }, Math.max(2000, (info.left || 30000)));
     const rp = async () => {
@@ -248,6 +260,30 @@
     }, 1000);
   })();
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { try { if (e.data && (e.data.kind === 'call' || (e.data.payload && e.data.payload.kind === 'call'))) { chk = 0; checkInc(); } } catch (x) { } });
+
+  /* ---------- فتح من إشعار المكالمة (رد / عرض) ---------- */
+  function clearNotifs() { try { const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications; PN && PN.removeAllDeliveredNotifications && PN.removeAllDeliveredNotifications(); } catch (e) { } }
+  async function fromLink(url) {
+    const m = /^hekaya:\/\/call\/(accept|ring)\?id=([a-z0-9]+)/.exec(String(url || '')); if (!m) return;
+    const want = m[1] === 'accept'; let n = 0;
+    const go = async () => {
+      if (C && C.id === m[2]) { if (want && !C.acc && C.dir === 'in') accept(); return; }
+      const r = await api('/api/call/inc');
+      if (r.ok && r.j && r.j.call && r.j.call.id === m[2] && !C) { chk = 0; await incoming(r.j.call); clearNotifs(); if (want) accept(); }
+      else if (r.ok && r.j && !r.j.call) { return; }
+      else if (++n < 4) setTimeout(go, 1200);
+    };
+    go();
+  }
+  (function dl() {
+    let n = 0; const t = setInterval(() => {
+      try {
+        const A = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App;
+        if (A && A.addListener) { clearInterval(t); A.addListener('appUrlOpen', e => fromLink(e && e.url)); A.getLaunchUrl && A.getLaunchUrl().then(r => { if (r && r.url) setTimeout(() => fromLink(r.url), 1200); }).catch(() => { }); }
+      } catch (e) { }
+      if (++n > 30) clearInterval(t);
+    }, 700);
+  })();
 
   /* ---------- زر الاتصال في المحادثة ---------- */
   function mountBtn() {

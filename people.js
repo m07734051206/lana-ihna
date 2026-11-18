@@ -161,10 +161,11 @@
       try { await PN.createChannel(o); } catch (e) { }
     }
   }
+  const CALLNAT = /HekayaCall\/1/.test(navigator.userAgent || '') ? 1 : 0;
   async function fcmSync() {                      // بعد تغيير الصوت: أنشئ القناة وأخبر السيرفر
     try {
       const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications, t = lsGet('lana_fcm', ''); if (!PN || !t) return;
-      await ensureChannels(PN); await post('/api/push', { fcm: t, ch: chMap() });
+      await ensureChannels(PN); await post('/api/push', { fcm: t, cn: CALLNAT, ch: chMap() });
     } catch (e) { }
   }
   async function fcmInit() {
@@ -176,7 +177,7 @@
       await ensureChannels(PN);
       if (!FCM_L) {
         FCM_L = 1;
-        PN.addListener('registration', async t => { lsSet('lana_fcm', t.value); const { ok } = await post('/api/push', { fcm: t.value, ch: chMap() }); lsSet('lana_pushed', !!ok); if (curV() === 'profile') paintProfile(); });
+        PN.addListener('registration', async t => { lsSet('lana_fcm', t.value); const { ok } = await post('/api/push', { fcm: t.value, cn: CALLNAT, ch: chMap() }); lsSet('lana_pushed', !!ok); if (curV() === 'profile') paintProfile(); });
         PN.addListener('registrationError', () => lsSet('lana_pushed', false));
         PN.addListener('pushNotificationActionPerformed', a => { const d = a && a.notification && a.notification.data; if (d && d.go) setTimeout(() => window.go(d.go), 150); });
       }
