@@ -466,11 +466,36 @@ jobs:
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
+          import android.Manifest;
+          import android.app.NotificationManager;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.provider.Settings;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
             @Override
-            public void onCreate(Bundle b) { callFlags(getIntent()); super.onCreate(b); }
+            public void onCreate(Bundle b) { callFlags(getIntent()); super.onCreate(b); askCallPerms(); }
+
+            // مرة واحدة بعد التحديث: الميكروفون، ثم السماح بإشعارات ملء الشاشة (أندرويد 14+) ليظهر الاتصال فوق القفل
+            private void askCallPerms() {
+              try {
+                SharedPreferences sp = getSharedPreferences("hk_perm", Context.MODE_PRIVATE);
+                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED && !sp.getBoolean("mic", false)) {
+                  sp.edit().putBoolean("mic", true).apply();
+                  requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 9101);
+                  return;
+                }
+                if (Build.VERSION.SDK_INT >= 34 && !sp.getBoolean("fsi", false)) {
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (!nm.canUseFullScreenIntent()) {
+                    sp.edit().putBoolean("fsi", true).apply();
+                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName())));
+                  }
+                }
+              } catch (Throwable t) { }
+            }
 
             @Override
             protected void onNewIntent(Intent i) { callFlags(i); super.onNewIntent(i); }
@@ -670,8 +695,13 @@ jobs:
           }
           cd build/android
           chmod +x gradlew
+          errsum() {
+            { echo "### أخطاء البناء ($1)"; echo '```'; grep -E "error:|\.java:[0-9]+|e: |What went wrong|Execution failed|cannot find symbol|does not exist" -A2 /tmp/g.log | head -60; echo '```'; } >> $GITHUB_STEP_SUMMARY
+            grep -E "error:" /tmp/g.log | head -8 | while read -r l; do echo "::warning::$l"; done
+          }
           addsign
-          if ! ./gradlew assembleDebug --no-daemon; then
+          if ! ./gradlew assembleDebug --no-daemon > /tmp/g.log 2>&1; then
+            cat /tmp/g.log | tail -60; errsum full
             echo "::warning::فشل بناء «الرد بدون فتح التطبيق» — نجرّب شاشة الاتصال الأصلية فقط"
             J=app/src/main/java/app/hekaya/two
             if [ -f /tmp/manifest.base ]; then
@@ -680,7 +710,7 @@ jobs:
               cp /tmp/build.gradle.base app/build.gradle
               addsign
               echo "NATIVE_CALL=1" >> $GITHUB_ENV
-              if ! ./gradlew assembleDebug --no-daemon; then BAD=1; else BAD=0; fi
+              if ! ./gradlew assembleDebug --no-daemon > /tmp/g.log 2>&1; then cat /tmp/g.log | tail -60; errsum base; BAD=1; else BAD=0; fi
             else BAD=1; fi
             if [ "$BAD" = "1" ]; then
               echo "::warning::فشل بناء شاشة الاتصال الأصلية — سنبني النسخة بدونها (الاتصال داخل التطبيق يعمل)"
