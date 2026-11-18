@@ -108,6 +108,46 @@ jobs:
           fi
           J=app/src/main/java/app/hekaya/two
           mkdir -p $J
+          cat > $J/Ans.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.Manifest;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import androidx.core.app.NotificationManagerCompat;
+
+          final class Ans {
+            static void answer(Context c, String id, String name, String base, String dt) {
+              try { NotificationManagerCompat.from(c).cancel(CallMessagingService.NID); } catch (Throwable t) { }
+              boolean mic = Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+              Intent s = new Intent().setClassName(c, "app.hekaya.two.CallService").putExtra("id", id).putExtra("name", name).putExtra("base", base).putExtra("dt", dt);
+              boolean has = c.getPackageManager().resolveService(s, 0) != null;
+              try {
+                if (mic && has && Build.VERSION.SDK_INT >= 26) { c.startForegroundService(s); return; }
+              } catch (Throwable t) { }
+              openApp(c, id);
+            }
+
+            static void openApp(Context c, String id) {
+              Intent go = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/accept?id=" + id)).setPackage(c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+              c.startActivity(go);
+            }
+
+            static android.graphics.Bitmap avatar(String base, String id, String dt) {
+              try {
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + "/api/call/avatar?id=" + id + "&dt=" + dt).openConnection();
+                h.setConnectTimeout(4000); h.setReadTimeout(4000);
+                if (h.getResponseCode() != 200) return null;
+                android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(h.getInputStream());
+                h.disconnect();
+                return b;
+              } catch (Throwable t) { return null; }
+            }
+          }
+          JAVA
           cat > $J/CallMessagingService.java <<'JAVA'
           package app.hekaya.two;
 
@@ -117,6 +157,7 @@ jobs:
           import android.app.PendingIntent;
           import android.content.Context;
           import android.content.Intent;
+          import android.graphics.Bitmap;
           import android.media.AudioAttributes;
           import android.net.Uri;
           import android.os.Build;
@@ -155,52 +196,75 @@ jobs:
               return false;
             }
 
-            private void show(Map<String, String> d) {
+            private NotificationCompat.Builder build(String id, String dt, String base, String name, Bitmap av, Uri snd) {
               Context c = this;
-              String id = d.get("call"), dt = d.get("dt"), base = d.get("base"), name = d.get("name");
+              int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+              Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/ring?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+              Intent ansA = new Intent().setClassName(c, "app.hekaya.two.AnswerActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY)
+                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
+              PendingIntent pAns = ansA.resolveActivity(getPackageManager()) != null
+                ? PendingIntent.getActivity(c, 12, ansA, fl)
+                : PendingIntent.getActivity(c, 12, new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/accept?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), fl);
+              Intent dec = new Intent(c, CallActionReceiver.class).setAction("app.hekaya.two.DECLINE").putExtra("id", id).putExtra("dt", dt).putExtra("base", base);
+              PendingIntent pDec = PendingIntent.getBroadcast(c, 13, dec, fl);
+              Intent full = new Intent(c, IncomingCallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
+              PendingIntent pFull = PendingIntent.getActivity(c, 14, full, fl);
+              PendingIntent pOpen = PendingIntent.getActivity(c, 11, open, fl);
+
+              NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
+                .setSmallIcon(R.drawable.ic_stat_hekaya)
+                .setContentTitle(name)
+                .setContentText("📞 اتصال صوتي وارد…")
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true).setAutoCancel(true)
+                .setTimeoutAfter(35000)
+                .setSound(snd, android.media.AudioManager.STREAM_RING)
+                .setVibrate(new long[]{0, 500, 250, 500, 250, 500})
+                .setContentIntent(pOpen)
+                .setFullScreenIntent(pFull, true);
+              if (av != null) b.setLargeIcon(av);
+              boolean styled = false;
+              try {   // شكل «مكالمة واردة» الجاهز في النظام (صورة + زرّان)؛ يُهمَل بهدوء إن لم يتوفر
+                Class<?> k = Class.forName("app.hekaya.two.CallStyleHelper");
+                styled = (Boolean) k.getMethod("apply", NotificationCompat.Builder.class, String.class, Bitmap.class, PendingIntent.class, PendingIntent.class).invoke(null, b, name, av, pDec, pAns);
+              } catch (Throwable t) { styled = false; }
+              if (!styled) { b.addAction(0, "رد", pAns); b.addAction(0, "رفض", pDec); }
+              return b;
+            }
+
+            private void show(Map<String, String> d) {
+              final String id = d.get("call"), dt = d.get("dt"), base = d.get("base");
               if (id == null || id.isEmpty()) return;
-              if (name == null || name.isEmpty()) name = d.get("title");
-              Uri snd = Uri.parse("android.resource://" + getPackageName() + "/raw/call_ring");
+              String nm = d.get("name"); if (nm == null || nm.isEmpty()) nm = d.get("title"); if (nm == null || nm.isEmpty()) nm = "حكاية اثنين";
+              final String name = nm;
+              final Uri snd = Uri.parse("android.resource://" + getPackageName() + "/raw/call_ring");
               if (Build.VERSION.SDK_INT >= 26) {
-                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm.getNotificationChannel(CH) == null) {
+                NotificationManager nm2 = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm2.getNotificationChannel(CH) == null) {
                   NotificationChannel ch = new NotificationChannel(CH, "المكالمات الواردة", NotificationManager.IMPORTANCE_HIGH);
                   ch.setDescription("رنة وأزرار الرد والرفض للمكالمات الصوتية");
                   ch.setSound(snd, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
                   ch.enableVibration(true);
                   ch.setVibrationPattern(new long[]{0, 500, 250, 500, 250, 500});
                   ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-                  nm.createNotificationChannel(ch);
+                  nm2.createNotificationChannel(ch);
                 }
               }
-              int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-              Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/ring?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-              Intent ans = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/accept?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-              Intent dec = new Intent(c, CallActionReceiver.class).setAction("app.hekaya.two.DECLINE").putExtra("id", id).putExtra("dt", dt).putExtra("base", base);
-              PendingIntent pOpen = PendingIntent.getActivity(c, 11, open, fl);
-              PendingIntent pAns = PendingIntent.getActivity(c, 12, ans, fl);
-              PendingIntent pDec = PendingIntent.getBroadcast(c, 13, dec, fl);
-              Intent full = new Intent(c, IncomingCallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
-              PendingIntent pFull = PendingIntent.getActivity(c, 14, full, fl);
-              NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
-                .setSmallIcon(R.drawable.ic_stat_hekaya)
-                .setContentTitle(name == null ? "حكاية اثنين" : name)
-                .setContentText("📞 اتصال صوتي وارد…")
-                .setCategory(NotificationCompat.CATEGORY_CALL)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setOngoing(true).setAutoCancel(true).setOnlyAlertOnce(false)
-                .setTimeoutAfter(35000)
-                .setSound(snd, android.media.AudioManager.STREAM_RING)
-                .setVibrate(new long[]{0, 500, 250, 500, 250, 500})
-                .setContentIntent(pOpen)
-                .setFullScreenIntent(pFull, true)
-                .addAction(0, "رد", pAns)
-                .addAction(0, "رفض", pDec);
-              android.app.Notification n = b.build();
+              android.app.Notification n = build(id, dt, base, name, null, snd).build();
               n.flags |= android.app.Notification.FLAG_INSISTENT;
-              NotificationManagerCompat.from(c).notify(NID, n);
+              NotificationManagerCompat.from(this).notify(NID, n);
+              // الصورة تُحمَّل بعد ظهور الإشعار (لا تؤخّر الرنة) ثم يُحدَّث الإشعار بها بصمت
+              if (base != null && dt != null) {
+                Bitmap av = Ans.avatar(base, id, dt);
+                if (av != null) {
+                  android.app.Notification n2 = build(id, dt, base, name, av, snd).setOnlyAlertOnce(true).build();
+                  n2.flags |= android.app.Notification.FLAG_INSISTENT;
+                  NotificationManagerCompat.from(this).notify(NID, n2);
+                }
+              }
             }
           }
           JAVA
@@ -238,6 +302,163 @@ jobs:
             }
           }
           JAVA
+          cat > $J/IncomingCallActivity.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.app.Activity;
+          import android.animation.ObjectAnimator;
+          import android.animation.ValueAnimator;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.graphics.Bitmap;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewOutlineProvider;
+          import android.view.WindowManager;
+          import android.widget.FrameLayout;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          public class IncomingCallActivity extends Activity {
+            private BroadcastReceiver endRx;
+            private final Handler h = new Handler();
+            private String id, dt, base, name;
+            private boolean done = false;
+
+            private TextView circle(String t, int bg, int size) {
+              TextView v = new TextView(this);
+              v.setText(t); v.setTextColor(Color.WHITE); v.setGravity(Gravity.CENTER); v.setTextSize(size);
+              GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(bg); v.setBackground(g);
+              return v;
+            }
+
+            private TextView label(String t, int color, float sp) {
+              TextView v = new TextView(this); v.setText(t); v.setTextColor(color); v.setTextSize(sp); v.setGravity(Gravity.CENTER); return v;
+            }
+
+            private void doAnswer() {
+              if (done) return; done = true;
+              Ans.answer(this, id, name, base, dt);
+              finish();
+            }
+
+            private void doDecline() {
+              if (done) return; done = true;
+              sendBroadcast(new Intent(this, CallActionReceiver.class).setAction("app.hekaya.two.DECLINE").putExtra("id", id).putExtra("dt", dt).putExtra("base", base));
+              finish();
+            }
+
+            @Override
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              try {
+                if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+                else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+              } catch (Throwable t) { }
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              id = getIntent().getStringExtra("id"); dt = getIntent().getStringExtra("dt"); base = getIntent().getStringExtra("base");
+              name = getIntent().getStringExtra("name"); if (name == null || name.isEmpty()) name = "حكاية اثنين";
+              final float d = getResources().getDisplayMetrics().density;
+
+              FrameLayout root = new FrameLayout(this);
+              root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A1048, 0xFF14072A, 0xFF040107}));
+
+              LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL);
+              col.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+              col.setPadding((int) (24 * d), (int) (64 * d), (int) (24 * d), (int) (48 * d));
+
+              TextView chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
+              GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x24FFFFFF); chip.setBackground(cg);
+              chip.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
+              col.addView(chip, new LinearLayout.LayoutParams(-2, -2));
+
+              View top = new View(this); col.addView(top, new LinearLayout.LayoutParams(1, 0, 0.8f));
+
+              int ps = (int) (200 * d);
+              FrameLayout pw = new FrameLayout(this);
+              final TextView ini = circle(name.substring(0, 1), 0xFF3B2160, 72);
+              pw.addView(ini, new FrameLayout.LayoutParams(ps, ps));
+              final ImageView img = new ImageView(this); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+              GradientDrawable og = new GradientDrawable(); og.setShape(GradientDrawable.OVAL); og.setColor(0xFF3B2160); og.setStroke((int) (4 * d), 0xFFF6CD62);
+              img.setBackground(og); img.setOutlineProvider(ViewOutlineProvider.BACKGROUND); img.setClipToOutline(true); img.setVisibility(View.GONE);
+              pw.addView(img, new FrameLayout.LayoutParams(ps, ps));
+              col.addView(pw, new LinearLayout.LayoutParams(ps, ps));
+              try {
+                ObjectAnimator a = ObjectAnimator.ofFloat(pw, "scaleX", 1f, 1.04f); a.setDuration(900); a.setRepeatCount(ValueAnimator.INFINITE); a.setRepeatMode(ValueAnimator.REVERSE); a.start();
+                ObjectAnimator a2 = ObjectAnimator.ofFloat(pw, "scaleY", 1f, 1.04f); a2.setDuration(900); a2.setRepeatCount(ValueAnimator.INFINITE); a2.setRepeatMode(ValueAnimator.REVERSE); a2.start();
+              } catch (Throwable t) { }
+
+              TextView nm = label(name, Color.WHITE, 30); nm.setTypeface(null, android.graphics.Typeface.BOLD);
+              LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); np.topMargin = (int) (26 * d); col.addView(nm, np);
+              LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2); sp.topMargin = (int) (8 * d);
+              col.addView(label("يتصل بك…", 0xFFC9B6E8, 17), sp);
+
+              View mid = new View(this); col.addView(mid, new LinearLayout.LayoutParams(1, 0, 1f));
+
+              final TextView hint = label("︿\n︿\nمرّر للأعلى للرد", 0xFFBFAEDD, 13);
+              col.addView(hint, new LinearLayout.LayoutParams(-2, -2));
+              try { ObjectAnimator ha = ObjectAnimator.ofFloat(hint, "alpha", 0.35f, 1f); ha.setDuration(900); ha.setRepeatCount(ValueAnimator.INFINITE); ha.setRepeatMode(ValueAnimator.REVERSE); ha.start(); } catch (Throwable t) { }
+
+              LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER);
+              final TextView no = circle("✕", 0xFFE5484D, 28), yes = circle("✆", 0xFF2FB36A, 28);
+              int s = (int) (78 * d);
+              LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(s, s); a.setMargins((int) (44 * d), (int) (22 * d), (int) (44 * d), 0);
+              row.addView(no, a); row.addView(yes, new LinearLayout.LayoutParams(a));
+              col.addView(row, new LinearLayout.LayoutParams(-2, -2));
+              LinearLayout lab = new LinearLayout(this); lab.setOrientation(LinearLayout.HORIZONTAL); lab.setGravity(Gravity.CENTER);
+              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s + (int) (88 * d), -2);
+              lab.addView(label("رفض", Color.WHITE, 14), lp); lab.addView(label("رد", Color.WHITE, 14), new LinearLayout.LayoutParams(lp));
+              LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-2, -2); lbp.topMargin = (int) (10 * d); col.addView(lab, lbp);
+              root.addView(col);
+              setContentView(root);
+
+              no.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { doDecline(); } });
+              yes.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { doAnswer(); } });
+              final float lim = 110 * d;
+              yes.setOnTouchListener(new View.OnTouchListener() {
+                float y0; boolean moved;
+                public boolean onTouch(View v, MotionEvent e) {
+                  switch (e.getAction()) {
+                    case MotionEvent.ACTION_DOWN: y0 = e.getRawY(); moved = false; return true;
+                    case MotionEvent.ACTION_MOVE: { float dy = Math.min(0, e.getRawY() - y0); if (dy < -8 * d) moved = true; v.setTranslationY(dy); return true; }
+                    case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: {
+                      float dy = e.getRawY() - y0;
+                      if (dy < -lim || !moved) { doAnswer(); } else { v.animate().translationY(0).setDuration(160).start(); }
+                      return true;
+                    }
+                  }
+                  return false;
+                }
+              });
+
+              endRx = new BroadcastReceiver() { public void onReceive(Context c, Intent i) { done = true; finish(); } };
+              IntentFilter f = new IntentFilter("app.hekaya.two.CALL_END");
+              if (Build.VERSION.SDK_INT >= 33) registerReceiver(endRx, f, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(endRx, f);
+              h.postDelayed(new Runnable() { public void run() { finish(); } }, 35000);
+
+              if (base != null && dt != null) new Thread(new Runnable() { public void run() {
+                final Bitmap bm = Ans.avatar(base, id, dt);
+                if (bm != null) runOnUiThread(new Runnable() { public void run() { img.setImageBitmap(bm); img.setVisibility(View.VISIBLE); ini.setVisibility(View.GONE); } });
+              } }).start();
+            }
+
+            @Override
+            protected void onDestroy() {
+              try { if (endRx != null) unregisterReceiver(endRx); } catch (Throwable t) { }
+              h.removeCallbacksAndMessages(null);
+              super.onDestroy();
+            }
+          }
+          JAVA
           cat > $J/MainActivity.java <<'JAVA'
           package app.hekaya.two;
 
@@ -269,113 +490,155 @@ jobs:
             }
           }
           JAVA
-          cat > $J/IncomingCallActivity.java <<'JAVA'
-          package app.hekaya.two;
-
-          import android.app.Activity;
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.IntentFilter;
-          import android.graphics.Color;
-          import android.graphics.drawable.GradientDrawable;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.Handler;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.view.Window;
-          import android.view.WindowManager;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-
-          public class IncomingCallActivity extends Activity {
-            private BroadcastReceiver endRx;
-            private final Handler h = new Handler();
-            private String id, dt, base;
-
-            private TextView circle(String t, int bg, int size) {
-              TextView v = new TextView(this);
-              v.setText(t); v.setTextColor(Color.WHITE); v.setGravity(Gravity.CENTER); v.setTextSize(size);
-              GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(bg); v.setBackground(g);
-              return v;
-            }
-
-            @Override
-            protected void onCreate(Bundle b) {
-              super.onCreate(b);
-              try {
-                if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
-                else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-              } catch (Throwable t) { }
-              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-              id = getIntent().getStringExtra("id"); dt = getIntent().getStringExtra("dt"); base = getIntent().getStringExtra("base");
-              String name = getIntent().getStringExtra("name"); if (name == null || name.isEmpty()) name = "حكاية اثنين";
-              float d = getResources().getDisplayMetrics().density;
-
-              FrameLayout root = new FrameLayout(this);
-              GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1B0B2E, 0xFF040107});
-              root.setBackground(bg);
-
-              LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL);
-              FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -1); col.setLayoutParams(cp);
-              col.setPadding((int) (24 * d), (int) (96 * d), (int) (24 * d), (int) (56 * d));
-
-              TextView ini = circle(name.substring(0, 1), 0xFF3B2160, 44);
-              col.addView(ini, new LinearLayout.LayoutParams((int) (132 * d), (int) (132 * d)));
-              TextView nm = new TextView(this); nm.setText(name); nm.setTextColor(Color.WHITE); nm.setTextSize(30); nm.setGravity(Gravity.CENTER);
-              LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); np.topMargin = (int) (22 * d); col.addView(nm, np);
-              TextView st = new TextView(this); st.setText("اتصال صوتي وارد…"); st.setTextColor(0xFFC9B6E8); st.setTextSize(16); st.setGravity(Gravity.CENTER);
-              LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2); sp.topMargin = (int) (8 * d); col.addView(st, sp);
-
-              View sp2 = new View(this); col.addView(sp2, new LinearLayout.LayoutParams(1, 0, 1f));
-
-              LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER);
-              TextView no = circle("✕", 0xFFE5484D, 30), yes = circle("✆", 0xFF2FB36A, 30);
-              int s = (int) (78 * d);
-              LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(s, s); a.setMargins((int) (36 * d), 0, (int) (36 * d), 0);
-              row.addView(no, a); row.addView(yes, new LinearLayout.LayoutParams(a));
-              col.addView(row, new LinearLayout.LayoutParams(-2, -2));
-              LinearLayout lab = new LinearLayout(this); lab.setOrientation(LinearLayout.HORIZONTAL); lab.setGravity(Gravity.CENTER);
-              TextView l1 = new TextView(this); l1.setText("رفض"); l1.setTextColor(Color.WHITE); l1.setGravity(Gravity.CENTER);
-              TextView l2 = new TextView(this); l2.setText("رد"); l2.setTextColor(Color.WHITE); l2.setGravity(Gravity.CENTER);
-              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s + (int) (72 * d), -2); lab.addView(l1, lp); lab.addView(l2, new LinearLayout.LayoutParams(lp));
-              LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-2, -2); lbp.topMargin = (int) (10 * d); col.addView(lab, lbp);
-              root.addView(col);
-              setContentView(root);
-
-              no.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                Intent dec = new Intent(IncomingCallActivity.this, CallActionReceiver.class).setAction("app.hekaya.two.DECLINE").putExtra("id", id).putExtra("dt", dt).putExtra("base", base);
-                sendBroadcast(dec); finish();
-              } });
-              yes.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                try { androidx.core.app.NotificationManagerCompat.from(IncomingCallActivity.this).cancel(CallMessagingService.NID); } catch (Throwable t) { }
-                Intent go = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/accept?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                startActivity(go); finish();
-              } });
-
-              endRx = new BroadcastReceiver() { public void onReceive(Context c, Intent i) { finish(); } };
-              IntentFilter f = new IntentFilter("app.hekaya.two.CALL_END");
-              if (Build.VERSION.SDK_INT >= 33) registerReceiver(endRx, f, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(endRx, f);
-              h.postDelayed(new Runnable() { public void run() { finish(); } }, 35000);
-            }
-
-            @Override
-            protected void onDestroy() {
-              try { if (endRx != null) unregisterReceiver(endRx); } catch (Throwable t) { }
-              h.removeCallbacksAndMessages(null);
-              super.onDestroy();
-            }
-          }
-          JAVA
           sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' $M
           sed -i 's#<application#<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n    <application#' $M
           sed -i '0,/<\/activity>/s#</activity>#    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="hekaya" android:host="call" />\n            </intent-filter>\n        </activity>#' $M
           sed -i 's#</application>#    <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />\n        <service android:name=".CallMessagingService" android:exported="false">\n            <intent-filter android:priority="100"><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>\n        </service>\n        <receiver android:name=".CallActionReceiver" android:exported="false" />\n        <activity android:name=".IncomingCallActivity" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
           sed -i '0,/dependencies {/s#dependencies {#dependencies {\n    implementation "com.google.firebase:firebase-messaging:24.1.0"#' app/build.gradle
           sed -i "s#HekayaApk/${APK_VER}#HekayaApk/${APK_VER} HekayaCall/1#" $CFG
+          cp $M /tmp/manifest.base
+          cp app/build.gradle /tmp/build.gradle.base
+          # --- الطبقة الإضافية: الرد بدون فتح التطبيق + شكل المكالمة الجاهز ---
+          cat > $J/CallStyleHelper.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.app.PendingIntent;
+          import android.graphics.Bitmap;
+          import androidx.core.app.NotificationCompat;
+          import androidx.core.app.Person;
+          import androidx.core.graphics.drawable.IconCompat;
+
+          public class CallStyleHelper {
+            public static Boolean apply(NotificationCompat.Builder b, String name, Bitmap av, PendingIntent decline, PendingIntent answer) {
+              Person.Builder pb = new Person.Builder().setName(name).setImportant(true);
+              if (av != null) pb.setIcon(IconCompat.createWithBitmap(av));
+              b.setStyle(NotificationCompat.CallStyle.forIncomingCall(pb.build(), decline, answer));
+              return Boolean.TRUE;
+            }
+          }
+          JAVA
+          cat > $J/AnswerActivity.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+
+          public class AnswerActivity extends Activity {
+            @Override
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              try {
+                Ans.answer(this, getIntent().getStringExtra("id"), getIntent().getStringExtra("name"), getIntent().getStringExtra("base"), getIntent().getStringExtra("dt"));
+              } catch (Throwable t) { }
+              finish();
+            }
+          }
+          JAVA
+          cat > $J/CallService.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.media.AudioManager;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.core.app.NotificationCompat;
+
+          public class CallService extends Service {
+            static final String STOP = "app.hekaya.two.CALL_STOP";
+            static final String CH = "hk_call_active_v1";
+            static final int NID = 7002;
+            private WebView wv;
+            private final Handler h = new Handler(Looper.getMainLooper());
+            private boolean connected = false;
+            private AudioManager am;
+            private String name = "";
+
+            public class Bridge {
+              @JavascriptInterface public void ended() { h.post(new Runnable() { public void run() { quit(); } }); }
+              @JavascriptInterface public void connected() { h.post(new Runnable() { public void run() { connected = true; note("مكالمة جارية", true); } }); }
+            }
+
+            @Override public IBinder onBind(Intent i) { return null; }
+
+            private void note(String text, boolean chrono) {
+              try {
+                Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+                Intent stop = new Intent(this, CallService.class).setAction(STOP);
+                PendingIntent pStop = PendingIntent.getService(this, 21, stop, fl);
+                NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH)
+                  .setSmallIcon(R.drawable.ic_stat_hekaya).setContentTitle(name).setContentText(text)
+                  .setOngoing(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_CALL)
+                  .setContentIntent(PendingIntent.getActivity(this, 22, open, fl))
+                  .addAction(0, "إنهاء", pStop);
+                if (chrono) b.setUsesChronometer(true).setWhen(System.currentTimeMillis());
+                Notification n = b.build();
+                if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+                else startForeground(NID, n);
+              } catch (Throwable t) { }
+            }
+
+            @Override
+            public int onStartCommand(Intent i, int flags, int startId) {
+              if (i != null && STOP.equals(i.getAction())) {
+                try { if (wv != null) wv.evaluateJavascript("try{callUI.hangup()}catch(e){}", null); } catch (Throwable t) { }
+                h.postDelayed(new Runnable() { public void run() { quit(); } }, 1500);
+                return START_NOT_STICKY;
+              }
+              if (wv != null) return START_NOT_STICKY;
+              String id = i == null ? null : i.getStringExtra("id"), base = i == null ? null : i.getStringExtra("base");
+              name = i == null ? "" : String.valueOf(i.getStringExtra("name"));
+              if (Build.VERSION.SDK_INT >= 26) {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(new NotificationChannel(CH, "المكالمة الجارية", NotificationManager.IMPORTANCE_LOW));
+              }
+              note("جارٍ التوصيل…", false);
+              if (id == null || base == null || !base.startsWith("https://")) { quit(); return START_NOT_STICKY; }
+              try {
+                am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+              } catch (Throwable t) { }
+              wv = new WebView(getApplicationContext());
+              WebSettings s = wv.getSettings();
+              s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+              wv.addJavascriptInterface(new Bridge(), "HkNative");
+              wv.setWebViewClient(new WebViewClient());
+              wv.setWebChromeClient(new WebChromeClient() {
+                @Override public void onPermissionRequest(final PermissionRequest r) { h.post(new Runnable() { public void run() { try { r.grant(r.getResources()); } catch (Throwable t) { } } }); }
+              });
+              wv.loadUrl(base + "/?callacc=" + id);
+              h.postDelayed(new Runnable() { public void run() { if (!connected) quit(); } }, 45000);   // لم يتصل خلال 45 ثانية: أغلق
+              h.postDelayed(new Runnable() { public void run() { quit(); } }, 6L * 3600000L);
+              return START_NOT_STICKY;
+            }
+
+            private void quit() {
+              try { if (wv != null) { wv.loadUrl("about:blank"); wv.destroy(); wv = null; } } catch (Throwable t) { }
+              try { if (am != null) am.setMode(AudioManager.MODE_NORMAL); } catch (Throwable t) { }
+              try { stopForeground(true); } catch (Throwable t) { }
+              stopSelf();
+            }
+
+            @Override public void onDestroy() { try { if (am != null) am.setMode(AudioManager.MODE_NORMAL); } catch (Throwable t) { } super.onDestroy(); }
+          }
+          JAVA
+          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <application#' $M
+          sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n    </application>#' $M
           grep -n "HekayaCall" $CFG
           cat $M
 
@@ -409,15 +672,27 @@ jobs:
           chmod +x gradlew
           addsign
           if ! ./gradlew assembleDebug --no-daemon; then
-            echo "::warning::فشل بناء شاشة الاتصال الأصلية — سنبني النسخة بدونها (الاتصال داخل التطبيق يعمل)"
-            rm -f app/src/main/java/app/hekaya/two/CallMessagingService.java app/src/main/java/app/hekaya/two/CallActionReceiver.java app/src/main/java/app/hekaya/two/IncomingCallActivity.java
-            cp /tmp/MainActivity.nonative app/src/main/java/app/hekaya/two/MainActivity.java || true
-            cp /tmp/manifest.nonative app/src/main/AndroidManifest.xml
-            cp /tmp/build.gradle.nonative app/build.gradle
-            cp /tmp/cap.nonative app/src/main/assets/capacitor.config.json
-            echo "NATIVE_CALL=0" >> $GITHUB_ENV
-            addsign
-            ./gradlew assembleDebug --no-daemon
+            echo "::warning::فشل بناء «الرد بدون فتح التطبيق» — نجرّب شاشة الاتصال الأصلية فقط"
+            J=app/src/main/java/app/hekaya/two
+            if [ -f /tmp/manifest.base ]; then
+              rm -f $J/CallStyleHelper.java $J/AnswerActivity.java $J/CallService.java
+              cp /tmp/manifest.base app/src/main/AndroidManifest.xml
+              cp /tmp/build.gradle.base app/build.gradle
+              addsign
+              echo "NATIVE_CALL=1" >> $GITHUB_ENV
+              if ! ./gradlew assembleDebug --no-daemon; then BAD=1; else BAD=0; fi
+            else BAD=1; fi
+            if [ "$BAD" = "1" ]; then
+              echo "::warning::فشل بناء شاشة الاتصال الأصلية — سنبني النسخة بدونها (الاتصال داخل التطبيق يعمل)"
+              rm -f $J/CallMessagingService.java $J/CallActionReceiver.java $J/IncomingCallActivity.java $J/Ans.java $J/CallStyleHelper.java $J/AnswerActivity.java $J/CallService.java
+              cp /tmp/manifest.nonative app/src/main/AndroidManifest.xml
+              cp /tmp/build.gradle.nonative app/build.gradle
+              cp /tmp/cap.nonative app/src/main/assets/capacitor.config.json
+              cp /tmp/MainActivity.nonative $J/MainActivity.java || true
+              echo "NATIVE_CALL=0" >> $GITHUB_ENV
+              addsign
+              ./gradlew assembleDebug --no-daemon
+            fi
           fi
           APKF=app/build/outputs/apk/debug/app-debug.apk
           AS=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
