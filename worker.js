@@ -408,7 +408,9 @@ export default {
         const b = parseInt(url.searchParams.get('b') || '0', 10) || 0;
         const min = Math.max(parseInt(await kvGet(env, 'sys_apkmin', 0), 10) || 0, APK_MIN0);
         const need = b < min;
-        return json(need ? { need: true, min, link: url.origin + '/hekaya-two.apk' } : { need: false, min });
+        const name = [Math.floor(min / 10000), Math.floor(min / 100) % 100, min % 100].join('.');
+        const file = min >= 10000 ? 'hekaya-two-' + name + '.apk' : 'hekaya-two.apk';
+        return json(need ? { need: true, min, name, link: url.origin + '/' + file } : { need: false, min, name, file });
       }
       if (p === '/api/apk/release' && request.method === 'POST') {
         const tk = request.headers.get('x-apk-token') || '';
