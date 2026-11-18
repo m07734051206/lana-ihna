@@ -409,7 +409,8 @@ export default {
         const min = Math.max(parseInt(await kvGet(env, 'sys_apkmin', 0), 10) || 0, APK_MIN0);
         const need = b < min;
         const name = [Math.floor(min / 10000), Math.floor(min / 100) % 100, min % 100].join('.');
-        const file = min >= 10000 ? 'hekaya-two-' + name + '.apk' : 'hekaya-two.apk';
+        let file = 'hekaya-two.apk';
+        if (min >= 10000) { try { const f = 'hekaya-two-' + name + '.apk', r = await env.ASSETS.fetch(new Request(url.origin + '/' + f, { method: 'HEAD' })); if (r.ok) file = f; } catch (e) { } }
         return json(need ? { need: true, min, name, link: url.origin + '/' + file } : { need: false, min, name, file });
       }
       if (p === '/api/apk/release' && request.method === 'POST') {
