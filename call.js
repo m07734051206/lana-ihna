@@ -195,13 +195,13 @@
     setMode('end', txt); const e = $('clScr'); if (e) e.classList.add('ended'); hide(1300);
   }
 
-  async function start(peer) {
+  async function start(peer, video) {
     if (NCALL()) {   // اتصال أصلي: شاشته وصوته منفصلان عن الصفحة
       pushAuth();
       try { if (window.HkCall.busy && window.HkCall.busy()) { window.HkCall.start(peer || '', '', ''); return; } } catch (e) { }
       if (!peer) return tt('اختر صديقًا للاتصال به');
       let p = {}; try { p = (PE().prof && PE().prof(peer)) || {}; } catch (e) { }
-      try { window.HkCall.start(peer, p.name || '', (p.photo && p.photo.length < 300000) ? p.photo : ''); } catch (e) { tt('تعذّر بدء المكالمة'); }
+      try { const ph = (p.photo && p.photo.length < 300000) ? p.photo : ''; if (video && window.HkCall.startVideo) window.HkCall.startVideo(peer, p.name || '', ph); else window.HkCall.start(peer, p.name || '', ph); } catch (e) { tt('تعذّر بدء المكالمة'); }
       return;
     }
     if (C) return tt('أنت في مكالمة الآن');
@@ -309,9 +309,35 @@
     b.innerHTML = '<svg viewBox="0 0 24 24" class="i" style="fill:currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
     b.onclick = () => { const id = PE().otherId && PE().otherId(); start(id); };
     acts.insertBefore(b, acts.firstChild);
+    if (NCALL() && !$('pcVCall')) {
+      const v = document.createElement('button'); v.type = 'button'; v.className = 'ico pc-call pc-vcall'; v.id = 'pcVCall'; v.setAttribute('aria-label', 'مكالمة فيديو'); v.title = 'مكالمة فيديو';
+      v.innerHTML = '<svg viewBox="0 0 24 24" class="i" style="fill:currentColor"><path d="M15 8v8H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h10zm1 3 5-3v8l-5-3v-2z"/></svg>';
+      v.onclick = () => { const id = PE().otherId && PE().otherId(); start(id, true); };
+      acts.insertBefore(v, b);
+    }
   }
   mountBtn(); setTimeout(mountBtn, 800); document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-go="pchat"],[data-nav]')) setTimeout(mountBtn, 300); }, true);
-  const mo = new MutationObserver(() => { if (!$('pcCall')) mountBtn(); }); mo.observe(document.body, { childList: true, subtree: true });
+  const mo = new MutationObserver(() => { if (!$('pcCall') || (NCALL() && !$('pcVCall'))) mountBtn(); }); mo.observe(document.body, { childList: true, subtree: true });
+
+  /* ---------- شريط المكالمة الجارية (أصلية) ---------- */
+  (function () {
+    let bar = null, last = '';
+    const f = s => { s = Math.max(0, s | 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    function tick() {
+      let i = ''; try { i = NCALL() && window.HkCall.info ? String(window.HkCall.info() || '') : ''; } catch (e) { }
+      if (!i) { if (bar) { bar.remove(); bar = null; document.documentElement.classList.remove('hascall'); } last = ''; return; }
+      const a = i.split('|'), st = a[0], nm = a[1] || '', t0 = +a[2] || 0;
+      const tx = st === 'active' && t0 ? f((Date.now() - t0) / 1000) : (st === 'ringing' ? 'يرنّ…' : 'جارٍ الاتصال…');
+      if (!bar) {
+        bar = document.createElement('button'); bar.type = 'button'; bar.id = 'clBar';
+        bar.onclick = () => { try { window.HkCall.open(); } catch (e) { } };
+        document.body.appendChild(bar); document.documentElement.classList.add('hascall');
+      }
+      const h = '📞 ' + (nm ? nm + ' · ' : '') + tx + ' — اضغط للعودة للمكالمة';
+      if (h !== last) { bar.textContent = h; last = h; }
+    }
+    setInterval(tick, 1000); setTimeout(tick, 600);
+  })();
 
   /* ---------- من يستطيع الاتصال بي ---------- */
   const PERMS = [['all', '🌍', 'الجميع', 'أي شخص يستطيع الاتصال بك'], ['friends', '👥', 'الأصدقاء فقط', 'أصدقاؤك وشريكك'], ['partner', '💞', 'الشريك فقط', 'شريكك فقط'], ['none', '🔕', 'لا أحد', 'لا تستقبل أي مكالمات']];
