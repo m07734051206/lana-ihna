@@ -6,6 +6,9 @@
   const PE = () => window.people || {};
   const HLM = /[?&]callacc=([a-z0-9]+)/.exec(location.search); window.__hkHeadless = !!HLM;
   const HK = () => window.HkNative || null;
+  const NCALL = () => { try { return !!(window.HkCall && window.HkCall.available && window.HkCall.available()); } catch (e) { return false; } };
+  const pushAuth = () => { try { if (NCALL() && getToken()) window.HkCall.setAuth(getToken(), location.origin); } catch (e) { } };
+  setInterval(pushAuth, 12000); setTimeout(pushAuth, 1500);
   const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   const lsG = (k, d) => { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -193,6 +196,14 @@
   }
 
   async function start(peer) {
+    if (NCALL()) {   // اتصال أصلي: شاشته وصوته منفصلان عن الصفحة
+      pushAuth();
+      try { if (window.HkCall.busy && window.HkCall.busy()) { window.HkCall.start(peer || '', '', ''); return; } } catch (e) { }
+      if (!peer) return tt('اختر صديقًا للاتصال به');
+      let p = {}; try { p = (PE().prof && PE().prof(peer)) || {}; } catch (e) { }
+      try { window.HkCall.start(peer, p.name || '', (p.photo && p.photo.length < 300000) ? p.photo : ''); } catch (e) { tt('تعذّر بدء المكالمة'); }
+      return;
+    }
     if (C) return tt('أنت في مكالمة الآن');
     if (!peer) return tt('اختر صديقًا للاتصال به');
     if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return tt('جوالك لا يدعم المكالمات');
@@ -211,6 +222,7 @@
   }
 
   async function incoming(info) {
+    if (NCALL()) return;   // الاتصال الوارد تعرضه الشاشة الأصلية
     if (C || !info || !info.id) return;
     clearNotifs(); ac(); C = { dir: 'in', id: info.id, peer: info.from, since: 0, muted: false }; const my = C;
     screen(info.from, 'in', info.name); st('يتصل بك…'); ringStart('in');
@@ -267,6 +279,7 @@
   function clearNotifs() { try { const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications; PN && PN.removeAllDeliveredNotifications && PN.removeAllDeliveredNotifications(); } catch (e) { } }
   async function fromLink(url) {
     const m = /^hekaya:\/\/call\/(accept|ring)\?id=([a-z0-9]+)/.exec(String(url || '')); if (!m) return;
+    if (NCALL() && !window.__hkHeadless) return;
     const want = m[1] === 'accept'; let n = 0;
     const go = async () => {
       if (C && C.id === m[2]) { if (want && !C.acc && C.dir === 'in') accept(); return; }
