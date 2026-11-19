@@ -642,6 +642,7 @@ jobs:
 
               final CallEngine eng = new CallEngine(this, out, out ? i.getStringExtra("peer") : null, out ? null : i.getStringExtra("id"), name, token, base, out ? null : i.getStringExtra("dt"));
               CallEngine.cur = eng;
+              eng.wantVideo = out && i.getBooleanExtra("video", false);
               eng.onEnd = new Runnable() { public void run() { try { stopForeground(true); } catch (Throwable t) { } stopSelf(); } };
               lis = new CallEngine.Listener() {
                 public void onState(String st, String tx) {
@@ -689,6 +690,20 @@ jobs:
           import org.json.JSONObject;
           import org.webrtc.AudioSource;
           import org.webrtc.AudioTrack;
+          import org.webrtc.Camera2Enumerator;
+          import org.webrtc.CameraVideoCapturer;
+          import org.webrtc.DefaultVideoDecoderFactory;
+          import org.webrtc.DefaultVideoEncoderFactory;
+          import org.webrtc.EglBase;
+          import org.webrtc.MediaStreamTrack;
+          import org.webrtc.RtpParameters;
+          import org.webrtc.RtpReceiver;
+          import org.webrtc.RtpSender;
+          import org.webrtc.RtpTransceiver;
+          import org.webrtc.SurfaceTextureHelper;
+          import org.webrtc.VideoSink;
+          import org.webrtc.VideoSource;
+          import org.webrtc.VideoTrack;
           import org.webrtc.DataChannel;
           import org.webrtc.IceCandidate;
           import org.webrtc.MediaConstraints;
@@ -716,6 +731,16 @@ jobs:
             volatile long t0 = 0, lostAt = 0;
             Runnable onEnd;
             final CopyOnWriteArrayList<Listener> ls = new CopyOnWriteArrayList<Listener>();
+
+            volatile boolean wantVideo = false, camOn = false, peerVid = false, front = true, vdisposed = false;
+            volatile VideoTrack remoteVideo;
+            VideoTrack vtrack;
+            VideoSource vsrc;
+            RtpSender vsender;
+            CameraVideoCapturer cap;
+            SurfaceTextureHelper sth;
+            EglBase egl;
+            volatile VideoSink remoteSink, localSink;
 
             PeerConnectionFactory factory;
             PeerConnection pc;
@@ -794,7 +819,12 @@ jobs:
 
             void initPc(List<PeerConnection.IceServer> ice) {
               PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx).createInitializationOptions());
-              factory = PeerConnectionFactory.builder().setAudioDeviceModule(JavaAudioDeviceModule.builder(ctx).createAudioDeviceModule()).createPeerConnectionFactory();
+              egl = EglBase.create();
+              factory = PeerConnectionFactory.builder()
+                .setAudioDeviceModule(JavaAudioDeviceModule.builder(ctx).createAudioDeviceModule())
+                .setVideoEncoderFactory(new DefaultVideoEncoderFactory(egl.getEglBaseContext(), true, true))
+                .setVideoDecoderFactory(new DefaultVideoDecoderFactory(egl.getEglBaseContext()))
+                .createPeerConnectionFactory();
               PeerConnection.RTCConfiguration cfg = new PeerConnection.RTCConfiguration(ice);
               cfg.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
               src = factory.createAudioSource(new MediaConstraints());
@@ -817,13 +847,22 @@ jobs:
                 public void onRemoveStream(MediaStream m) { }
                 public void onDataChannel(DataChannel d) { }
                 public void onRenegotiationNeeded() { }
+                public void onTrack(RtpTransceiver t) { try { MediaStreamTrack tr = t.getReceiver().track(); if (tr instanceof VideoTrack) gotRemote((VideoTrack) tr); } catch (Throwable e) { } }
+                public void onAddTrack(RtpReceiver r, MediaStream[] ms) { try { MediaStreamTrack tr = r.track(); if (tr instanceof VideoTrack) gotRemote((VideoTrack) tr); } catch (Throwable e) { } }
               });
               pc.addTrack(track, Collections.singletonList("hks"));
+              try {
+                vsrc = factory.createVideoSource(false);
+                vtrack = factory.createVideoTrack("hkv0", vsrc);
+                vtrack.setEnabled(false);
+                vsender = pc.addTrack(vtrack, Collections.singletonList("hks"));
+              } catch (Throwable e) { vtrack = null; }
             }
 
             SessionDescription create(boolean offer) throws Exception {
               Lat o = new Lat(); MediaConstraints mc = new MediaConstraints();
               mc.mandatory.add(new MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"));
+              mc.mandatory.add(new MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"));
               if (offer) pc.createOffer(o, mc); else pc.createAnswer(o, mc);
               o.l.await(12, TimeUnit.SECONDS);
               if (o.d == null) throw new Exception("sdp");
@@ -849,6 +888,80 @@ jobs:
               if (connected) return;
               connected = true; t0 = System.currentTimeMillis(); stopTone();
               set("active", "0:00");
+              tuneVideo();
+              if (wantVideo) { wantVideo = false; new Thread(new Runnable() { public void run() { setCamera(true); } }).start(); }
+              else if (camOn) sendVid("1");
+            }
+
+            /* ---------- الفيديو ---------- */
+            synchronized void gotRemote(VideoTrack v) {
+              remoteVideo = v;
+              try { if (remoteSink != null && !vdisposed) v.addSink(remoteSink); } catch (Throwable e) { }
+              notifyVideo();
+            }
+
+            void notifyVideo() { set(state, text); }
+
+            synchronized void bindSinks(VideoSink r, VideoSink l) {
+              unbindSinks();
+              if (vdisposed) return;
+              remoteSink = r; localSink = l;
+              try { if (remoteVideo != null && r != null) remoteVideo.addSink(r); } catch (Throwable e) { }
+              try { if (vtrack != null && l != null) vtrack.addSink(l); } catch (Throwable e) { }
+            }
+
+            synchronized void unbindSinks() {
+              try { if (remoteVideo != null && remoteSink != null) remoteVideo.removeSink(remoteSink); } catch (Throwable e) { }
+              try { if (vtrack != null && localSink != null) vtrack.removeSink(localSink); } catch (Throwable e) { }
+              remoteSink = null; localSink = null;
+            }
+
+            void sendVid(final String v) {
+              new Thread(new Runnable() { public void run() {
+                try { if (id != null && !ended) http("POST", "/api/call/sig", new JSONObject().put("id", id).put("k", "vid").put("d", v)); } catch (Throwable e) { }
+              } }).start();
+            }
+
+            void tuneVideo() {
+              try {
+                if (vsender == null) return;
+                RtpParameters p = vsender.getParameters();
+                if (p.encodings != null) for (RtpParameters.Encoding en : p.encodings) { en.maxBitrateBps = 2500000; en.minBitrateBps = 300000; en.maxFramerate = 30; }
+                vsender.setParameters(p);
+              } catch (Throwable e) { }
+            }
+
+            synchronized void setCamera(boolean on) {
+              try {
+                if (vtrack == null || ended || vdisposed) return;
+                if (on) {
+                  if (camOn) return;
+                  if (cap == null) {
+                    Camera2Enumerator en = new Camera2Enumerator(ctx);
+                    String[] names = en.getDeviceNames(); String dev = null;
+                    for (String n : names) { if (front ? en.isFrontFacing(n) : en.isBackFacing(n)) { dev = n; break; } }
+                    if (dev == null && names.length > 0) dev = names[0];
+                    if (dev == null) return;
+                    cap = en.createCapturer(dev, null);
+                    if (cap == null) return;
+                    sth = SurfaceTextureHelper.create("hkcap", egl.getEglBaseContext());
+                    cap.initialize(sth, ctx, vsrc.getCapturerObserver());
+                  }
+                  cap.startCapture(1280, 720, 30);
+                  vtrack.setEnabled(true); camOn = true; tuneVideo(); sendVid("1");
+                } else {
+                  if (!camOn) return;
+                  camOn = false;
+                  try { if (cap != null) cap.stopCapture(); } catch (Throwable e) { }
+                  vtrack.setEnabled(false); sendVid("0");
+                }
+              } catch (Throwable e) { }
+              notifyVideo();
+            }
+
+            synchronized void switchCam() {
+              try { if (cap != null && camOn) { front = !front; cap.switchCamera(null); } } catch (Throwable e) { }
+              notifyVideo();
             }
 
             void startTone() { try { if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, 55); tone.startTone(ToneGenerator.TONE_SUP_RINGTONE); } catch (Throwable e) { } }
@@ -902,6 +1015,7 @@ jobs:
                   JSONObject o = sg.getJSONObject(i); String k = o.optString("k");
                   if ("answer".equals(k) && out && !haveRemote) { setRemote(parseDesc(o.getString("d"))); drainPend(); }
                   else if ("ice".equals(k)) addIce(o.getString("d"));
+                  else if ("vid".equals(k)) { peerVid = "1".equals(o.optString("d")); notifyVideo(); }
                 }
                 String st = r.optString("st");
                 if ("end".equals(st)) { finish(r.optString("why", "done"), false); return; }
@@ -957,10 +1071,18 @@ jobs:
 
             void cleanup() {
               stopTone();
+              unbindSinks(); vdisposed = true; camOn = false;
+              try { if (cap != null) cap.stopCapture(); } catch (Throwable e) { }
+              try { if (cap != null) cap.dispose(); } catch (Throwable e) { }
+              try { if (sth != null) sth.dispose(); } catch (Throwable e) { }
               try { if (pc != null) { pc.close(); pc.dispose(); } } catch (Throwable e) { }
               try { if (track != null) track.dispose(); } catch (Throwable e) { }
               try { if (src != null) src.dispose(); } catch (Throwable e) { }
+              try { if (vtrack != null) vtrack.dispose(); } catch (Throwable e) { }
+              try { if (vsrc != null) vsrc.dispose(); } catch (Throwable e) { }
               try { if (factory != null) factory.dispose(); } catch (Throwable e) { }
+              final EglBase eg = egl;
+              MAIN.postDelayed(new Runnable() { public void run() { try { if (eg != null) eg.release(); } catch (Throwable e) { } } }, 3000);
               try { if (am != null) { am.setSpeakerphoneOn(false); am.setMode(AudioManager.MODE_NORMAL); } } catch (Throwable e) { }
               if (!ended) { ended = true; set("ended", "انتهت المكالمة"); }
               final Runnable r = onEnd;
@@ -1002,12 +1124,34 @@ jobs:
             }
 
             @JavascriptInterface
-            public void start(final String peer, final String name, String photo) {
+            public void start(final String peer, final String name, String photo) { go(peer, name, photo, false); }
+
+            @JavascriptInterface
+            public void startVideo(final String peer, final String name, String photo) { go(peer, name, photo, true); }
+
+            @JavascriptInterface
+            public void open() { openCall(); }
+
+            /** حالة المكالمة للصفحة: busy|st|name|t0 */
+            @JavascriptInterface
+            public String info() {
               try {
-                if (busy()) { open(); return; }
+                CallEngine e = CallEngine.cur;
+                if (e == null || e.ended) return "";
+                return e.state + "|" + (e.name == null ? "" : e.name.replace("|", " ")) + "|" + e.t0;
+              } catch (Throwable x) { return ""; }
+            }
+
+            private void go(final String peer, final String name, String photo, final boolean video) {
+              try {
+                if (busy()) { openCall(); return; }
                 if (peer == null || !peer.matches("[A-Za-z0-9_.-]{1,40}")) return;
                 if (Build.VERSION.SDK_INT >= 23 && a.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                   a.runOnUiThread(new Runnable() { public void run() { try { Toast.makeText(a, "اسمح باستخدام الميكروفون ثم اضغط زر الاتصال مرة ثانية", Toast.LENGTH_LONG).show(); a.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 9101); } catch (Throwable e) { } } });
+                  return;
+                }
+                if (video && Build.VERSION.SDK_INT >= 23 && a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                  a.runOnUiThread(new Runnable() { public void run() { try { Toast.makeText(a, "اسمح باستخدام الكاميرا ثم اضغط زر الفيديو مرة ثانية", Toast.LENGTH_LONG).show(); a.requestPermissions(new String[]{Manifest.permission.CAMERA}, 9102); } catch (Throwable e) { } } });
                   return;
                 }
                 CallEngine.avatar = null;
@@ -1017,13 +1161,13 @@ jobs:
                     CallEngine.avatar = BitmapFactory.decodeByteArray(bin, 0, bin.length);
                   }
                 } catch (Throwable e) { }
-                Intent s = new Intent(a, CallService.class).setAction(CallService.ACT_OUT).putExtra("peer", peer).putExtra("name", name == null ? "" : name);
+                Intent s = new Intent(a, CallService.class).setAction(CallService.ACT_OUT).putExtra("peer", peer).putExtra("name", name == null ? "" : name).putExtra("video", video);
                 if (Build.VERSION.SDK_INT >= 26) a.startForegroundService(s); else a.startService(s);
-                open();
+                openCall();
               } catch (Throwable e) { }
             }
 
-            private void open() {
+            private void openCall() {
               try { a.startActivity(new Intent().setClassName(a, "app.hekaya.two.InCallActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable e) { }
             }
           }
@@ -1036,7 +1180,15 @@ jobs:
           import android.graphics.Color;
           import android.graphics.drawable.GradientDrawable;
           import android.os.Build;
+          import android.Manifest;
+          import android.app.PictureInPictureParams;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
           import android.os.Bundle;
+          import android.util.Rational;
+          import android.view.MotionEvent;
+          import org.webrtc.RendererCommon;
+          import org.webrtc.SurfaceViewRenderer;
           import android.os.Handler;
           import android.view.Gravity;
           import android.view.View;
@@ -1050,7 +1202,11 @@ jobs:
           /** شاشة المكالمة الجارية (منفصلة عن واجهة التطبيق): الاسم، الصورة، المدة، كتم، سبيكر، إنهاء. */
           public class InCallActivity extends Activity {
             private final Handler h = new Handler();
-            private TextView st, nm, ini, bMute, bSpk;
+            private TextView st, nm, ini, bMute, bSpk, bCam, bFlip, chip;
+            private FrameLayout pw;
+            private LinearLayout col;
+            private SurfaceViewRenderer rv, lv;
+            private boolean rvInit = false, resumeCam = false, pip = false;
             private ImageView img;
             private CallEngine.Listener lis;
             private int wait = 0;
@@ -1077,12 +1233,15 @@ jobs:
               getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
               final float d = getResources().getDisplayMetrics().density;
               FrameLayout root = new FrameLayout(this);
-              root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A1048, 0xFF14072A, 0xFF040107}));
-              LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL);
+              rv = new SurfaceViewRenderer(this); rv.setVisibility(View.GONE);
+              root.addView(rv, new FrameLayout.LayoutParams(-1, -1));
+              lv = new SurfaceViewRenderer(this); lv.setVisibility(View.GONE); lv.setZOrderMediaOverlay(true);
+                  root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A1048, 0xFF14072A, 0xFF040107}));
+              col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL);
               col.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
               col.setPadding((int) (24 * d), (int) (64 * d), (int) (24 * d), (int) (48 * d));
 
-              TextView chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
+              chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
               GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x24FFFFFF); chip.setBackground(cg);
               chip.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
               col.addView(chip, new LinearLayout.LayoutParams(-2, -2));
@@ -1090,7 +1249,7 @@ jobs:
 
               String n0 = CallEngine.cur != null && CallEngine.cur.name != null && !CallEngine.cur.name.isEmpty() ? CallEngine.cur.name : "حكاية اثنين";
               int ps = (int) (190 * d);
-              FrameLayout pw = new FrameLayout(this);
+              pw = new FrameLayout(this);
               ini = circle(n0.substring(0, 1), 0xFF3B2160, 70);
               pw.addView(ini, new FrameLayout.LayoutParams(ps, ps));
               img = new ImageView(this); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1107,19 +1266,31 @@ jobs:
               View mid = new View(this); col.addView(mid, new LinearLayout.LayoutParams(1, 0, 1f));
 
               LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER);
-              bMute = circle("🎤", 0x33FFFFFF, 24); bSpk = circle("🔊", 0x33FFFFFF, 24);
+              bMute = circle("🎤", 0x33FFFFFF, 24); bSpk = circle("🔊", 0x33FFFFFF, 24); bCam = circle("📷", 0x33FFFFFF, 24); bFlip = circle("🔄", 0x33FFFFFF, 24); bFlip.setVisibility(View.GONE);
               int s = (int) (66 * d);
               LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(s, s); a.setMargins((int) (18 * d), 0, (int) (18 * d), 0);
-              row.addView(bMute, a); row.addView(bSpk, new LinearLayout.LayoutParams(a));
+              a.setMargins((int) (10 * d), 0, (int) (10 * d), 0);
+              row.addView(bMute, a); row.addView(bSpk, new LinearLayout.LayoutParams(a)); row.addView(bCam, new LinearLayout.LayoutParams(a)); row.addView(bFlip, new LinearLayout.LayoutParams(a));
               col.addView(row, new LinearLayout.LayoutParams(-2, -2));
               LinearLayout lab = new LinearLayout(this); lab.setOrientation(LinearLayout.HORIZONTAL); lab.setGravity(Gravity.CENTER);
-              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s + (int) (36 * d), -2);
-              lab.addView(label("كتم", Color.WHITE, 13), lp); lab.addView(label("سبيكر", Color.WHITE, 13), new LinearLayout.LayoutParams(lp));
+              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s + (int) (20 * d), -2);
+              lab.addView(label("كتم", Color.WHITE, 12), lp); lab.addView(label("سبيكر", Color.WHITE, 12), new LinearLayout.LayoutParams(lp)); lab.addView(label("كاميرا", Color.WHITE, 12), new LinearLayout.LayoutParams(lp));
               LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-2, -2); lbp.topMargin = (int) (8 * d); col.addView(lab, lbp);
 
               TextView end = circle("✕", 0xFFE5484D, 28);
               LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams((int) (78 * d), (int) (78 * d)); ep.topMargin = (int) (34 * d); col.addView(end, ep);
               root.addView(col);
+              FrameLayout.LayoutParams lpv = new FrameLayout.LayoutParams((int) (104 * d), (int) (150 * d), Gravity.TOP | Gravity.LEFT);
+              lpv.setMargins((int) (14 * d), (int) (96 * d), 0, 0);
+              root.addView(lv, lpv);
+              lv.setOnTouchListener(new View.OnTouchListener() {
+                float dx, dy;
+                public boolean onTouch(View v, MotionEvent ev) {
+                  if (ev.getAction() == MotionEvent.ACTION_DOWN) { dx = v.getX() - ev.getRawX(); dy = v.getY() - ev.getRawY(); }
+                  else if (ev.getAction() == MotionEvent.ACTION_MOVE) { v.setX(ev.getRawX() + dx); v.setY(ev.getRawY() + dy); }
+                  return true;
+                }
+              });
               setContentView(root);
 
               bMute.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
@@ -1128,13 +1299,31 @@ jobs:
               bSpk.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                 CallEngine e = CallEngine.cur; if (e == null) return; e.setSpeaker(!e.spk); paint(bSpk, e.spk ? 0xFFFFFFFF : 0x33FFFFFF);
               } });
+              bCam.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                final CallEngine e = CallEngine.cur; if (e == null) return;
+                if (e.camOn) { new Thread(new Runnable() { public void run() { e.setCamera(false); } }).start(); return; }
+                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.CAMERA}, 9102); return; }
+                new Thread(new Runnable() { public void run() { e.setCamera(true); } }).start();
+              } });
+              bFlip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                final CallEngine e = CallEngine.cur; if (e == null) return;
+                new Thread(new Runnable() { public void run() { e.switchCam(); } }).start();
+              } });
               end.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CallEngine e = CallEngine.cur; if (e != null) e.hangup(); else finish(); } });
             }
 
             private void bind() {
               final CallEngine e = CallEngine.cur;
               if (e == null) { if (++wait > 16) finish(); else h.postDelayed(new Runnable() { public void run() { bind(); } }, 250); return; }
+              if (e.egl == null) { h.postDelayed(new Runnable() { public void run() { bind(); } }, 200); return; }
               if (bound) return; bound = true;
+              try {
+                rv.init(e.egl.getEglBaseContext(), null); rv.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL); rv.setEnableHardwareScaler(true);
+                lv.init(e.egl.getEglBaseContext(), null); lv.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL); lv.setEnableHardwareScaler(true); lv.setMirror(e.front);
+                rvInit = true;
+                e.bindSinks(rv, lv);
+              } catch (Throwable t) { rvInit = false; }
+              if (resumeCam) { resumeCam = false; new Thread(new Runnable() { public void run() { e.setCamera(true); } }).start(); }
               if (e.name != null && !e.name.isEmpty()) { nm.setText(e.name); ini.setText(e.name.substring(0, 1)); }
               lis = new CallEngine.Listener() { public void onState(String s, String t) { render(e); } };
               e.addListener(lis);
@@ -1147,7 +1336,48 @@ jobs:
               } });
             }
 
+            private void video(CallEngine e) {
+              boolean rvOn = rvInit && e.peerVid && e.remoteVideo != null;
+              boolean lvOn = rvInit && e.camOn && !pip;
+              rv.setVisibility(rvOn ? View.VISIBLE : View.GONE);
+              lv.setVisibility(lvOn ? View.VISIBLE : View.GONE);
+              lv.setMirror(e.front);
+              pw.setVisibility(rvOn || pip ? View.GONE : View.VISIBLE);
+              bFlip.setVisibility(e.camOn ? View.VISIBLE : View.GONE);
+              paint(bCam, e.camOn ? 0xFFFFFFFF : 0x33FFFFFF); bCam.setText(e.camOn ? "🎥" : "📷");
+              chip.setText((rvOn || e.camOn) ? "🎥  مكالمة فيديو  ·  حكاية اثنين" : "💞  مكالمة صوتية  ·  حكاية اثنين");
+              col.setVisibility(pip ? View.GONE : View.VISIBLE);
+            }
+
+            private void goApp() {
+              try { startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP)); } catch (Throwable t) { moveTaskToBack(true); }
+            }
+
+            private boolean videoOn() { CallEngine e = CallEngine.cur; return e != null && !e.ended && (e.camOn || e.peerVid); }
+
+            private void enterPip() {
+              try {
+                if (Build.VERSION.SDK_INT >= 26 && videoOn()) enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(9, 16)).build());
+              } catch (Throwable t) { }
+            }
+
+            @Override public void onUserLeaveHint() { super.onUserLeaveHint(); enterPip(); }
+
+            @Override
+            public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
+              super.onPictureInPictureModeChanged(in, c);
+              pip = in; CallEngine e = CallEngine.cur; if (e != null) video(e);
+            }
+
+            @Override
+            public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+              super.onRequestPermissionsResult(rc, p, g);
+              final CallEngine e = CallEngine.cur;
+              if (rc == 9102 && e != null && g != null && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) new Thread(new Runnable() { public void run() { e.setCamera(true); } }).start();
+            }
+
             private void render(CallEngine e) {
+              video(e);
               if (e.state.equals("ended")) {
                 st.setText(e.text);
                 h.postDelayed(new Runnable() { public void run() { finish(); } }, 1400);
@@ -1155,13 +1385,25 @@ jobs:
             }
 
             @Override protected void onStart() { super.onStart(); bound = false; bind(); }
-            @Override protected void onStop() { super.onStop(); try { CallEngine e = CallEngine.cur; if (e != null && lis != null) e.removeListener(lis); } catch (Throwable t) { } bound = false; }
+            @Override protected void onStop() {
+              super.onStop();
+              try {
+                final CallEngine e = CallEngine.cur;
+                if (e != null && lis != null) e.removeListener(lis);
+                if (e != null) {
+                  if (e.camOn && !(Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode())) { resumeCam = true; new Thread(new Runnable() { public void run() { e.setCamera(false); } }).start(); }
+                  e.unbindSinks();
+                }
+              } catch (Throwable t) { }
+              try { if (rvInit) { rv.release(); lv.release(); } } catch (Throwable t) { }
+              rvInit = false; bound = false;
+            }
             @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
-            @Override public void onBackPressed() { moveTaskToBack(true); }
+            @Override public void onBackPressed() { goApp(); enterPip(); }
           }
           JAVA
           sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' $M
-          sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n        <activity android:name=".InCallActivity" android:exported="false" android:label="مكالمة حكاية اثنين" android:launchMode="singleTask" android:taskAffinity="app.hekaya.two.call" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
+          sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n        <activity android:name=".InCallActivity" android:exported="false" android:label="مكالمة حكاية اثنين" android:launchMode="singleTask" android:taskAffinity="app.hekaya.two.call" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
           # محرك الصوت الأصلي (WebRTC): نختار نسخة موجودة فعلاً في Maven
           META=$(curl -fsS https://repo1.maven.org/maven2/io/getstream/stream-webrtc-android/maven-metadata.xml || true)
           if echo "$META" | grep -q '<version>1.3.8</version>'; then WV=1.3.8; else WV=$(echo "$META" | sed -n 's#.*<release>\(.*\)</release>.*#\1#p' | head -1); fi
