@@ -397,6 +397,19 @@ export default {
     const url = new URL(request.url);
     const p = url.pathname;
 
+    if ((request.method === 'GET' || request.method === 'HEAD') && /^\/hekaya-two(-\d{1,3}\.\d{1,3}\.\d{1,3})?\.apk$/.test(p)) {
+      const nm = p.slice(1);
+      const o = request.method === 'HEAD' ? await env.FILES.head('apk/' + nm) : await env.FILES.get('apk/' + nm, { range: request.headers });
+      if (o) {
+        const h = new Headers();
+        h.set('content-type', 'application/vnd.android.package-archive'); h.set('content-disposition', 'attachment; filename="' + nm + '"');
+        h.set('cache-control', 'no-cache'); h.set('accept-ranges', 'bytes'); h.set('etag', o.httpEtag);
+        if (request.method === 'HEAD') { h.set('content-length', String(o.size)); return new Response(null, { headers: h }); }
+        if (o.range) { const off = o.range.offset || 0, ln = o.range.length != null ? o.range.length : o.size - off; h.set('content-range', 'bytes ' + off + '-' + (off + ln - 1) + '/' + o.size); h.set('content-length', String(ln)); return new Response(o.body, { status: 206, headers: h }); }
+        h.set('content-length', String(o.size));
+        return new Response(o.body, { headers: h });
+      }
+    }
     if (!p.startsWith('/api/')) {
       if (/^\/(worker\.js|schema\.sql|wrangler\.jsonc|package(-lock)?\.json|capacitor\.config\.json|google-services\.json|\.assetsignore|[^/]*\.keystore|[^/]*\.sh|\.github\/.*|android\/.*|node_modules\/.*)$/i.test(p)) return new Response('Not found', { status: 404 });
       return env.ASSETS.fetch(request);
@@ -410,8 +423,22 @@ export default {
         const need = b < min;
         const name = [Math.floor(min / 10000), Math.floor(min / 100) % 100, min % 100].join('.');
         let file = 'hekaya-two.apk';
-        if (min >= 10000) { try { const f = 'hekaya-two-' + name + '.apk', r = await env.ASSETS.fetch(new Request(url.origin + '/' + f, { method: 'HEAD' })); if (r.ok) file = f; } catch (e) { } }
+        if (min >= 10000) {
+          const f = 'hekaya-two-' + name + '.apk';
+          try { if (await env.FILES.head('apk/' + f)) file = f; else { const r = await env.ASSETS.fetch(new Request(url.origin + '/' + f, { method: 'HEAD' })); if (r.ok) file = f; } } catch (e) { }
+        }
         return json(need ? { need: true, min, name, link: url.origin + '/' + file } : { need: false, min, name, file });
+      }
+      /* ملف التطبيق يُحفظ في R2 (بلا حد 25MB للموقع) ويُقدَّم من هنا */
+      if (p === '/api/apk/upload' && request.method === 'PUT') {
+        const tk = request.headers.get('x-apk-token') || '';
+        if (!env.APK_TOKEN || tk.length < 16 || tk !== env.APK_TOKEN) return json({ error: 'forbidden' }, 403);
+        const nm = String(url.searchParams.get('name') || '');
+        if (!/^hekaya-two(-\d{1,3}\.\d{1,3}\.\d{1,3})?\.apk$/.test(nm)) return json({ error: 'bad_name' }, 400);
+        const len = parseInt(request.headers.get('content-length') || '0', 10) || 0;
+        if (len < 1000000 || len > 90000000) return json({ error: 'bad_size' }, 400);
+        await env.FILES.put('apk/' + nm, request.body);
+        return json({ ok: true, name: nm, size: len });
       }
       if (p === '/api/apk/release' && request.method === 'POST') {
         const tk = request.headers.get('x-apk-token') || '';
