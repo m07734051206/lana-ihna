@@ -1243,39 +1243,25 @@ jobs:
           if [ "$GOT" != "$WANTN" ]; then echo "::error::توقيع الملف ليس المفتاح الثابت — لن ننشره"; exit 1; fi
 
       - name: Publish APK on the app site
+        env:
+          APK_TOKEN: ${{ secrets.APK_TOKEN }}
         run: |
           set -e
           cp build/android/app/build/outputs/apk/debug/app-debug.apk /tmp/new.apk
-          SZ=$(stat -c %s /tmp/new.apk)
-          git config user.name "hekaya-build"
-          git config user.email "build@users.noreply.github.com"
-          for t in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp /tmp/new.apk "hekaya-two-${APK_NAME}.apk"
-            if [ "$NATIVE_MODE" = "test" ]; then
-              git add -f "hekaya-two-${APK_NAME}.apk"
-            else
-              cp /tmp/new.apk hekaya-two.apk
-              OLD=$(git ls-files 'hekaya-two-*.apk' | grep -vx "hekaya-two-${APK_NAME}.apk" || true)
-              [ -z "$OLD" ] || git rm -q -f $OLD
-              git add -f hekaya-two.apk "hekaya-two-${APK_NAME}.apk"
-            fi
-            git commit -m "APK ${APK_NAME}" || true
-            if git push origin HEAD:main; then break; fi
-            sleep 5
-          done
-          [ "$NATIVE_MODE" = "test" ] || cp /tmp/new.apk hekaya-two.apk
+          ls -la /tmp/new.apk
           cp /tmp/new.apk "hekaya-two-${APK_NAME}.apk"
           echo "SITE_OK=0" >> $GITHUB_ENV
-          echo "ننتظر نشر الملف على الموقع..."
-          for i in $(seq 1 30); do
+          if [ -z "$APK_TOKEN" ]; then echo "تحذير: APK_TOKEN غير موجود في أسرار GitHub — لن يُرفع الملف للموقع"; exit 0; fi
+          UP() { curl -sS --max-time 600 -X PUT -H "x-apk-token: $APK_TOKEN" -H "content-type: application/octet-stream" --data-binary @/tmp/new.apk "${APP_URL%/}/api/apk/upload?name=$1"; echo; }
+          UP "hekaya-two-${APK_NAME}.apk"
+          [ "$NATIVE_MODE" = "test" ] || UP "hekaya-two.apk"
+          for i in 1 2 3 4 5 6; do
             rm -f /tmp/chk.apk
-            curl -sL --max-time 180 -o /tmp/chk.apk "${APP_URL%/}/hekaya-two-${APK_NAME}.apk?v=${{ github.run_number }}-$i" || true
+            curl -sL --max-time 300 -o /tmp/chk.apk "${APP_URL%/}/hekaya-two-${APK_NAME}.apk?v=${{ github.run_number }}-$i" || true
             if [ -f /tmp/chk.apk ] && cmp -s /tmp/chk.apk /tmp/new.apk; then echo "الملف جاهز على الموقع"; echo "SITE_OK=1" >> $GITHUB_ENV; exit 0; fi
-            sleep 20
+            sleep 15
           done
-          echo "تحذير: لم يتطابق الملف المنشور على الموقع بعد الانتظار"
+          echo "تحذير: لم يتطابق الملف المنشور على الموقع (هل نُشر worker.js الجديد؟)"
 
       - name: Also keep a GitHub release
         env:
