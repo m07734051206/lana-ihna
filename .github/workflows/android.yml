@@ -217,7 +217,9 @@ jobs:
               Intent full = new Intent(c, IncomingCallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
                 .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
               PendingIntent pFull = PendingIntent.getActivity(c, 14, full, fl);
-              PendingIntent pOpen = PendingIntent.getActivity(c, 11, open, fl);
+              Intent tap = new Intent(c, IncomingCallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
+              PendingIntent pOpen = PendingIntent.getActivity(c, 11, tap, fl);
 
               NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_stat_hekaya)
@@ -1175,22 +1177,23 @@ jobs:
           cat > $J/InCallActivity.java <<'JAVA'
           package app.hekaya.two;
 
-          import android.app.Activity;
-          import android.graphics.Bitmap;
-          import android.graphics.Color;
-          import android.graphics.drawable.GradientDrawable;
-          import android.os.Build;
           import android.Manifest;
+          import android.animation.ValueAnimator;
+          import android.app.Activity;
           import android.app.PictureInPictureParams;
           import android.content.Intent;
           import android.content.pm.PackageManager;
+          import android.graphics.Bitmap;
+          import android.graphics.Color;
+          import android.graphics.Shader;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.Build;
           import android.os.Bundle;
-          import android.util.Rational;
-          import android.view.MotionEvent;
-          import org.webrtc.RendererCommon;
-          import org.webrtc.SurfaceViewRenderer;
           import android.os.Handler;
+          import android.util.Rational;
           import android.view.Gravity;
+          import android.view.MotionEvent;
           import android.view.View;
           import android.view.ViewOutlineProvider;
           import android.view.WindowManager;
@@ -1198,19 +1201,25 @@ jobs:
           import android.widget.ImageView;
           import android.widget.LinearLayout;
           import android.widget.TextView;
+          import org.webrtc.RendererCommon;
+          import org.webrtc.SurfaceViewRenderer;
 
-          /** شاشة المكالمة الجارية (منفصلة عن واجهة التطبيق): الاسم، الصورة، المدة، كتم، سبيكر، إنهاء. */
+          /** شاشة المكالمة الجارية (منفصلة عن التطبيق): خلفية ضبابية بصورة المتصل، هالات نابضة، فيديو، نافذة ذاتية تُسحب وتلتصق بالزوايا، ولوحة تحكم زجاجية. */
           public class InCallActivity extends Activity {
             private final Handler h = new Handler();
-            private TextView st, nm, ini, bMute, bSpk, bCam, bFlip, chip;
-            private FrameLayout pw;
-            private LinearLayout col;
+            private FrameLayout root, pw;
+            private ImageView bg, img;
+            private View scrim, halo1, halo2, topShade;
+            private TextView st, nm, ini, vnm, bMute, bSpk, bCam, bFlip, chip;
+            private LinearLayout panel, vtop;
             private SurfaceViewRenderer rv, lv;
-            private boolean rvInit = false, resumeCam = false, pip = false;
-            private ImageView img;
+            private ValueAnimator pulse;
             private CallEngine.Listener lis;
             private int wait = 0;
-            private boolean bound = false;
+            private boolean bound = false, rvInit = false, resumeCam = false, pip = false, swapped = false, boundSw = false, panelOn = true;
+            private float d;
+            private String lastTime = "";
+            private final Runnable hidePanel = new Runnable() { public void run() { showPanel(false); } };
 
             private TextView circle(String t, int bg, int size) {
               TextView v = new TextView(this);
@@ -1220,8 +1229,15 @@ jobs:
             }
             private TextView label(String t, int color, float sp) { TextView v = new TextView(this); v.setText(t); v.setTextColor(color); v.setTextSize(sp); v.setGravity(Gravity.CENTER); return v; }
             private void paint(TextView v, int c) { GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(c); v.setBackground(g); }
-
             private static String fmt(long s) { long m = s / 60; long r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
+            private int dp(float v) { return (int) (v * d); }
+
+            private View ring(int size, int color) {
+              View v = new View(this);
+              GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setStroke(dp(3), color); g.setColor(Color.TRANSPARENT);
+              v.setBackground(g); v.setAlpha(0f);
+              return v;
+            }
 
             @Override
             protected void onCreate(Bundle b) {
@@ -1231,86 +1247,133 @@ jobs:
                 else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
               } catch (Throwable t) { }
               getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-              final float d = getResources().getDisplayMetrics().density;
-              FrameLayout root = new FrameLayout(this);
+              d = getResources().getDisplayMetrics().density;
+              root = new FrameLayout(this);
+              root.setBackgroundColor(0xFF07030F);
+
+              // 1) الخلفية: صورة المتصل مموّهة + تدرّج
+              bg = new ImageView(this); bg.setScaleType(ImageView.ScaleType.CENTER_CROP); bg.setAlpha(0.55f); bg.setVisibility(View.GONE);
+              try { if (Build.VERSION.SDK_INT >= 31) bg.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(70f, 70f, Shader.TileMode.CLAMP)); } catch (Throwable t) { }
+              root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
+              scrim = new View(this);
+              scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xCC2A1048, 0x99140A2A, 0xEE05020B}));
+              root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+
+              // 2) فيديو الطرف الآخر
               rv = new SurfaceViewRenderer(this); rv.setVisibility(View.GONE);
               root.addView(rv, new FrameLayout.LayoutParams(-1, -1));
-              lv = new SurfaceViewRenderer(this); lv.setVisibility(View.GONE); lv.setZOrderMediaOverlay(true);
-                  root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A1048, 0xFF14072A, 0xFF040107}));
-              col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL);
-              col.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
-              col.setPadding((int) (24 * d), (int) (64 * d), (int) (24 * d), (int) (48 * d));
+              topShade = new View(this); topShade.setVisibility(View.GONE);
+              topShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xAA000000, 0x00000000}));
+              root.addView(topShade, new FrameLayout.LayoutParams(-1, dp(150), Gravity.TOP));
 
-              chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
-              GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x24FFFFFF); chip.setBackground(cg);
-              chip.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
-              col.addView(chip, new LinearLayout.LayoutParams(-2, -2));
-              View top = new View(this); col.addView(top, new LinearLayout.LayoutParams(1, 0, 0.8f));
+              // 3) الهوية: هالات + صورة + اسم + حالة
+              LinearLayout mid = new LinearLayout(this); mid.setOrientation(LinearLayout.VERTICAL); mid.setGravity(Gravity.CENTER_HORIZONTAL);
+              FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP); mp.topMargin = dp(120);
+              chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFEADFFB, 12);
+              GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x26FFFFFF); cg.setStroke(dp(1), 0x33FFFFFF); chip.setBackground(cg);
+              chip.setPadding(dp(16), dp(7), dp(16), dp(7));
+              mid.addView(chip, new LinearLayout.LayoutParams(-2, -2));
 
               String n0 = CallEngine.cur != null && CallEngine.cur.name != null && !CallEngine.cur.name.isEmpty() ? CallEngine.cur.name : "حكاية اثنين";
-              int ps = (int) (190 * d);
+              int ps = dp(168), hs = dp(250);
               pw = new FrameLayout(this);
-              ini = circle(n0.substring(0, 1), 0xFF3B2160, 70);
-              pw.addView(ini, new FrameLayout.LayoutParams(ps, ps));
+              halo1 = ring(hs, 0xFFB88CFF); halo2 = ring(hs, 0xFFF6CD62);
+              pw.addView(halo1, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
+              pw.addView(halo2, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
+              ini = circle(n0.substring(0, 1), 0xFF3B2160, 64);
+              pw.addView(ini, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
               img = new ImageView(this); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-              GradientDrawable og = new GradientDrawable(); og.setShape(GradientDrawable.OVAL); og.setColor(0xFF3B2160); og.setStroke((int) (4 * d), 0xFFF6CD62);
+              GradientDrawable og = new GradientDrawable(); og.setShape(GradientDrawable.OVAL); og.setColor(0xFF3B2160); og.setStroke(dp(4), 0xFFF6CD62);
               img.setBackground(og); img.setOutlineProvider(ViewOutlineProvider.BACKGROUND); img.setClipToOutline(true); img.setVisibility(View.GONE);
-              pw.addView(img, new FrameLayout.LayoutParams(ps, ps));
-              col.addView(pw, new LinearLayout.LayoutParams(ps, ps));
+              pw.addView(img, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
+              LinearLayout.LayoutParams pwp = new LinearLayout.LayoutParams(hs, hs); pwp.topMargin = dp(34);
+              mid.addView(pw, pwp);
 
-              nm = label(n0, Color.WHITE, 30); nm.setTypeface(null, android.graphics.Typeface.BOLD);
-              LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); np.topMargin = (int) (26 * d); col.addView(nm, np);
-              st = label("جارٍ التوصيل…", 0xFFC9B6E8, 18);
-              LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2); sp.topMargin = (int) (8 * d); col.addView(st, sp);
+              nm = label(n0, Color.WHITE, 30); nm.setTypeface(null, Typeface.BOLD); nm.setShadowLayer(8, 0, 2, 0x88000000);
+              mid.addView(nm, new LinearLayout.LayoutParams(-2, -2));
+              st = label("جارٍ التوصيل…", 0xFFD9C8F5, 19); st.setLetterSpacing(0.04f);
+              LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2); sp.topMargin = dp(8); mid.addView(st, sp);
+              root.addView(mid, mp);
 
-              View mid = new View(this); col.addView(mid, new LinearLayout.LayoutParams(1, 0, 1f));
+              // 4) شريط علوي أثناء الفيديو
+              vtop = new LinearLayout(this); vtop.setOrientation(LinearLayout.VERTICAL); vtop.setVisibility(View.GONE);
+              vnm = label("", Color.WHITE, 17); vnm.setTypeface(null, Typeface.BOLD); vnm.setShadowLayer(8, 0, 2, 0x99000000);
+              vtop.addView(vnm, new LinearLayout.LayoutParams(-2, -2));
+              FrameLayout.LayoutParams vtp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL); vtp.topMargin = dp(54);
+              root.addView(vtop, vtp);
 
-              LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER);
-              bMute = circle("🎤", 0x33FFFFFF, 24); bSpk = circle("🔊", 0x33FFFFFF, 24); bCam = circle("📷", 0x33FFFFFF, 24); bFlip = circle("🔄", 0x33FFFFFF, 24); bFlip.setVisibility(View.GONE);
-              int s = (int) (66 * d);
-              LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(s, s); a.setMargins((int) (18 * d), 0, (int) (18 * d), 0);
-              a.setMargins((int) (10 * d), 0, (int) (10 * d), 0);
-              row.addView(bMute, a); row.addView(bSpk, new LinearLayout.LayoutParams(a)); row.addView(bCam, new LinearLayout.LayoutParams(a)); row.addView(bFlip, new LinearLayout.LayoutParams(a));
-              col.addView(row, new LinearLayout.LayoutParams(-2, -2));
-              LinearLayout lab = new LinearLayout(this); lab.setOrientation(LinearLayout.HORIZONTAL); lab.setGravity(Gravity.CENTER);
-              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s + (int) (20 * d), -2);
-              lab.addView(label("كتم", Color.WHITE, 12), lp); lab.addView(label("سبيكر", Color.WHITE, 12), new LinearLayout.LayoutParams(lp)); lab.addView(label("كاميرا", Color.WHITE, 12), new LinearLayout.LayoutParams(lp));
-              LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-2, -2); lbp.topMargin = (int) (8 * d); col.addView(lab, lbp);
-
-              TextView end = circle("✕", 0xFFE5484D, 28);
-              LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams((int) (78 * d), (int) (78 * d)); ep.topMargin = (int) (34 * d); col.addView(end, ep);
-              root.addView(col);
-              FrameLayout.LayoutParams lpv = new FrameLayout.LayoutParams((int) (104 * d), (int) (150 * d), Gravity.TOP | Gravity.LEFT);
-              lpv.setMargins((int) (14 * d), (int) (96 * d), 0, 0);
+              // 5) نافذتي (تُسحب وتلتصق بالزوايا، والضغط يبدّل الكبير والصغير)
+              lv = new SurfaceViewRenderer(this); lv.setVisibility(View.GONE); lv.setZOrderMediaOverlay(true);
+              FrameLayout.LayoutParams lpv = new FrameLayout.LayoutParams(dp(112), dp(162), Gravity.TOP | Gravity.LEFT);
+              lpv.setMargins(dp(14), dp(110), 0, 0);
               root.addView(lv, lpv);
               lv.setOnTouchListener(new View.OnTouchListener() {
-                float dx, dy;
+                float dx, dy, sx, sy;
                 public boolean onTouch(View v, MotionEvent ev) {
-                  if (ev.getAction() == MotionEvent.ACTION_DOWN) { dx = v.getX() - ev.getRawX(); dy = v.getY() - ev.getRawY(); }
-                  else if (ev.getAction() == MotionEvent.ACTION_MOVE) { v.setX(ev.getRawX() + dx); v.setY(ev.getRawY() + dy); }
+                  int a = ev.getAction();
+                  if (a == MotionEvent.ACTION_DOWN) { dx = v.getX() - ev.getRawX(); dy = v.getY() - ev.getRawY(); sx = ev.getRawX(); sy = ev.getRawY(); v.animate().scaleX(1.06f).scaleY(1.06f).setDuration(120).start(); }
+                  else if (a == MotionEvent.ACTION_MOVE) { v.setX(ev.getRawX() + dx); v.setY(ev.getRawY() + dy); }
+                  else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                    if (a == MotionEvent.ACTION_UP && Math.abs(ev.getRawX() - sx) < dp(10) && Math.abs(ev.getRawY() - sy) < dp(10)) { swapped = !swapped; CallEngine e = CallEngine.cur; if (e != null) video(e); return true; }
+                    snap(v);
+                  }
                   return true;
                 }
               });
+
+              // 6) لوحة التحكم الزجاجية
+              panel = new LinearLayout(this); panel.setOrientation(LinearLayout.HORIZONTAL); panel.setGravity(Gravity.CENTER);
+              GradientDrawable pg = new GradientDrawable(); pg.setCornerRadius(40 * d); pg.setColor(0x40FFFFFF); pg.setStroke(dp(1), 0x40FFFFFF); panel.setBackground(pg);
+              panel.setPadding(dp(12), dp(12), dp(12), dp(12));
+              bMute = circle("🎤", 0x33FFFFFF, 22); bSpk = circle("🔊", 0x33FFFFFF, 22); bCam = circle("📷", 0x33FFFFFF, 22); bFlip = circle("🔄", 0x33FFFFFF, 22); bFlip.setVisibility(View.GONE);
+              TextView end = circle("📞", 0xFFE5484D, 24); end.setRotation(135f);
+              int s = dp(56);
+              TextView[] bs = {bMute, bSpk, bCam, bFlip, end};
+              for (TextView t : bs) { LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(t == end ? dp(64) : s, t == end ? dp(64) : s); a.setMargins(dp(7), 0, dp(7), 0); panel.addView(t, a); }
+              FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); pp.bottomMargin = dp(40);
+              root.addView(panel, pp);
               setContentView(root);
 
+              root.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { tapScreen(); } });
+              rv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { tapScreen(); } });
               bMute.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                CallEngine e = CallEngine.cur; if (e == null) return; e.setMuted(!e.muted); paint(bMute, e.muted ? 0xFFFFFFFF : 0x33FFFFFF); bMute.setText(e.muted ? "🔇" : "🎤");
+                CallEngine e = CallEngine.cur; if (e == null) return; e.setMuted(!e.muted); paint(bMute, e.muted ? 0xFFFFFFFF : 0x33FFFFFF); bMute.setText(e.muted ? "🔇" : "🎤"); keepPanel();
               } });
               bSpk.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                CallEngine e = CallEngine.cur; if (e == null) return; e.setSpeaker(!e.spk); paint(bSpk, e.spk ? 0xFFFFFFFF : 0x33FFFFFF);
+                CallEngine e = CallEngine.cur; if (e == null) return; e.setSpeaker(!e.spk); paint(bSpk, e.spk ? 0xFFFFFFFF : 0x33FFFFFF); keepPanel();
               } });
               bCam.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                final CallEngine e = CallEngine.cur; if (e == null) return;
+                final CallEngine e = CallEngine.cur; if (e == null) return; keepPanel();
                 if (e.camOn) { new Thread(new Runnable() { public void run() { e.setCamera(false); } }).start(); return; }
                 if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.CAMERA}, 9102); return; }
                 new Thread(new Runnable() { public void run() { e.setCamera(true); } }).start();
               } });
               bFlip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                final CallEngine e = CallEngine.cur; if (e == null) return;
+                final CallEngine e = CallEngine.cur; if (e == null) return; keepPanel();
                 new Thread(new Runnable() { public void run() { e.switchCam(); } }).start();
               } });
               end.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CallEngine e = CallEngine.cur; if (e != null) e.hangup(); else finish(); } });
             }
+
+            /* ----- الالتصاق بالزوايا ----- */
+            private void snap(View v) {
+              int W = root.getWidth(), H = root.getHeight(); if (W == 0 || H == 0) return;
+              float cx = v.getX() + v.getWidth() / 2f, cy = v.getY() + v.getHeight() / 2f;
+              float tx = cx < W / 2f ? dp(14) : W - v.getWidth() - dp(14);
+              float ty = cy < H / 2f ? dp(100) : H - v.getHeight() - dp(140);
+              v.animate().x(tx).y(ty).setDuration(220).start();
+            }
+
+            /* ----- لوحة التحكم تختفي أثناء الفيديو ----- */
+            private boolean inVideo() { CallEngine e = CallEngine.cur; return e != null && ((e.peerVid && e.remoteVideo != null) || e.camOn); }
+            private void showPanel(boolean on) {
+              if (on == panelOn) return; panelOn = on;
+              panel.animate().alpha(on ? 1f : 0f).translationY(on ? 0 : dp(30)).setDuration(220).start();
+              panel.setEnabled(on); for (int i = 0; i < panel.getChildCount(); i++) panel.getChildAt(i).setEnabled(on);
+            }
+            private void keepPanel() { h.removeCallbacks(hidePanel); if (inVideo()) h.postDelayed(hidePanel, 5000); }
+            private void tapScreen() { if (!inVideo()) return; if (panelOn) { h.removeCallbacks(hidePanel); showPanel(false); } else { showPanel(true); keepPanel(); } }
 
             private void bind() {
               final CallEngine e = CallEngine.cur;
@@ -1319,8 +1382,8 @@ jobs:
               if (bound) return; bound = true;
               try {
                 rv.init(e.egl.getEglBaseContext(), null); rv.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL); rv.setEnableHardwareScaler(true);
-                lv.init(e.egl.getEglBaseContext(), null); lv.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL); lv.setEnableHardwareScaler(true); lv.setMirror(e.front);
-                rvInit = true;
+                lv.init(e.egl.getEglBaseContext(), null); lv.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL); lv.setEnableHardwareScaler(true);
+                rvInit = true; boundSw = false; swapped = false;
                 e.bindSinks(rv, lv);
               } catch (Throwable t) { rvInit = false; }
               if (resumeCam) { resumeCam = false; new Thread(new Runnable() { public void run() { e.setCamera(true); } }).start(); }
@@ -1328,25 +1391,52 @@ jobs:
               lis = new CallEngine.Listener() { public void onState(String s, String t) { render(e); } };
               e.addListener(lis);
               render(e);
+              startPulse();
               h.post(new Runnable() { public void run() {
                 if (isFinishing()) return;
-                if (e.state.equals("active") && e.t0 > 0) st.setText(fmt((System.currentTimeMillis() - e.t0) / 1000));
-                Bitmap bm = CallEngine.avatar; if (bm != null && img.getVisibility() != View.VISIBLE) { img.setImageBitmap(bm); img.setVisibility(View.VISIBLE); ini.setVisibility(View.GONE); }
+                if (e.state.equals("active") && e.t0 > 0) { lastTime = fmt((System.currentTimeMillis() - e.t0) / 1000); st.setText(lastTime); vnm.setText((e.name == null ? "" : e.name) + "  ·  " + lastTime); }
+                Bitmap bm = CallEngine.avatar;
+                if (bm != null && img.getVisibility() != View.VISIBLE) { img.setImageBitmap(bm); img.setVisibility(View.VISIBLE); ini.setVisibility(View.GONE); bg.setImageBitmap(bm); bg.setVisibility(View.VISIBLE); }
                 h.postDelayed(this, 500);
               } });
             }
 
+            private void startPulse() {
+              try {
+                if (pulse != null) pulse.cancel();
+                pulse = ValueAnimator.ofFloat(0f, 1f); pulse.setDuration(2400); pulse.setRepeatCount(ValueAnimator.INFINITE);
+                pulse.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(ValueAnimator a) {
+                  float v = (Float) a.getAnimatedValue(), v2 = (v + 0.5f) % 1f;
+                  halo1.setScaleX(1f + 0.5f * v); halo1.setScaleY(1f + 0.5f * v); halo1.setAlpha(0.5f * (1f - v));
+                  halo2.setScaleX(1f + 0.5f * v2); halo2.setScaleY(1f + 0.5f * v2); halo2.setAlpha(0.4f * (1f - v2));
+                } });
+                pulse.start();
+              } catch (Throwable t) { }
+            }
+
             private void video(CallEngine e) {
-              boolean rvOn = rvInit && e.peerVid && e.remoteVideo != null;
-              boolean lvOn = rvInit && e.camOn && !pip;
-              rv.setVisibility(rvOn ? View.VISIBLE : View.GONE);
-              lv.setVisibility(lvOn ? View.VISIBLE : View.GONE);
-              lv.setMirror(e.front);
-              pw.setVisibility(rvOn || pip ? View.GONE : View.VISIBLE);
+              boolean remote = rvInit && e.peerVid && e.remoteVideo != null;
+              boolean me = rvInit && e.camOn;
+              boolean both = remote && me;
+              boolean sw = swapped && both && !pip;
+              if (rvInit && sw != boundSw) { boundSw = sw; try { if (sw) e.bindSinks(lv, rv); else e.bindSinks(rv, lv); } catch (Throwable t) { } }
+              boolean bigOn = sw ? me : remote;
+              boolean smallOn = !pip && (sw ? remote : me);
+              rv.setVisibility(bigOn ? View.VISIBLE : View.GONE);
+              lv.setVisibility(smallOn ? View.VISIBLE : View.GONE);
+              rv.setMirror(sw && e.front); lv.setMirror(!sw && e.front);
+              boolean vid = bigOn && !pip;
+              pw.setVisibility(bigOn || pip ? View.GONE : View.VISIBLE);
+              nm.setVisibility(bigOn || pip ? View.GONE : View.VISIBLE);
+              st.setVisibility(bigOn || pip ? View.GONE : View.VISIBLE);
+              chip.setVisibility(bigOn || pip ? View.GONE : View.VISIBLE);
+              vtop.setVisibility(vid ? View.VISIBLE : View.GONE); topShade.setVisibility(vid ? View.VISIBLE : View.GONE);
+              scrim.setAlpha(bigOn ? 0f : 1f); bg.setAlpha(bigOn ? 0f : 0.55f);
               bFlip.setVisibility(e.camOn ? View.VISIBLE : View.GONE);
               paint(bCam, e.camOn ? 0xFFFFFFFF : 0x33FFFFFF); bCam.setText(e.camOn ? "🎥" : "📷");
-              chip.setText((rvOn || e.camOn) ? "🎥  مكالمة فيديو  ·  حكاية اثنين" : "💞  مكالمة صوتية  ·  حكاية اثنين");
-              col.setVisibility(pip ? View.GONE : View.VISIBLE);
+              chip.setText((remote || e.camOn) ? "🎥  مكالمة فيديو  ·  حكاية اثنين" : "💞  مكالمة صوتية  ·  حكاية اثنين");
+              panel.setVisibility(pip ? View.GONE : View.VISIBLE);
+              if (!inVideo() || pip) { h.removeCallbacks(hidePanel); showPanel(true); } else if (panelOn) keepPanel();
             }
 
             private void goApp() {
@@ -1366,7 +1456,7 @@ jobs:
             @Override
             public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
               super.onPictureInPictureModeChanged(in, c);
-              pip = in; CallEngine e = CallEngine.cur; if (e != null) video(e);
+              pip = in; if (in) swapped = false; CallEngine e = CallEngine.cur; if (e != null) video(e);
             }
 
             @Override
@@ -1379,7 +1469,7 @@ jobs:
             private void render(CallEngine e) {
               video(e);
               if (e.state.equals("ended")) {
-                st.setText(e.text);
+                st.setText(e.text); vnm.setText(e.text);
                 h.postDelayed(new Runnable() { public void run() { finish(); } }, 1400);
               } else if (!e.state.equals("active")) st.setText(e.text);
             }
@@ -1395,8 +1485,9 @@ jobs:
                   e.unbindSinks();
                 }
               } catch (Throwable t) { }
+              try { if (pulse != null) pulse.cancel(); } catch (Throwable t) { }
               try { if (rvInit) { rv.release(); lv.release(); } } catch (Throwable t) { }
-              rvInit = false; bound = false;
+              rvInit = false; bound = false; boundSw = false;
             }
             @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
             @Override public void onBackPressed() { goApp(); enterPip(); }
