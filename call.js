@@ -307,17 +307,23 @@
     const acts = document.querySelector('#v-pchat .ch-acts'); if (!acts || $('pcCall')) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ico pc-call'; b.id = 'pcCall'; b.setAttribute('aria-label', 'اتصال صوتي'); b.title = 'اتصال صوتي';
     b.innerHTML = '<svg viewBox="0 0 24 24" class="i" style="fill:currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
-    b.onclick = () => { const id = PE().otherId && PE().otherId(); start(id); };
+    b.onclick = () => { const id = PE().otherId && PE().otherId(); if (NCALL()) pickSheet(id); else start(id); };
     acts.insertBefore(b, acts.firstChild);
-    if (NCALL() && !$('pcVCall')) {
-      const v = document.createElement('button'); v.type = 'button'; v.className = 'ico pc-call pc-vcall'; v.id = 'pcVCall'; v.setAttribute('aria-label', 'مكالمة فيديو'); v.title = 'مكالمة فيديو';
-      v.innerHTML = '<svg viewBox="0 0 24 24" class="i" style="fill:currentColor"><path d="M15 8v8H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h10zm1 3 5-3v8l-5-3v-2z"/></svg>';
-      v.onclick = () => { const id = PE().otherId && PE().otherId(); start(id, true); };
-      acts.insertBefore(v, b);
-    }
+  }
+  function pickSheet(id) {
+    if (!id) return tt('اختر صديقًا للاتصال به');
+    const old = $('clPick'); if (old) old.remove();
+    let p = {}; try { p = (PE().prof && PE().prof(id)) || {}; } catch (e) { }
+    const el = document.createElement('div'); el.id = 'clPick';
+    el.innerHTML = `<div class="cpk-box"><i class="mx-grip"></i><div class="cpk-who">${avHtml(id, p.name)}<b>${esc(p.name || '')}</b><small>اختر نوع المكالمة</small></div>
+      <div class="cpk-row"><button type="button" data-t="v" class="cpk-b cpk-voice"><span><svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></span><b>صوت</b><em>مكالمة صوتية</em></button>
+      <button type="button" data-t="c" class="cpk-b cpk-cam"><span><svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M15 8v8H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h10zm1 3 5-3v8l-5-3v-2z"/></svg></span><b>كاميرا</b><em>مكالمة فيديو</em></button></div></div>`;
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+    const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 250); };
+    el.addEventListener('click', e => { if (e.target === el) return close(); const x = e.target.closest('[data-t]'); if (!x) return; close(); start(id, x.dataset.t === 'c'); });
   }
   mountBtn(); setTimeout(mountBtn, 800); document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-go="pchat"],[data-nav]')) setTimeout(mountBtn, 300); }, true);
-  const mo = new MutationObserver(() => { if (!$('pcCall') || (NCALL() && !$('pcVCall'))) mountBtn(); }); mo.observe(document.body, { childList: true, subtree: true });
+  const mo = new MutationObserver(() => { if (!$('pcCall')) mountBtn(); }); mo.observe(document.body, { childList: true, subtree: true });
 
   /* ---------- شريط المكالمة الجارية (أصلية) ---------- */
   (function () {
