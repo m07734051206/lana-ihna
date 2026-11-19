@@ -546,7 +546,7 @@ export default {
         }
         if (p === '/api/call/sig' && request.method === 'POST') {
           if (c.st === 'end') return json({ error: 'gone' }, 409);
-          if (!['answer', 'ice', 'vid'].includes(b.k) || typeof b.d !== 'string' || b.d.length > 10000) return json({ error: 'bad_request' }, 400);
+          if (!['answer', 'ice', 'vid', 'mut'].includes(b.k) || typeof b.d !== 'string' || b.d.length > 10000) return json({ error: 'bad_request' }, 400);
           if (c.sig.length >= 160) return json({ error: 'too_many' }, 429);
           c.sig.push({ f: uid, k: b.k, d: b.d }); await kvPut(env, 'sys_call_' + id, c); return json({ ok: true, n: c.sig.length });
         }
