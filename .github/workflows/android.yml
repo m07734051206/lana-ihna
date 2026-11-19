@@ -123,13 +123,20 @@ jobs:
             static void answer(Context c, String id, String name, String base, String dt) {
               try { NotificationManagerCompat.from(c).cancel(CallMessagingService.NID); } catch (Throwable t) { }
               boolean mic = Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-              Intent s = new Intent().setClassName(c, "app.hekaya.two.CallService").putExtra("id", id).putExtra("name", name).putExtra("base", base).putExtra("dt", dt);
-              boolean has = c.getPackageManager().resolveService(s, 0) != null;
+              Intent s = new Intent().setClassName(c, "app.hekaya.two.CallService").setAction("app.hekaya.two.CALL_IN").putExtra("id", id).putExtra("name", name).putExtra("base", base).putExtra("dt", dt);
+              boolean has = c.getPackageManager().resolveService(s, 0) != null && hasEngine();
+              boolean tok = c.getSharedPreferences("hk_auth", Context.MODE_PRIVATE).getString("t", "").length() == 64;
               try {
-                if (mic && has && Build.VERSION.SDK_INT >= 26) { c.startForegroundService(s); return; }
+                if (mic && has && tok && Build.VERSION.SDK_INT >= 26) {
+                  c.startForegroundService(s);
+                  try { c.startActivity(new Intent().setClassName(c, "app.hekaya.two.InCallActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable t) { }
+                  return;
+                }
               } catch (Throwable t) { }
               openApp(c, id);
             }
+
+            static boolean hasEngine() { try { Class.forName("app.hekaya.two.HkBridge"); return true; } catch (Throwable t) { return false; } }
 
             static void openApp(Context c, String id) {
               Intent go = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/accept?id=" + id)).setPackage(c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -179,7 +186,7 @@ jobs:
               try {
                 if ("callend".equals(kind)) { NotificationManagerCompat.from(this).cancel(NID); sendBroadcast(new Intent("app.hekaya.two.CALL_END").setPackage(getPackageName())); return; }
                 if ("call".equals(kind) && m.getNotification() == null) {
-                  if (!foreground()) show(d);
+                  if (!foreground() || Ans.hasEngine()) show(d);
                 }
               } catch (Throwable t) { }
               super.onMessageReceived(m);
@@ -476,7 +483,13 @@ jobs:
 
           public class MainActivity extends BridgeActivity {
             @Override
-            public void onCreate(Bundle b) { callFlags(getIntent()); super.onCreate(b); askCallPerms(); }
+            public void onCreate(Bundle b) {
+              callFlags(getIntent()); super.onCreate(b); askCallPerms();
+              try {   // جسر المكالمات الأصلية (إن وُجد في هذا البناء)
+                Object o = Class.forName("app.hekaya.two.HkBridge").getConstructor(android.app.Activity.class).newInstance(this);
+                getBridge().getWebView().addJavascriptInterface(o, "HkCall");
+              } catch (Throwable t) { }
+            }
 
             // مرة واحدة بعد التحديث: الميكروفون، ثم السماح بإشعارات ملء الشاشة (أندرويد 14+) ليظهر الاتصال فوق القفل
             private void askCallPerms() {
@@ -569,49 +582,37 @@ jobs:
           import android.app.Service;
           import android.content.Context;
           import android.content.Intent;
+          import android.content.SharedPreferences;
           import android.content.pm.ServiceInfo;
-          import android.media.AudioManager;
           import android.os.Build;
-          import android.os.Handler;
           import android.os.IBinder;
-          import android.os.Looper;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.PermissionRequest;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
+          import android.os.PowerManager;
           import androidx.core.app.NotificationCompat;
 
+          /** خدمة أمامية للمكالمة: تبقي الصوت شغّالاً مع إشعار «مكالمة جارية» حتى لو خرجت من التطبيق أو أُقفلت الشاشة. */
           public class CallService extends Service {
-            static final String STOP = "app.hekaya.two.CALL_STOP";
+            static final String ACT_OUT = "app.hekaya.two.CALL_OUT";
+            static final String ACT_IN = "app.hekaya.two.CALL_IN";
+            static final String ACT_STOP = "app.hekaya.two.CALL_STOP";
             static final String CH = "hk_call_active_v1";
             static final int NID = 7002;
-            private WebView wv;
-            private final Handler h = new Handler(Looper.getMainLooper());
-            private boolean connected = false;
-            private AudioManager am;
+            private PowerManager.WakeLock wl;
+            private CallEngine.Listener lis;
             private String name = "";
-
-            public class Bridge {
-              @JavascriptInterface public void ended() { h.post(new Runnable() { public void run() { quit(); } }); }
-              @JavascriptInterface public void connected() { h.post(new Runnable() { public void run() { connected = true; note("مكالمة جارية", true); } }); }
-            }
 
             @Override public IBinder onBind(Intent i) { return null; }
 
-            private void note(String text, boolean chrono) {
+            private void note(String text, boolean chrono, long when) {
               try {
-                Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-                Intent stop = new Intent(this, CallService.class).setAction(STOP);
-                PendingIntent pStop = PendingIntent.getService(this, 21, stop, fl);
+                Intent open = new Intent().setClassName(this, "app.hekaya.two.InCallActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                PendingIntent pStop = PendingIntent.getService(this, 21, new Intent(this, CallService.class).setAction(ACT_STOP), fl);
                 NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH)
                   .setSmallIcon(R.drawable.ic_stat_hekaya).setContentTitle(name).setContentText(text)
                   .setOngoing(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_CALL)
                   .setContentIntent(PendingIntent.getActivity(this, 22, open, fl))
                   .addAction(0, "إنهاء", pStop);
-                if (chrono) b.setUsesChronometer(true).setWhen(System.currentTimeMillis());
+                if (chrono) b.setUsesChronometer(true).setWhen(when);
                 Notification n = b.build();
                 if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
                 else startForeground(NID, n);
@@ -620,50 +621,554 @@ jobs:
 
             @Override
             public int onStartCommand(Intent i, int flags, int startId) {
-              if (i != null && STOP.equals(i.getAction())) {
-                try { if (wv != null) wv.evaluateJavascript("try{callUI.hangup()}catch(e){}", null); } catch (Throwable t) { }
-                h.postDelayed(new Runnable() { public void run() { quit(); } }, 1500);
+              String act = i == null ? null : i.getAction();
+              if (ACT_STOP.equals(act)) { CallEngine e = CallEngine.cur; if (e != null) e.hangup(); return START_NOT_STICKY; }
+              if (CallEngine.cur != null && !CallEngine.cur.ended) {   // مكالمة قائمة بالفعل
+                note("مكالمة جارية", true, CallEngine.cur.t0 > 0 ? CallEngine.cur.t0 : System.currentTimeMillis());
                 return START_NOT_STICKY;
               }
-              if (wv != null) return START_NOT_STICKY;
-              String id = i == null ? null : i.getStringExtra("id"), base = i == null ? null : i.getStringExtra("base");
+              final boolean out = ACT_OUT.equals(act);
               name = i == null ? "" : String.valueOf(i.getStringExtra("name"));
               if (Build.VERSION.SDK_INT >= 26) {
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm.getNotificationChannel(CH) == null) nm.createNotificationChannel(new NotificationChannel(CH, "المكالمة الجارية", NotificationManager.IMPORTANCE_LOW));
               }
-              note("جارٍ التوصيل…", false);
-              if (id == null || base == null || !base.startsWith("https://")) { quit(); return START_NOT_STICKY; }
-              try {
-                am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
-              } catch (Throwable t) { }
-              wv = new WebView(getApplicationContext());
-              WebSettings s = wv.getSettings();
-              s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
-              wv.addJavascriptInterface(new Bridge(), "HkNative");
-              wv.setWebViewClient(new WebViewClient());
-              wv.setWebChromeClient(new WebChromeClient() {
-                @Override public void onPermissionRequest(final PermissionRequest r) { h.post(new Runnable() { public void run() { try { r.grant(r.getResources()); } catch (Throwable t) { } } }); }
-              });
-              wv.loadUrl(base + "/?callacc=" + id);
-              h.postDelayed(new Runnable() { public void run() { if (!connected) quit(); } }, 45000);   // لم يتصل خلال 45 ثانية: أغلق
-              h.postDelayed(new Runnable() { public void run() { quit(); } }, 6L * 3600000L);
+              note("جارٍ التوصيل…", false, 0);
+              SharedPreferences sp = getSharedPreferences("hk_auth", Context.MODE_PRIVATE);
+              String token = sp.getString("t", ""), base = sp.getString("b", "");
+              if (i != null && i.getStringExtra("base") != null && i.getStringExtra("base").startsWith("https://")) base = i.getStringExtra("base");
+              if (token.isEmpty() || !base.startsWith("https://")) { stopForeground(true); stopSelf(); return START_NOT_STICKY; }
+              try { PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE); wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hekaya:call"); wl.acquire(6L * 3600000L); } catch (Throwable t) { }
+
+              final CallEngine eng = new CallEngine(this, out, out ? i.getStringExtra("peer") : null, out ? null : i.getStringExtra("id"), name, token, base, out ? null : i.getStringExtra("dt"));
+              CallEngine.cur = eng;
+              eng.onEnd = new Runnable() { public void run() { try { stopForeground(true); } catch (Throwable t) { } stopSelf(); } };
+              lis = new CallEngine.Listener() {
+                public void onState(String st, String tx) {
+                  if ("active".equals(st)) note("مكالمة جارية", true, eng.t0);
+                  else if ("ringing".equals(st)) note("يرنّ…", false, 0);
+                }
+              };
+              eng.addListener(lis);
+              if (!out) {
+                final String id = i.getStringExtra("id"), dt = i.getStringExtra("dt"), b2 = base;
+                new Thread(new Runnable() { public void run() { if (dt != null && CallEngine.avatar == null) CallEngine.avatar = Ans.avatar(b2, id, dt); } }).start();
+              }
+              new Thread(new Runnable() { public void run() { eng.run(); } }).start();
               return START_NOT_STICKY;
             }
 
-            private void quit() {
-              try { if (wv != null) { wv.loadUrl("about:blank"); wv.destroy(); wv = null; } } catch (Throwable t) { }
-              try { if (am != null) am.setMode(AudioManager.MODE_NORMAL); } catch (Throwable t) { }
-              try { stopForeground(true); } catch (Throwable t) { }
-              stopSelf();
+            @Override
+            public void onDestroy() {
+              try { if (wl != null && wl.isHeld()) wl.release(); } catch (Throwable t) { }
+              super.onDestroy();
             }
-
-            @Override public void onDestroy() { try { if (am != null) am.setMode(AudioManager.MODE_NORMAL); } catch (Throwable t) { } super.onDestroy(); }
           }
           JAVA
-          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <application#' $M
-          sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n    </application>#' $M
+          cat > $J/CallEngine.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.content.Context;
+          import android.graphics.Bitmap;
+          import android.media.AudioManager;
+          import android.media.ToneGenerator;
+          import android.os.Handler;
+          import android.os.Looper;
+          import java.io.ByteArrayOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.util.ArrayList;
+          import java.util.Collections;
+          import java.util.List;
+          import java.util.concurrent.CopyOnWriteArrayList;
+          import java.util.concurrent.CountDownLatch;
+          import java.util.concurrent.TimeUnit;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import org.webrtc.AudioSource;
+          import org.webrtc.AudioTrack;
+          import org.webrtc.DataChannel;
+          import org.webrtc.IceCandidate;
+          import org.webrtc.MediaConstraints;
+          import org.webrtc.MediaStream;
+          import org.webrtc.PeerConnection;
+          import org.webrtc.PeerConnectionFactory;
+          import org.webrtc.SdpObserver;
+          import org.webrtc.SessionDescription;
+          import org.webrtc.audio.JavaAudioDeviceModule;
+
+          /** محرك المكالمة الأصلي: يتكلم مع نفس واجهات الخادم (/api/call/*) ويشغّل الصوت بمحرك WebRTC الأصلي. */
+          public class CallEngine {
+            public interface Listener { void onState(String st, String text); }
+
+            static volatile CallEngine cur;
+            static volatile Bitmap avatar;
+            static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+            final Context ctx;
+            final boolean out;
+            final String peer, token, base, dt;
+            String id, name;
+            volatile String state = "init", text = "جارٍ التوصيل…";
+            volatile boolean muted = false, spk = false, connected = false, stop = false, ended = false, ansSeen = false, failedNow = false;
+            volatile long t0 = 0, lostAt = 0;
+            Runnable onEnd;
+            final CopyOnWriteArrayList<Listener> ls = new CopyOnWriteArrayList<Listener>();
+
+            PeerConnectionFactory factory;
+            PeerConnection pc;
+            AudioTrack track;
+            AudioSource src;
+            AudioManager am;
+            ToneGenerator tone;
+            final List<String> q = Collections.synchronizedList(new ArrayList<String>());
+            final List<IceCandidate> pend = new ArrayList<IceCandidate>();
+            boolean haveRemote = false;
+            int since = 0, netFail = 0, ringMs = 35000;
+            long tRing = 0;
+
+            CallEngine(Context c, boolean out, String peer, String id, String name, String token, String base, String dt) {
+              this.ctx = c.getApplicationContext(); this.out = out; this.peer = peer; this.id = id; this.name = name; this.token = token; this.base = base; this.dt = dt;
+            }
+
+            void addListener(Listener l) { ls.addIfAbsent(l); }
+            void removeListener(Listener l) { ls.remove(l); }
+
+            void set(String st, String tx) {
+              state = st; text = tx;
+              for (final Listener l : ls) { final String a = st, b = tx; MAIN.post(new Runnable() { public void run() { try { l.onState(a, b); } catch (Throwable t) { } } }); }
+            }
+
+            /* ---------- HTTP ---------- */
+            JSONObject http(String method, String path, JSONObject body) {
+              HttpURLConnection h = null;
+              JSONObject j = new JSONObject();
+              try {
+                h = (HttpURLConnection) new URL(base + path).openConnection();
+                h.setRequestMethod(method); h.setConnectTimeout(8000); h.setReadTimeout(12000);
+                h.setRequestProperty("authorization", "Bearer " + token); h.setRequestProperty("content-type", "application/json");
+                if (body != null) { h.setDoOutput(true); OutputStream o = h.getOutputStream(); o.write(body.toString().getBytes("UTF-8")); o.close(); }
+                int s = h.getResponseCode();
+                InputStream is = s >= 400 ? h.getErrorStream() : h.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+                if (is != null) while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                try { j = new JSONObject(bo.toString("UTF-8")); } catch (Throwable e) { j = new JSONObject(); }
+                j.put("_s", s);
+              } catch (Throwable e) {
+                try { j.put("_s", 0); } catch (Throwable x) { }
+              } finally { if (h != null) h.disconnect(); }
+              return j;
+            }
+
+            /* ---------- WebRTC ---------- */
+            static class Lat implements SdpObserver {
+              final CountDownLatch l = new CountDownLatch(1);
+              SessionDescription d; boolean ok = false;
+              public void onCreateSuccess(SessionDescription x) { d = x; ok = true; l.countDown(); }
+              public void onSetSuccess() { ok = true; l.countDown(); }
+              public void onCreateFailure(String e) { l.countDown(); }
+              public void onSetFailure(String e) { l.countDown(); }
+            }
+
+            List<PeerConnection.IceServer> parseIce(JSONObject r) {
+              List<PeerConnection.IceServer> l = new ArrayList<PeerConnection.IceServer>();
+              try {
+                JSONArray a = r.optJSONArray("iceServers");
+                if (a != null) for (int i = 0; i < a.length(); i++) {
+                  JSONObject o = a.getJSONObject(i); List<String> urls = new ArrayList<String>();
+                  Object u = o.opt("urls");
+                  if (u instanceof JSONArray) { JSONArray ua = (JSONArray) u; for (int k = 0; k < ua.length(); k++) urls.add(ua.getString(k)); }
+                  else if (u != null) urls.add(String.valueOf(u));
+                  if (urls.isEmpty()) continue;
+                  PeerConnection.IceServer.Builder b = PeerConnection.IceServer.builder(urls);
+                  if (o.has("username")) b.setUsername(o.getString("username"));
+                  if (o.has("credential")) b.setPassword(o.getString("credential"));
+                  l.add(b.createIceServer());
+                }
+              } catch (Throwable e) { }
+              if (l.isEmpty()) l.add(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer());
+              return l;
+            }
+
+            void initPc(List<PeerConnection.IceServer> ice) {
+              PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx).createInitializationOptions());
+              factory = PeerConnectionFactory.builder().setAudioDeviceModule(JavaAudioDeviceModule.builder(ctx).createAudioDeviceModule()).createPeerConnectionFactory();
+              PeerConnection.RTCConfiguration cfg = new PeerConnection.RTCConfiguration(ice);
+              cfg.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
+              src = factory.createAudioSource(new MediaConstraints());
+              track = factory.createAudioTrack("hk0", src);
+              track.setEnabled(!muted);
+              pc = factory.createPeerConnection(cfg, new PeerConnection.Observer() {
+                public void onSignalingChange(PeerConnection.SignalingState s) { }
+                public void onIceConnectionChange(PeerConnection.IceConnectionState s) {
+                  if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.COMPLETED) { lostAt = 0; onConnected(); }
+                  else if (s == PeerConnection.IceConnectionState.FAILED) failedNow = true;
+                  else if (s == PeerConnection.IceConnectionState.DISCONNECTED) { if (lostAt == 0) lostAt = System.currentTimeMillis(); }
+                }
+                public void onIceConnectionReceivingChange(boolean b) { }
+                public void onIceGatheringChange(PeerConnection.IceGatheringState s) { }
+                public void onIceCandidate(IceCandidate c) {
+                  try { q.add(new JSONObject().put("candidate", c.sdp).put("sdpMid", c.sdpMid).put("sdpMLineIndex", c.sdpMLineIndex).toString()); } catch (Throwable e) { }
+                }
+                public void onIceCandidatesRemoved(IceCandidate[] c) { }
+                public void onAddStream(MediaStream m) { }
+                public void onRemoveStream(MediaStream m) { }
+                public void onDataChannel(DataChannel d) { }
+                public void onRenegotiationNeeded() { }
+              });
+              pc.addTrack(track, Collections.singletonList("hks"));
+            }
+
+            SessionDescription create(boolean offer) throws Exception {
+              Lat o = new Lat(); MediaConstraints mc = new MediaConstraints();
+              mc.mandatory.add(new MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"));
+              if (offer) pc.createOffer(o, mc); else pc.createAnswer(o, mc);
+              o.l.await(12, TimeUnit.SECONDS);
+              if (o.d == null) throw new Exception("sdp");
+              return o.d;
+            }
+
+            void setLocal(SessionDescription d) throws Exception { Lat o = new Lat(); pc.setLocalDescription(o, d); o.l.await(12, TimeUnit.SECONDS); if (!o.ok) throw new Exception("local"); }
+            void setRemote(SessionDescription d) throws Exception { Lat o = new Lat(); pc.setRemoteDescription(o, d); o.l.await(12, TimeUnit.SECONDS); if (!o.ok) throw new Exception("remote"); haveRemote = true; }
+
+            String descJson(SessionDescription d) throws Exception { return new JSONObject().put("type", d.type.canonicalForm()).put("sdp", d.description).toString(); }
+            SessionDescription parseDesc(String s) throws Exception { JSONObject j = new JSONObject(s); return new SessionDescription(SessionDescription.Type.fromCanonicalForm(j.getString("type")), j.getString("sdp")); }
+
+            void addIce(String s) {
+              try {
+                JSONObject c = new JSONObject(s);
+                IceCandidate ic = new IceCandidate(c.optString("sdpMid", ""), c.optInt("sdpMLineIndex", 0), c.getString("candidate"));
+                if (haveRemote) pc.addIceCandidate(ic); else pend.add(ic);
+              } catch (Throwable e) { }
+            }
+            void drainPend() { for (IceCandidate c : pend) { try { pc.addIceCandidate(c); } catch (Throwable e) { } } pend.clear(); }
+
+            void onConnected() {
+              if (connected) return;
+              connected = true; t0 = System.currentTimeMillis(); stopTone();
+              set("active", "0:00");
+            }
+
+            void startTone() { try { if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, 55); tone.startTone(ToneGenerator.TONE_SUP_RINGTONE); } catch (Throwable e) { } }
+            void stopTone() { try { if (tone != null) { tone.stopTone(); tone.release(); tone = null; } } catch (Throwable e) { } }
+
+            void flushIce() {
+              if (id == null || q.isEmpty()) return;
+              List<String> l = new ArrayList<String>();
+              synchronized (q) { int n = Math.min(20, q.size()); for (int i = 0; i < n; i++) l.add(q.remove(0)); }
+              for (String d : l) { try { http("POST", "/api/call/sig", new JSONObject().put("id", id).put("k", "ice").put("d", d)); } catch (Throwable e) { } }
+            }
+
+            /* ---------- المسارات ---------- */
+            void doOut() throws Exception {
+              SessionDescription off = create(true); setLocal(off);
+              JSONObject r = http("POST", "/api/call/start", new JSONObject().put("to", peer).put("offer", descJson(off)));
+              int s = r.optInt("_s");
+              if (s != 200 || !r.has("id")) {
+                String er = r.optString("error", "");
+                finishText(er.equals("busy") ? "الخط مشغول الآن" : er.equals("refused") ? "لا يستقبل المكالمات حاليًا" : er.equals("not_friends") ? "لا يمكنك الاتصال به" : "تعذّر الاتصال، حاول مرة ثانية");
+                return;
+              }
+              id = r.getString("id"); ringMs = r.optInt("ring", 35000); tRing = System.currentTimeMillis();
+              set("ringing", "يرنّ…"); startTone();
+            }
+
+            void doIn() throws Exception {
+              JSONObject r0 = http("GET", "/api/call/poll?id=" + id + "&since=0", null);
+              if (r0.optInt("_s") != 200 || "end".equals(r0.optString("st"))) { finishText("اتصال فائت"); return; }
+              JSONArray sg = r0.optJSONArray("sig"); String offer = null;
+              if (sg != null) for (int i = 0; i < sg.length(); i++) { JSONObject o = sg.getJSONObject(i); if ("offer".equals(o.optString("k"))) offer = o.getString("d"); }
+              since = r0.optInt("n", 0);
+              if (offer == null) { finish("fail", true); return; }
+              setRemote(parseDesc(offer));
+              if (sg != null) for (int i = 0; i < sg.length(); i++) { JSONObject o = sg.getJSONObject(i); if ("ice".equals(o.optString("k"))) addIce(o.getString("d")); }
+              drainPend();
+              SessionDescription an = create(false); setLocal(an);
+              JSONObject ok = http("POST", "/api/call/answer", new JSONObject().put("id", id));
+              if (ok.optInt("_s") != 200) { finishText("اتصال فائت"); return; }
+              http("POST", "/api/call/sig", new JSONObject().put("id", id).put("k", "answer").put("d", descJson(an)));
+              set("connecting", "جارٍ التوصيل…");
+            }
+
+            void poll() throws Exception {
+              JSONObject r = http("GET", "/api/call/poll?id=" + id + "&since=" + since, null);
+              int s = r.optInt("_s");
+              if (s == 200) {
+                netFail = 0; since = r.optInt("n", since);
+                JSONArray sg = r.optJSONArray("sig");
+                if (sg != null) for (int i = 0; i < sg.length(); i++) {
+                  JSONObject o = sg.getJSONObject(i); String k = o.optString("k");
+                  if ("answer".equals(k) && out && !haveRemote) { setRemote(parseDesc(o.getString("d"))); drainPend(); }
+                  else if ("ice".equals(k)) addIce(o.getString("d"));
+                }
+                String st = r.optString("st");
+                if ("end".equals(st)) { finish(r.optString("why", "done"), false); return; }
+                if ("ans".equals(st) && out && !connected && !ansSeen) { ansSeen = true; stopTone(); set("connecting", "جارٍ التوصيل…"); }
+              } else if (s == 404) { finish("done", false); }
+              else if (++netFail > 14) { finish("lost", true); }
+            }
+
+            void run() {
+              try {
+                am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                try { am.setMode(AudioManager.MODE_IN_COMMUNICATION); am.setSpeakerphoneOn(spk); } catch (Throwable e) { }
+                set(out ? "out" : "in", out ? "جارٍ الاتصال…" : "جارٍ التوصيل…");
+                List<PeerConnection.IceServer> ice = parseIce(http("GET", "/api/call/ice", null));
+                initPc(ice);
+                if (out) doOut(); else doIn();
+                long lastPoll = 0;
+                while (!stop) {
+                  flushIce();
+                  long now = System.currentTimeMillis();
+                  if (id != null && now - lastPoll >= (connected ? 3500 : 900)) { lastPoll = now; poll(); if (stop) break; }
+                  if (out && !connected && !ansSeen && tRing > 0 && now - tRing > ringMs - 2000) { finish("miss", true); break; }
+                  if (!connected && !out && ansSeen) { }
+                  if (failedNow) { finish("fail", true); break; }
+                  if (lostAt > 0 && now - lostAt > 9000) { finish("lost", true); break; }
+                  Thread.sleep(200);
+                }
+              } catch (Throwable e) {
+                if (!ended) finish("fail", true);
+              }
+              cleanup();
+            }
+
+            void finishText(String t) { if (ended) return; ended = true; stop = true; set("ended", t); }
+
+            synchronized void finish(String why, boolean tell) {
+              if (ended) return;
+              ended = true; stop = true;
+              if (tell && id != null) {
+                flushIce();
+                try { http("POST", "/api/call/end", new JSONObject().put("id", id).put("why", connected ? "hang" : (out ? ("miss".equals(why) ? "miss" : "cancel") : "decline"))); } catch (Throwable e) { }
+              }
+              String t = "fail".equals(why) ? "فشل الاتصال" : "lost".equals(why) ? "انقطع الاتصال" : "miss".equals(why) ? (out ? "لم يرد" : "اتصال فائت") : "decline".equals(why) ? (out ? "تم رفض المكالمة" : "انتهت المكالمة") : "cancel".equals(why) ? (out ? "لم يرد" : "انتهت المكالمة") : "انتهت المكالمة";
+              set("ended", t);
+            }
+
+            /** من الواجهة (ينفَّذ في خيط جانبي لأن فيه شبكة) */
+            void hangup() {
+              new Thread(new Runnable() { public void run() { finish(connected ? "done" : (out ? "cancel" : "decline"), true); } }).start();
+            }
+            void setMuted(boolean m) { muted = m; try { if (track != null) track.setEnabled(!m); } catch (Throwable e) { } }
+            void setSpeaker(boolean on) { spk = on; try { if (am != null) am.setSpeakerphoneOn(on); } catch (Throwable e) { } }
+
+            void cleanup() {
+              stopTone();
+              try { if (pc != null) { pc.close(); pc.dispose(); } } catch (Throwable e) { }
+              try { if (track != null) track.dispose(); } catch (Throwable e) { }
+              try { if (src != null) src.dispose(); } catch (Throwable e) { }
+              try { if (factory != null) factory.dispose(); } catch (Throwable e) { }
+              try { if (am != null) { am.setSpeakerphoneOn(false); am.setMode(AudioManager.MODE_NORMAL); } } catch (Throwable e) { }
+              if (!ended) { ended = true; set("ended", "انتهت المكالمة"); }
+              final Runnable r = onEnd;
+              MAIN.postDelayed(new Runnable() { public void run() { if (cur == CallEngine.this) cur = null; avatar = null; if (r != null) r.run(); } }, 2200);
+            }
+          }
+          JAVA
+          cat > $J/HkBridge.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.graphics.BitmapFactory;
+          import android.os.Build;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
+          import android.widget.Toast;
+
+          /** الجسر بين صفحة التطبيق وشاشة/محرك المكالمة الأصليين (يظهر للصفحة باسم HkCall). */
+          public class HkBridge {
+            private final Activity a;
+            public HkBridge(Activity a) { this.a = a; }
+
+            @JavascriptInterface public boolean available() { return true; }
+
+            @JavascriptInterface public boolean busy() { CallEngine e = CallEngine.cur; return e != null && !e.ended; }
+
+            @JavascriptInterface
+            public void setAuth(String t, String b) {
+              try {
+                if (t == null || !t.matches("[a-f0-9]{64}") || b == null || !b.startsWith("https://") || b.length() > 200) return;
+                SharedPreferences sp = a.getSharedPreferences("hk_auth", Context.MODE_PRIVATE);
+                if (!t.equals(sp.getString("t", "")) || !b.equals(sp.getString("b", ""))) sp.edit().putString("t", t).putString("b", b).apply();
+              } catch (Throwable e) { }
+            }
+
+            @JavascriptInterface
+            public void start(final String peer, final String name, String photo) {
+              try {
+                if (busy()) { open(); return; }
+                if (peer == null || !peer.matches("[A-Za-z0-9_.-]{1,40}")) return;
+                if (Build.VERSION.SDK_INT >= 23 && a.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                  a.runOnUiThread(new Runnable() { public void run() { try { Toast.makeText(a, "اسمح باستخدام الميكروفون ثم اضغط زر الاتصال مرة ثانية", Toast.LENGTH_LONG).show(); a.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 9101); } catch (Throwable e) { } } });
+                  return;
+                }
+                CallEngine.avatar = null;
+                try {
+                  if (photo != null && photo.startsWith("data:image") && photo.length() < 400000) {
+                    byte[] bin = Base64.decode(photo.substring(photo.indexOf(',') + 1), Base64.DEFAULT);
+                    CallEngine.avatar = BitmapFactory.decodeByteArray(bin, 0, bin.length);
+                  }
+                } catch (Throwable e) { }
+                Intent s = new Intent(a, CallService.class).setAction(CallService.ACT_OUT).putExtra("peer", peer).putExtra("name", name == null ? "" : name);
+                if (Build.VERSION.SDK_INT >= 26) a.startForegroundService(s); else a.startService(s);
+                open();
+              } catch (Throwable e) { }
+            }
+
+            private void open() {
+              try { a.startActivity(new Intent().setClassName(a, "app.hekaya.two.InCallActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable e) { }
+            }
+          }
+          JAVA
+          cat > $J/InCallActivity.java <<'JAVA'
+          package app.hekaya.two;
+
+          import android.app.Activity;
+          import android.graphics.Bitmap;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewOutlineProvider;
+          import android.view.WindowManager;
+          import android.widget.FrameLayout;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          /** شاشة المكالمة الجارية (منفصلة عن واجهة التطبيق): الاسم، الصورة، المدة، كتم، سبيكر، إنهاء. */
+          public class InCallActivity extends Activity {
+            private final Handler h = new Handler();
+            private TextView st, nm, ini, bMute, bSpk;
+            private ImageView img;
+            private CallEngine.Listener lis;
+            private int wait = 0;
+            private boolean bound = false;
+
+            private TextView circle(String t, int bg, int size) {
+              TextView v = new TextView(this);
+              v.setText(t); v.setTextColor(Color.WHITE); v.setGravity(Gravity.CENTER); v.setTextSize(size);
+              GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(bg); v.setBackground(g);
+              return v;
+            }
+            private TextView label(String t, int color, float sp) { TextView v = new TextView(this); v.setText(t); v.setTextColor(color); v.setTextSize(sp); v.setGravity(Gravity.CENTER); return v; }
+            private void paint(TextView v, int c) { GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(c); v.setBackground(g); }
+
+            private static String fmt(long s) { long m = s / 60; long r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
+
+            @Override
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              try {
+                if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+                else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+              } catch (Throwable t) { }
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              final float d = getResources().getDisplayMetrics().density;
+              FrameLayout root = new FrameLayout(this);
+              root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A1048, 0xFF14072A, 0xFF040107}));
+              LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL);
+              col.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+              col.setPadding((int) (24 * d), (int) (64 * d), (int) (24 * d), (int) (48 * d));
+
+              TextView chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
+              GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x24FFFFFF); chip.setBackground(cg);
+              chip.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
+              col.addView(chip, new LinearLayout.LayoutParams(-2, -2));
+              View top = new View(this); col.addView(top, new LinearLayout.LayoutParams(1, 0, 0.8f));
+
+              String n0 = CallEngine.cur != null && CallEngine.cur.name != null && !CallEngine.cur.name.isEmpty() ? CallEngine.cur.name : "حكاية اثنين";
+              int ps = (int) (190 * d);
+              FrameLayout pw = new FrameLayout(this);
+              ini = circle(n0.substring(0, 1), 0xFF3B2160, 70);
+              pw.addView(ini, new FrameLayout.LayoutParams(ps, ps));
+              img = new ImageView(this); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+              GradientDrawable og = new GradientDrawable(); og.setShape(GradientDrawable.OVAL); og.setColor(0xFF3B2160); og.setStroke((int) (4 * d), 0xFFF6CD62);
+              img.setBackground(og); img.setOutlineProvider(ViewOutlineProvider.BACKGROUND); img.setClipToOutline(true); img.setVisibility(View.GONE);
+              pw.addView(img, new FrameLayout.LayoutParams(ps, ps));
+              col.addView(pw, new LinearLayout.LayoutParams(ps, ps));
+
+              nm = label(n0, Color.WHITE, 30); nm.setTypeface(null, android.graphics.Typeface.BOLD);
+              LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); np.topMargin = (int) (26 * d); col.addView(nm, np);
+              st = label("جارٍ التوصيل…", 0xFFC9B6E8, 18);
+              LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2); sp.topMargin = (int) (8 * d); col.addView(st, sp);
+
+              View mid = new View(this); col.addView(mid, new LinearLayout.LayoutParams(1, 0, 1f));
+
+              LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER);
+              bMute = circle("🎤", 0x33FFFFFF, 24); bSpk = circle("🔊", 0x33FFFFFF, 24);
+              int s = (int) (66 * d);
+              LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(s, s); a.setMargins((int) (18 * d), 0, (int) (18 * d), 0);
+              row.addView(bMute, a); row.addView(bSpk, new LinearLayout.LayoutParams(a));
+              col.addView(row, new LinearLayout.LayoutParams(-2, -2));
+              LinearLayout lab = new LinearLayout(this); lab.setOrientation(LinearLayout.HORIZONTAL); lab.setGravity(Gravity.CENTER);
+              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s + (int) (36 * d), -2);
+              lab.addView(label("كتم", Color.WHITE, 13), lp); lab.addView(label("سبيكر", Color.WHITE, 13), new LinearLayout.LayoutParams(lp));
+              LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-2, -2); lbp.topMargin = (int) (8 * d); col.addView(lab, lbp);
+
+              TextView end = circle("✕", 0xFFE5484D, 28);
+              LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams((int) (78 * d), (int) (78 * d)); ep.topMargin = (int) (34 * d); col.addView(end, ep);
+              root.addView(col);
+              setContentView(root);
+
+              bMute.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                CallEngine e = CallEngine.cur; if (e == null) return; e.setMuted(!e.muted); paint(bMute, e.muted ? 0xFFFFFFFF : 0x33FFFFFF); bMute.setText(e.muted ? "🔇" : "🎤");
+              } });
+              bSpk.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                CallEngine e = CallEngine.cur; if (e == null) return; e.setSpeaker(!e.spk); paint(bSpk, e.spk ? 0xFFFFFFFF : 0x33FFFFFF);
+              } });
+              end.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CallEngine e = CallEngine.cur; if (e != null) e.hangup(); else finish(); } });
+            }
+
+            private void bind() {
+              final CallEngine e = CallEngine.cur;
+              if (e == null) { if (++wait > 16) finish(); else h.postDelayed(new Runnable() { public void run() { bind(); } }, 250); return; }
+              if (bound) return; bound = true;
+              if (e.name != null && !e.name.isEmpty()) { nm.setText(e.name); ini.setText(e.name.substring(0, 1)); }
+              lis = new CallEngine.Listener() { public void onState(String s, String t) { render(e); } };
+              e.addListener(lis);
+              render(e);
+              h.post(new Runnable() { public void run() {
+                if (isFinishing()) return;
+                if (e.state.equals("active") && e.t0 > 0) st.setText(fmt((System.currentTimeMillis() - e.t0) / 1000));
+                Bitmap bm = CallEngine.avatar; if (bm != null && img.getVisibility() != View.VISIBLE) { img.setImageBitmap(bm); img.setVisibility(View.VISIBLE); ini.setVisibility(View.GONE); }
+                h.postDelayed(this, 500);
+              } });
+            }
+
+            private void render(CallEngine e) {
+              if (e.state.equals("ended")) {
+                st.setText(e.text);
+                h.postDelayed(new Runnable() { public void run() { finish(); } }, 1400);
+              } else if (!e.state.equals("active")) st.setText(e.text);
+            }
+
+            @Override protected void onStart() { super.onStart(); bound = false; bind(); }
+            @Override protected void onStop() { super.onStop(); try { CallEngine e = CallEngine.cur; if (e != null && lis != null) e.removeListener(lis); } catch (Throwable t) { } bound = false; }
+            @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
+            @Override public void onBackPressed() { moveTaskToBack(true); }
+          }
+          JAVA
+          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' $M
+          sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n        <activity android:name=".InCallActivity" android:exported="false" android:label="مكالمة حكاية اثنين" android:launchMode="singleTask" android:taskAffinity="app.hekaya.two.call" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
+          # محرك الصوت الأصلي (WebRTC): نختار نسخة موجودة فعلاً في Maven
+          META=$(curl -fsS https://repo1.maven.org/maven2/io/getstream/stream-webrtc-android/maven-metadata.xml || true)
+          if echo "$META" | grep -q '<version>1.3.8</version>'; then WV=1.3.8; else WV=$(echo "$META" | sed -n 's#.*<release>\(.*\)</release>.*#\1#p' | head -1); fi
+          [ -n "$WV" ] || WV=1.3.8
+          echo "stream-webrtc-android: $WV"
+          sed -i "0,/dependencies {/s#dependencies {#dependencies {\n    implementation \"io.getstream:stream-webrtc-android:$WV\"#" app/build.gradle
+          sed -i '0,/defaultConfig {/s#defaultConfig {#defaultConfig {\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }#' app/build.gradle
           grep -n "HekayaCall" $CFG
           cat $M
 
