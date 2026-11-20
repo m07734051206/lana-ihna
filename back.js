@@ -40,7 +40,7 @@
   hook(); setTimeout(hook, 500); setTimeout(hook, 2500);
 
   /* ---------- إغلاق أي نافذة مفتوحة ---------- */
-  const OV = ['cmModal', 'fdSheet', 'frSheet', 'pkSheet', 'pmSheet', 'kSheet', 'kWr', 'kWb', 'kaPick', 'kMenu', 'botSet', 'botSheet', 'spView', 'stView', 'fpView', 'kaView', 'fdViewer', 'cmPlayer', 'kNote'];
+  const OV = ['cmModal', 'fdSheet', 'frSheet', 'pkSheet', 'pmSheet', 'kSheet', 'kWr', 'kWb', 'kaPick', 'kMenu', 'botSet', 'botSheet', 'spView', 'stView', 'fpView', 'kaView', 'fdViewer', 'cmPlayer', 'rmJoin', 'kNote'];
   const CLS = '[data-close],[data-x],.x,.close,.cl,[aria-label="إغلاق"],[aria-label="رجوع"],#cpBack,.fs-bg,.cmm-bg';
   function closeOverlay() {
     const g = $$('gModal'); if (g && g.classList.contains('on')) { try { if (!(g.className.includes('name') && window.plGet && !plGet().name)) { window.gClose && gClose(); return true; } } catch (e) { } }
@@ -54,7 +54,12 @@
     let top = null, ti = -1;
     OV.forEach(id => { const e = $$(id); if (e && e.isConnected && e.id !== 'kSheet' && getComputedStyle(e).display !== 'none') { const ix = [...document.body.children].indexOf(e); if (ix >= ti) { top = e; ti = ix; } } });
     if (!top) return false;
-    if (top.id === 'cmPlayer') { const b = $$('cpBack'); if (b) { b.click(); return true; } }
+    if (top.id === 'cmPlayer') {
+      const mx = $$('rmMix'); if (mx) { mx.remove(); return true; }
+      const bx = top.querySelector('.cp-box');   // وضع التكبير: الرجوع يصغّر الشاشة فقط ولا يخرج من الفيلم
+      if (bx && (bx.classList.contains('ls-on') || document.fullscreenElement)) { if (bx.classList.contains('ls-on') && window.fdLandscape) { try { window.fdLandscape(bx); } catch (e) { } } else { try { document.exitFullscreen(); } catch (e) { } } return true; }
+      const b = $$('cpBack'); if (b) { b.click(); return true; }
+    }
     const b = top.querySelector(CLS);
     if (b) b.click();
     setTimeout(() => { if (top.isConnected && top.id !== 'kSheet') { try { top.remove(); } catch (e) { } document.body.classList.remove('fd-open', 'fp-open', 'cm-playing', 'ls-lock'); } }, 120);

@@ -1085,11 +1085,16 @@ export default {
           const r = await kvGet(env, roomKey(String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/g, '')), null);
           if (!r || Date.now() - r.ts > ROOM_TTL) return json({ error: 'gone' }, 404);
           if (!r.members.includes(me) && !r.inv.includes(me)) return json({ error: 'forbidden' }, 403);
-          const names = {}; for (const u of new Set([...r.members, ...r.inv])) { const pf = await getProfile(env, u); names[u] = { name: pf.name, photo: pf.photo ? 1 : 0 }; }
-          return json({ room: r, names, now: Date.now() });
+          const names = {}; if (url.searchParams.get('nm') !== '0') for (const u of new Set([...r.members, ...r.inv])) { const pf = await getProfile(env, u); names[u] = { name: pf.name, photo: pf.photo ? 1 : 0 }; }
+          const out = { room: r, names, now: Date.now() };
+          try {
+            out.rtc = await kvGet(env, 'cr_rt_' + r.id, {});
+            if (url.searchParams.get('since') !== null) { const since = Number(url.searchParams.get('since')) || 0, sl = await kvGet(env, 'cr_sg_' + r.id + '_' + me, []); out.sig = sl.filter(x => x.i > since); out.sn = sl.length ? sl[sl.length - 1].i : 0; }
+          } catch (e) { }
+          return json(out);
         }
         if (p === '/api/cinema/room' && request.method === 'POST') {
-          let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+          let b; try { b = await readBody(request, 9000); } catch { return json({ error: 'bad_request' }, 400); }
           const mp = await getProfile(env, me);
           const inviteAll = async (r, ids) => { let n = 0; for (let f of ids || []) { f = String(f); if (f === me || r.members.includes(f) || r.inv.includes(f)) continue; if ((await relOf(env, me, f)) !== 'ok') continue; r.inv.push(f); n++; await bg(notify(env, f, { k: 'cine', from: me, room: r.id, title: mp.name + ' يدعوك لمشاهدة معاً 🎬', body: r.title || 'فيلم', go: 'movies' }, 'ping')); } return n; };
           if (b.act === 'create') {
@@ -1102,11 +1107,23 @@ export default {
           const mem = r.members.includes(me);
           if (b.act === 'join') { if (!mem) { if (!r.inv.includes(me)) return json({ error: 'forbidden' }, 403); r.inv = r.inv.filter(x => x !== me); r.members.push(me); r.chat.push({ u: me, x: '— انضم —', t: Date.now(), sys: 1 }); } }
           else if (!mem) return json({ error: 'forbidden' }, 403);
-          else if (b.act === 'leave') { if (r.host === me) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(roomKey(id)).run(); return json({ ok: true, closed: true }); } r.members = r.members.filter(x => x !== me); r.chat.push({ u: me, x: '— غادر —', t: Date.now(), sys: 1 }); }
+          else if (b.act === 'leave') { if (r.host === me) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(roomKey(id)).run(); return json({ ok: true, closed: true }); } r.members = r.members.filter(x => x !== me); r.chat.push({ u: me, x: '— غادر —', t: Date.now(), sys: 1 }); try { const k = 'cr_rt_' + id, m = await kvGet(env, k, {}); delete m[me]; await kvPut(env, k, m); } catch (e) { } }
           else if (b.act === 'invite') { await inviteAll(r, b.ids); }
           else if (b.act === 'state') {
             if (b.vid !== undefined) { r.vid = String(b.vid).replace(/[^\w-]/g, '').slice(0, 20); r.title = String(b.title || r.title).slice(0, 120); }
             const st = b.st || {}; r.st = { p: st.p ? 1 : 0, t: Math.max(0, Number(st.t) || 0), at: Date.now(), by: me };
+          }
+          else if (b.act === 'rtc') {   // حضور الصوت/الكاميرا (مفتاح مستقل كي لا يتعارض مع حالة التشغيل)
+            const k = 'cr_rt_' + id, m = await kvGet(env, k, {}), now = Date.now();
+            if (b.off) delete m[me]; else m[me] = { m: b.m ? 1 : 0, c: b.c ? 1 : 0, t: now };
+            for (const u of Object.keys(m)) if (now - m[u].t > 90000 || !r.members.includes(u)) delete m[u];
+            await kvPut(env, k, m); return json({ ok: true });
+          }
+          else if (b.act === 'sig') {   // إشارات WebRTC بين المشاهدين
+            const to = String(b.to || ''), kd = String(b.k || '').slice(0, 2), d = String(b.d || '');
+            if (!r.members.includes(to) || to === me || !['o', 'a', 'c'].includes(kd) || d.length > 8000) return json({ error: 'bad_request' }, 400);
+            const k = 'cr_sg_' + id + '_' + to, l = await kvGet(env, k, []), i = (l.length ? l[l.length - 1].i : 0) + 1;
+            l.push({ i, f: me, k: kd, d }); await kvPut(env, k, l.slice(-150)); return json({ ok: true });
           }
           else if (b.act === 'say') { const x = String(b.x || '').trim().slice(0, 300); if (!x) return json({ error: 'bad_request' }, 400); r.chat.push({ u: me, x, t: Date.now() }); r.chat = r.chat.slice(-60); }
           else return json({ error: 'bad_request' }, 400);
