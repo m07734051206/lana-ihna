@@ -201,6 +201,7 @@
       try { if (window.HkCall.busy && window.HkCall.busy()) { window.HkCall.start(peer || '', '', ''); return; } } catch (e) { }
       if (!peer) return tt('اختر صديقًا للاتصال به');
       let p = {}; try { p = (PE().prof && PE().prof(peer)) || {}; } catch (e) { }
+      if (!p.name || p.name === '—') { const r = await api('/api/profile/view?id=' + encodeURIComponent(peer)); if (r.ok && r.j && r.j.p) p = Object.assign({}, p, { name: r.j.p.name || p.name }); }
       try { const ph = (p.photo && p.photo.length < 300000) ? p.photo : ''; if (video && window.HkCall.startVideo) window.HkCall.startVideo(peer, p.name || '', ph); else window.HkCall.start(peer, p.name || '', ph); } catch (e) { tt('تعذّر بدء المكالمة'); }
       return;
     }
@@ -357,5 +358,6 @@
     el.addEventListener('click', async e => { if (e.target === el) return close(); const b = e.target.closest('[data-v]'); if (!b) return; el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const s = await post('/api/call/perm', { v: b.dataset.v }); tt(s.ok ? 'تم الحفظ ✅' : 'تعذّر الحفظ'); setTimeout(close, 350); });
   }
 
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-callback]'); if (!b) return; const id = PE().otherId && PE().otherId(); if (id) start(id, b.dataset.callback === '1'); });
   window.callUI = { hangup() { if (C) endCall('hang', true); else try { HK() && HK().ended(); } catch (e) { } }, start, permSheet, active: () => !!$('clScr'), back() { const m = $('clMix'); if (m && !m.hidden) { m.hidden = true; return true; } return true; } };
 })();

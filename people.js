@@ -351,6 +351,7 @@
       const dk = new Date(m.t).toDateString(); if (dk !== prev) { html += `<div class="day">${dayLbl(m.t)}</div>`; prev = dk; lastFrom = ''; }
       const mine = m.from === me, grp = lastFrom === m.from; lastFrom = m.from;
       if (m.del) { html += `<div class="pb-row ${mine ? 'me' : 'th'}"><div class="pb del">🚫 تم حذف هذه الرسالة</div></div>`; return; }
+      if (m.call) { const tm = new Date(m.t).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }); html += `<div class="pb-call"><button type="button" class="pcl${m.call === 'done' ? '' : ' bad'}" data-callback="${m.cv ? 1 : 0}"><span>${esc(m.text || '')}</span><small>${esc(tm)} · اضغط للاتصال</small></button></div>`; return; }
       let q = ''; if (m.reply) { const r = MAIN.map.get(m.reply); q = `<div class="pb-q"><b>${r ? esc(prof(r.from).name) : ''}</b>${r && !r.del ? esc(r.text ? r.text.slice(0, 70) : '📷 صورة') : 'رسالة'}</div>`; }
       const tick = mine ? (m.tmp ? '<i class="tk">🕓</i>' : m.fail ? '<i class="tk fail">⚠</i>' : `<i class="tk${m.t <= oSeen ? ' sn' : ''}">${m.t <= oSeen ? '✓✓' : '✓'}</i>`) : '';
       const rx = m.r && Object.keys(m.r).length ? `<div class="pb-rx">${Object.values(m.r).join(' ')}</div>` : '';
