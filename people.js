@@ -119,7 +119,7 @@
     let b = $$('nBanner'); if (!b) { b = document.createElement('div'); b.id = 'nBanner'; document.body.appendChild(b); }
     const showing = b.classList.contains('on'); banQ = showing && Date.now() - banT0 < 4000 ? banQ + 1 : 0; banT0 = Date.now();
     const ic = (KINDS[kind] || {}).ico || '🔔';
-    b.innerHTML = `<span class="nb-w">${uid ? avatar(uid, 'nb-av') : '<span class="nb-ic">🔔</span>'}<i class="nb-k">${ic}</i></span><div><b>${esc(title)}</b><small>${esc(body || '')}</small></div>${banQ ? `<em class="nb-n">+${banQ}</em>` : ''}<span class="nb-bar"></span>`;
+    b.innerHTML = `<span class="nb-w">${uid ? avatar(uid, 'nb-av') : '<span class="nb-ic">🔔</span>'}<i class="nb-k">${ic}</i></span><div><b>${esc(title)}</b><small>${esc(body || '')}</small></div>${banQ ? '<em class="nb-n">جديد</em>' : ''}<span class="nb-bar"></span>`;
     const hide = () => b.classList.remove('on');
     b.onclick = () => { hide(); if (act) act(); else if (go) window.go(go); };
     let y0 = null; b.ontouchstart = e => { y0 = e.touches[0].clientY; }; b.ontouchmove = e => { if (y0 != null && y0 - e.touches[0].clientY > 24) { y0 = null; hide(); } };
@@ -275,10 +275,10 @@
   }
   function paintBadges() {
     const n = unread(), nb = document.querySelector('#nav [data-nav="chat"]');
-    if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = n > 9 ? '9+' : n; b.style.display = n ? '' : 'none'; }
-    const q = $$('qbChat'); if (q) { q.textContent = n > 9 ? '9+' : n; q.style.display = n ? '' : 'none'; }
-    try { if (navigator.setAppBadge) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) { }
-    if (document.hidden && n) document.title = '(' + n + ') ' + baseTitle; else document.title = baseTitle;
+    if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = ''; b.classList.add('dot'); b.style.display = n ? '' : 'none'; }
+    const q = $$('qbChat'); if (q) { q.textContent = ''; q.classList.add('dot'); q.style.display = n ? '' : 'none'; }
+    try { if (navigator.setAppBadge) { n ? navigator.setAppBadge() : navigator.clearAppBadge(); } } catch (e) { }
+    if (document.hidden && n) document.title = '• ' + baseTitle; else document.title = baseTitle;
   }
   function paintMe() {
     const h = $$('hhAv'); if (h) h.innerHTML = avatar(meId());

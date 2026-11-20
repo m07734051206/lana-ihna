@@ -33,7 +33,7 @@
   }
   async function loadFriends() {
     const { ok, j } = await api('/api/friends'); if (!ok || !j) return;
-    F.friends = j.friends || []; F.incoming = j.incoming || []; F.outgoing = j.outgoing || []; F.blocked = j.blocked || [];
+    F.friends = j.friends || []; F.incoming = j.incoming || []; F.outgoing = j.outgoing || []; F.blocked = j.blocked || []; saveCache();
     try { const r = await api('/api/partner'); if (r.ok && r.j) { F.pt = r.j; people().addProfiles([r.j.partner].filter(Boolean).concat(r.j.incoming || [], r.j.outgoing || [])); syncPt(); } } catch (e) { }
     try { people().addProfiles(F.friends); } catch (e) { }
     F.ready = true; rebuildBd();
@@ -51,7 +51,16 @@
     } catch (e) { }
   }
   function pulse() { try { return bdSoon().map(x => [x.i.isDay ? '🎂' : '🎁', (x.i.isDay ? 'اليوم عيد ميلاد ' : 'غداً عيد ميلاد ') + x.p.name, 'bd']); } catch (e) { return []; } }
-  async function loadChats() { const { ok, j } = await api('/api/chats'); if (ok && j) F.chats = j.chats || {}; }
+  async function loadChats() { const { ok, j } = await api('/api/chats'); if (ok && j) { F.chats = j.chats || {}; F.chatsLoaded = true; saveCache(); } }
+  const meIdF = () => { try { const m = people().me && people().me(); return m ? m.id : ''; } catch (e) { return ''; } };
+  function saveCache() { const u = meIdF(); if (!u) return; lsSet('lana_cache_v1', { u, friends: F.friends, incoming: F.incoming, outgoing: F.outgoing, chats: F.chats }); }
+  function loadCache() {   // يعرض آخر قائمة محفوظة فوراً بدل الانتظار
+    try {
+      if (F.ready || F.chatsLoaded || F.friends.length || Object.keys(F.chats).length) return;
+      const c = lsGet('lana_cache_v1', null), u = meIdF(); if (!c || !u || c.u !== u) return;
+      F.friends = c.friends || []; F.incoming = c.incoming || []; F.outgoing = c.outgoing || []; F.chats = c.chats || {};
+    } catch (e) { }
+  }
   async function refresh(all) {
     await Promise.all([all !== false ? loadFriends() : 0, pollNotifs(true)]);
     if (all !== false) await loadChats();
@@ -83,8 +92,8 @@
 
   /* ---------- شارات ---------- */
   function paintBadges() {
-    const b = $$('bellBtn'); if (b) { let i = b.querySelector('.nbd'); if (!i) { i = document.createElement('i'); i.className = 'nbd'; b.appendChild(i); } const n = F.unread - msgUnread(); const t = F.unread; i.textContent = t > 9 ? '9+' : t; i.style.display = t ? '' : 'none'; void n; }
-    const m = msgUnread(), q = $$('qbChat'); if (q) { const t = m + F.incoming.length; q.textContent = t > 9 ? '9+' : t; q.style.display = t ? '' : 'none'; }
+    const b = $$('bellBtn'); if (b) { let i = b.querySelector('.nbd'); if (!i) { i = document.createElement('i'); i.className = 'nbd'; b.appendChild(i); } const n = F.unread - msgUnread(); const t = F.unread; i.textContent = ''; i.classList.add('dot'); i.style.display = t ? '' : 'none'; void n; }
+    const m = msgUnread(), q = $$('qbChat'); if (q) { const t = m + F.incoming.length; q.textContent = ''; q.classList.add('dot'); q.style.display = t ? '' : 'none'; }
     const nb = document.querySelector('#nav [data-nav="home"]'); void nb;
     try { window.people && people().paintBadgesExt && 0; } catch (e) { }
     paintChip();
@@ -94,7 +103,7 @@
     n.textContent = 'الأصدقاء'; const s = $$('hhPtS'); s.textContent = m ? m + ' جديد' : F.friends.length ? (on ? on + ' متصل' : F.friends.length + ' صديق') : 'أضف صديقاً'; s.className = on ? 'on' : '';
     const top = F.friends.slice().sort((a, b) => online(b) - online(a)).slice(0, 4);
     $$('hhPtAv').innerHTML = top.length ? top.map(f => `<span class="stk-i${online(f) ? ' on' : ''}">${people().avatar(f.id, 'pav hh-pav')}</span>`).join('') : '<span class="pav ini gf hh-pav">👥</span>'; $$('hhPt').classList.toggle('online', !!on);
-    const nb = document.querySelector('#nav [data-nav="friends"]'); if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = m > 9 ? '9+' : m; b.style.display = m ? '' : 'none'; }
+    const nb = document.querySelector('#nav [data-nav="friends"]'); if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = ''; b.classList.add('dot'); b.style.display = m ? '' : 'none'; }
   }
 
   /* ---------- الواجهات ---------- */
@@ -122,7 +131,7 @@
     const box = $$('frBody'); let h = '';
     if (F.tab === 'chats') {
       const rows = F.friends.slice().sort((a, b) => ((F.chats[b.id] || {}).t || 0) - ((F.chats[a.id] || {}).t || 0));
-      h = rows.map(f => { const c = F.chats[f.id], u = F.mu[f.id] || 0; const pv = c ? (c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : '')) : 'ابدأ المحادثة'; return `<button type="button" class="fr-row" data-chat="${f.id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>${c && c.from !== f.id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${c ? ago(c.t) : ''}${u ? `<i class="fr-u">${u > 9 ? '9+' : u}</i>` : ''}</span></button>`; }).join('');
+      h = rows.map(f => { const c = F.chats[f.id], u = F.mu[f.id] || 0; const pv = c ? (c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : '')) : 'ابدأ المحادثة'; return `<button type="button" class="fr-row" data-chat="${f.id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>${c && c.from !== f.id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${c ? ago(c.t) : ''}${u ? '<i class="fr-u txt">رسائل جديدة</i>' : ''}</span></button>`; }).join('');
       if (!rows.length) h = emptyBox('💬', 'لا توجد محادثات بعد', 'أضف صديقاً من تبويب «بحث» وبعد قبوله تبدأ الدردشة.');
     } else if (F.tab === 'list') {
       h = ptCard() + (F.friends.length ? '' : emptyBox('👥', 'لا يوجد أصدقاء بعد', 'ابحث عن صديقك باسم المستخدم من تبويب «بحث».')) + F.friends.map(f => `<div class="fr-row fr-simple" data-prof="${f.id}" role="button" tabindex="0"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b></span><button type="button" class="ico fr-3d" data-pmenu="${f.id}" aria-label="خيارات">⋮</button></div>`).join('') + '<div id="frSpaces"></div>';
@@ -204,7 +213,7 @@
     document.querySelectorAll('#ntFilt button').forEach(x => x.classList.toggle('on', x.dataset.f === F.filter));
     const L = F.items.filter(n => F.filter === 'all' || (F.filter === 'friend' ? (n.k === 'friend' || n.k === 'accept' || n.k === 'partner') : F.filter === 'touch' ? (n.k === 'touch' || n.k === 'ping') : n.k === F.filter));
     $$('ntSub').textContent = F.unread ? F.unread + ' غير مقروء' : 'كل شيء مقروء';
-    b.innerHTML = L.length ? L.map(n => `<div class="nt-it${n.r ? '' : ' un'}" data-nid="${n.id}" role="button" tabindex="0"><span class="nt-ic">${n.k === 'touch' ? ({ heart: '💓', kiss: '😘', miss: '🥺', morning: '☀️' }[n.tk] || '💓') : NIC[n.k] || '🔔'}</span><span class="fr-t"><b>${esc(n.title)}${n.n > 1 ? ' <em>(' + n.n + ')</em>' : ''}</b><small>${esc(n.body || '')}</small></span><span class="fr-m">${ago(n.t)}</span><button type="button" class="nt-x" data-ndel="${n.id}" aria-label="حذف">✕</button></div>`).join('') : emptyBox('🔔', 'لا توجد إشعارات', 'اللمسات والرسائل وطلبات الصداقة تظهر هنا.');
+    b.innerHTML = L.length ? L.map(n => `<div class="nt-it${n.r ? '' : ' un'}" data-nid="${n.id}" role="button" tabindex="0"><span class="nt-ic">${n.k === 'touch' ? ({ heart: '💓', kiss: '😘', miss: '🥺', morning: '☀️' }[n.tk] || '💓') : NIC[n.k] || '🔔'}</span><span class="fr-t"><b>${esc(n.title)}</b><small>${esc(n.body || '')}</small></span><span class="fr-m">${ago(n.t)}</span><button type="button" class="nt-x" data-ndel="${n.id}" aria-label="حذف">✕</button></div>`).join('') : emptyBox('🔔', 'لا توجد إشعارات', 'اللمسات والرسائل وطلبات الصداقة تظهر هنا.');
   }
   document.addEventListener('click', async e => {
     const v = $$('v-notifs'); if (!v || !v.contains(e.target)) return;
@@ -326,10 +335,15 @@
     const box = $$('ibList'); if (!box) return;
     const ids = Object.keys(F.chats).filter(id => F.chats[id] && F.chats[id].t).sort((a, b) => F.chats[b].t - F.chats[a].t);
     $$('ibSub').textContent = ids.length ? ids.length + ' محادثة' : '';
-    box.innerHTML = ids.length ? ids.map(id => { const f = inboxUser(id), c = F.chats[id], u = F.mu[id] || 0; const pv = c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : ''); return `<button type="button" class="fr-row ib-row${u ? ' unr' : ''}" data-chat="${id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name || '—')}</b><small>${c.from !== id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${ago(c.t)}${u ? `<i class="fr-u">${u > 9 ? '9+' : u}</i>` : ''}</span></button>`; }).join('')
-      : emptyBox('💬', 'لا توجد محادثات بعد', 'اضغط «رسالة جديدة» واختر صديقاً لتبدأ الدردشة.');
+    box.innerHTML = ids.length ? ids.map(id => { const f = inboxUser(id), c = F.chats[id], u = F.mu[id] || 0; const pv = c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : ''); return `<button type="button" class="fr-row ib-row${u ? ' unr' : ''}" data-chat="${id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name || '—')}</b><small>${c.from !== id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${ago(c.t)}${u ? '<i class="fr-u txt">رسائل جديدة</i>' : ''}</span></button>`; }).join('')
+      : (F.chatsLoaded ? emptyBox('💬', 'لا توجد محادثات بعد', 'اضغط «رسالة جديدة» واختر صديقاً لتبدأ الدردشة.') : '<div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div>');
   }
-  async function onInbox() { paintInbox(); if (!F.ready) await loadFriends(); await Promise.all([loadChats(), pollNotifs(true)]); paintInbox(); }
+  async function onInbox() {
+    loadCache(); paintInbox();
+    const ps = [loadChats().then(paintInbox), pollNotifs(true)]; if (!F.ready) ps.push(loadFriends().then(paintInbox));
+    try { await Promise.all(ps); } catch (e) { }
+    paintInbox();
+  }
   function onGo(name) { if (name === 'friends') { paintFriends(); refresh(); loadStories(); paintStories(); window.spaces && spaces.load(); } if (name === 'notifs') { paintNotifs(); pollNotifs(true); } if (name === 'inbox') onInbox(); }
   let running = false;
   async function loop() {

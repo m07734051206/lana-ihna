@@ -79,7 +79,7 @@ async function fcmSend(env, token, payload) {
       const data = { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title || ''), body: String(payload.body || ''), dt: String(payload.dt || ''), base: String(payload.base || ''), name: String(payload.name || '') };
       if (payload.kind === 'callend') return { token, android: { priority: 'HIGH', ttl: '30s' }, data };
       if (payload.kind === 'call' && payload.native) return { token, android: { priority: 'HIGH', ttl: '35s' }, data };
-      return { token, notification: { title: payload.title, body: payload.body }, data, android: { priority: 'HIGH', ttl: payload.kind === 'call' ? '35s' : '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: 'lana-' + payload.kind, sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } };
+      return { token, notification: { title: payload.title, body: payload.body }, data, android: { priority: 'HIGH', ttl: payload.kind === 'call' ? '35s' : '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: payload.tag || ('lana-' + payload.kind), sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } };
     })() })
   });
   return res.status;
@@ -122,7 +122,7 @@ async function finishCall(env, c, why) {
   const id = 'msg_' + String(t).padStart(13, '0') + '_' + randHex(2).slice(0, 4);
   const m = { id, from: c.from, t, room: 'main', pk: pairKey(c.from, c.to), text, call: had ? 'done' : why === 'decline' ? 'decline' : 'missed', cv: c.vid ? 1 : 0 };
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?)').bind(id, JSON.stringify(m), t).run();
-  if (!had && why !== 'decline') { const me = await getProfile(env, c.from); await notify(env, c.to, { k: 'msg', from: c.from, title: me.name, body: c.vid ? '🎥 مكالمة فيديو فائتة' : '📞 اتصال فائت', go: 'pchat' }); }
+  if (!had && why !== 'decline') { const me = await getProfile(env, c.from); await notify(env, c.to, { k: 'msg', from: c.from, title: me.name, body: c.vid ? '🎥 مكالمة فيديو فائتة' : '📞 اتصال فائت', ck: 1, go: 'pchat' }); }
 }
 async function iceServers(env) {
   const base = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
@@ -163,11 +163,24 @@ async function notify(env, uid, n, pushKind) {
   try {
     const k = 'nt_' + uid, l = await kvGet(env, k, []), t = Date.now();
     const ex = n.k === 'msg' ? l.find(x => x.k === 'msg' && x.from === n.from && !x.r) : null;
-    if (ex) { ex.n = (ex.n || 1) + 1; ex.t = t; ex.body = n.body; l.sort((a, b) => b.t - a.t); }
-    else l.unshift({ id: t.toString(36) + randHex(1), t, r: 0, n: 1, ...n });
+    const isCall = !!n.ck;
+    let ent;
+    if (ex) { ex.n = (ex.n || 1) + 1; ex.t = t; ex.m = (ex.m || 0) + (isCall ? 0 : 1); ex.cl = (ex.cl || 0) + (isCall ? 1 : 0); ex.lb = n.body; ent = ex; l.sort((a, b) => b.t - a.t); }
+    else { ent = { id: t.toString(36) + randHex(1), t, r: 0, n: 1, m: isCall ? 0 : 1, cl: isCall ? 1 : 0, lb: n.body, ...n }; l.unshift(ent); }
+    if (n.k === 'msg') {   // تجميع لكل شخص: «3 رسائل جديدة · مكالمة فائتة ×2»
+      const m = ent.m || 0, cl = ent.cl || 0, parts = [];
+      if (m === 1 && cl === 0) { /* رسالة واحدة: نصّها كما هو */ }
+      else {
+        if (m) parts.push('💬 ' + (m === 1 ? 'رسالة جديدة' : m === 2 ? 'رسالتان جديدتان' : m + ' رسائل جديدة'));
+        if (cl) parts.push('📞 مكالمة فائتة' + (cl > 1 ? ' ×' + cl : ''));
+        n = Object.assign({}, n, { body: parts.join(' · ') + (m && ent.lb ? '\nآخر رسالة: ' + String(ent.lb).slice(0, 60) : '') });
+        ent.body = n.body;
+      }
+      n = Object.assign({}, n, { tag: 'p-' + n.from });
+    }
     await kvPut(env, k, l.slice(0, 100));
   } catch (e) { }
-  await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home' });
+  await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home', tag: n.tag || '' });
 }
 const TOUCH = { heart: ['💓', 'لمسك', 'touch'], kiss: ['😘', 'أرسل لك قبلة', 'touch'], miss: ['🥺', 'اشتاق لك', 'touch'], morning: ['☀️', 'يقول لك صباح الخير', 'touch'], think: ['💭', 'يفكر فيك الآن', 'ping'] };
 const miniProf = async (env, id, withPhoto, showBirth) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, status: p.status || '', age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { wloc: p.wloc || null } : {}), ...(showBirth ? { birth: a.birth || '' } : {}) }; };
