@@ -120,10 +120,12 @@ jobs:
           import androidx.core.app.NotificationManagerCompat;
 
           final class Ans {
-            static void answer(Context c, String id, String name, String base, String dt) {
+            static void answer(Context c, String id, String name, String base, String dt) { answer(c, id, name, base, dt, false); }
+
+            static void answer(Context c, String id, String name, String base, String dt, boolean vid) {
               try { NotificationManagerCompat.from(c).cancel(CallMessagingService.NID); } catch (Throwable t) { }
               boolean mic = Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-              Intent s = new Intent().setClassName(c, "app.hekaya.two.CallService").setAction("app.hekaya.two.CALL_IN").putExtra("id", id).putExtra("name", name).putExtra("base", base).putExtra("dt", dt);
+              Intent s = new Intent().setClassName(c, "app.hekaya.two.CallService").setAction("app.hekaya.two.CALL_IN").putExtra("id", id).putExtra("name", name).putExtra("base", base).putExtra("dt", dt).putExtra("video", vid);
               boolean has = c.getPackageManager().resolveService(s, 0) != null && hasEngine();
               boolean tok = c.getSharedPreferences("hk_auth", Context.MODE_PRIVATE).getString("t", "").length() == 64;
               try {
@@ -203,28 +205,31 @@ jobs:
               return false;
             }
 
+            private boolean vidNow = false;
+
             private NotificationCompat.Builder build(String id, String dt, String base, String name, Bitmap av, Uri snd) {
               Context c = this;
+              final boolean vid = vidNow;
               int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
               Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/ring?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
               Intent ansA = new Intent().setClassName(c, "app.hekaya.two.AnswerActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY)
-                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
+                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name).putExtra("video", vid);
               PendingIntent pAns = ansA.resolveActivity(getPackageManager()) != null
                 ? PendingIntent.getActivity(c, 12, ansA, fl)
                 : PendingIntent.getActivity(c, 12, new Intent(Intent.ACTION_VIEW, Uri.parse("hekaya://call/accept?id=" + id)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), fl);
               Intent dec = new Intent(c, CallActionReceiver.class).setAction("app.hekaya.two.DECLINE").putExtra("id", id).putExtra("dt", dt).putExtra("base", base);
               PendingIntent pDec = PendingIntent.getBroadcast(c, 13, dec, fl);
               Intent full = new Intent(c, IncomingCallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
+                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name).putExtra("vid", vid);
               PendingIntent pFull = PendingIntent.getActivity(c, 14, full, fl);
               Intent tap = new Intent(c, IncomingCallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name);
+                .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name).putExtra("vid", vid);
               PendingIntent pOpen = PendingIntent.getActivity(c, 11, tap, fl);
 
               NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_stat_hekaya)
                 .setContentTitle(name)
-                .setContentText("📞 اتصال صوتي وارد…")
+                .setContentText(vid ? "🎥 مكالمة فيديو واردة…" : "📞 اتصال صوتي وارد…")
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -249,6 +254,7 @@ jobs:
               if (id == null || id.isEmpty()) return;
               String nm = d.get("name"); if (nm == null || nm.isEmpty()) nm = d.get("title"); if (nm == null || nm.isEmpty()) nm = "حكاية اثنين";
               final String name = nm;
+              vidNow = "1".equals(d.get("vid"));
               final Uri snd = Uri.parse("android.resource://" + getPackageName() + "/raw/call_ring");
               if (Build.VERSION.SDK_INT >= 26) {
                 NotificationManager nm2 = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -265,6 +271,13 @@ jobs:
               android.app.Notification n = build(id, dt, base, name, null, snd).build();
               n.flags |= android.app.Notification.FLAG_INSISTENT;
               NotificationManagerCompat.from(this).notify(NID, n);
+              // إن مُنح «الظهور فوق التطبيقات» تُفتح شاشة المكالمة مباشرة فوق كل شيء (حتى والهاتف مفتوح)
+              try {
+                if (Build.VERSION.SDK_INT >= 23 && android.provider.Settings.canDrawOverlays(this)) {
+                  startActivity(new Intent(this, IncomingCallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+                    .putExtra("id", id).putExtra("dt", dt).putExtra("base", base).putExtra("name", name).putExtra("vid", vidNow));
+                }
+              } catch (Throwable t) { }
               // الصورة تُحمَّل بعد ظهور الإشعار (لا تؤخّر الرنة) ثم يُحدَّث الإشعار بها بصمت
               if (base != null && dt != null) {
                 Bitmap av = Ans.avatar(base, id, dt);
@@ -356,11 +369,20 @@ jobs:
               TextView v = new TextView(this); v.setText(t); v.setTextColor(color); v.setTextSize(sp); v.setGravity(Gravity.CENTER); return v;
             }
 
+            private boolean vid = false;
+
             private void doAnswer() {
-              if (done) return; done = true;
-              Ans.answer(this, id, name, base, dt);
+              if (done) return;
+              if (vid && Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                try { requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 9110); return; } catch (Throwable t) { }
+              }
+              done = true;
+              Ans.answer(this, id, name, base, dt, vid);
               finish();
             }
+
+            @Override
+            public void onRequestPermissionsResult(int rc, String[] p, int[] g) { super.onRequestPermissionsResult(rc, p, g); if (rc == 9110) { if (!(g != null && g.length > 0 && g[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)) vid = false; doAnswer(); } }
 
             private void doDecline() { declineWith(null); }
 
@@ -386,6 +408,7 @@ jobs:
               } catch (Throwable t) { }
               getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
               id = getIntent().getStringExtra("id"); dt = getIntent().getStringExtra("dt"); base = getIntent().getStringExtra("base");
+              vid = getIntent().getBooleanExtra("vid", false);
               name = getIntent().getStringExtra("name"); if (name == null || name.isEmpty()) name = "حكاية اثنين";
               final float d = getResources().getDisplayMetrics().density;
 
@@ -396,7 +419,7 @@ jobs:
               col.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
               col.setPadding((int) (24 * d), (int) (64 * d), (int) (24 * d), (int) (48 * d));
 
-              TextView chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
+              TextView chip = label(vid ? "🎥  مكالمة فيديو واردة  ·  حكاية اثنين" : "💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
               GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x24FFFFFF); chip.setBackground(cg);
               chip.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
               col.addView(chip, new LinearLayout.LayoutParams(-2, -2));
@@ -518,6 +541,15 @@ jobs:
                   requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 9101);
                   return;
                 }
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this) && sp.getInt("ovn", 0) < 3 && getIntent() != null) {
+                  sp.edit().putInt("ovn", sp.getInt("ovn", 0) + 1).apply();
+                  new android.app.AlertDialog.Builder(this)
+                    .setTitle("ظهور المكالمة فوق الشاشة")
+                    .setMessage("لتظهر المكالمة الواردة على كامل الشاشة (حتى والهاتف مفتوح وفي أي تطبيق) فعّل «الظهور فوق التطبيقات الأخرى» لحكاية اثنين.")
+                    .setPositiveButton("تفعيل", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) { try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (Throwable t) { } } })
+                    .setNegativeButton("لاحقاً", null).show();
+                  return;
+                }
                 if (Build.VERSION.SDK_INT >= 34 && !sp.getBoolean("fsi", false)) {
                   NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                   if (!nm.canUseFullScreenIntent()) {
@@ -584,7 +616,7 @@ jobs:
             protected void onCreate(Bundle b) {
               super.onCreate(b);
               try {
-                Ans.answer(this, getIntent().getStringExtra("id"), getIntent().getStringExtra("name"), getIntent().getStringExtra("base"), getIntent().getStringExtra("dt"));
+                Ans.answer(this, getIntent().getStringExtra("id"), getIntent().getStringExtra("name"), getIntent().getStringExtra("base"), getIntent().getStringExtra("dt"), getIntent().getBooleanExtra("video", false));
               } catch (Throwable t) { }
               finish();
             }
@@ -660,7 +692,7 @@ jobs:
 
               final CallEngine eng = new CallEngine(this, out, out ? i.getStringExtra("peer") : null, out ? null : i.getStringExtra("id"), name, token, base, out ? null : i.getStringExtra("dt"));
               CallEngine.cur = eng;
-              eng.wantVideo = out && i.getBooleanExtra("video", false);
+              eng.wantVideo = i.getBooleanExtra("video", false);
               eng.onEnd = new Runnable() { public void run() { try { stopForeground(true); } catch (Throwable t) { } stopSelf(); } };
               lis = new CallEngine.Listener() {
                 public void onState(String st, String tx) {
@@ -769,7 +801,6 @@ jobs:
             CameraVideoCapturer cap;
             SurfaceTextureHelper sth;
             EglBase egl;
-            volatile VideoSink remoteSink, localSink;
 
             PeerConnectionFactory factory;
             PeerConnection pc;
@@ -892,6 +923,7 @@ jobs:
                 vtrack = factory.createVideoTrack("hkv0", vsrc);
                 vtrack.setEnabled(false);
                 vsender = pc.addTrack(vtrack, Collections.singletonList("hks"));
+                vtrack.addSink(lprox);
               } catch (Throwable e) { vtrack = null; }
             }
 
@@ -952,27 +984,25 @@ jobs:
             }
 
             /* ---------- الفيديو ---------- */
+            /** وسيط ثابت يمرّر إطارات المسار إلى الشاشة الحالية؛ التبديل بين الكبيرة والصغيرة يغيّر الهدف فقط (بدون إضافة/إزالة مستقبلات). */
+            static class Prox implements VideoSink {
+              volatile VideoSink t;
+              public void onFrame(org.webrtc.VideoFrame f) { VideoSink x = t; if (x != null) x.onFrame(f); }
+            }
+            final Prox rprox = new Prox(), lprox = new Prox();
+
             synchronized void gotRemote(VideoTrack v) {
+              try { if (remoteVideo != null && remoteVideo != v) remoteVideo.removeSink(rprox); } catch (Throwable e) { }
               remoteVideo = v;
-              try { if (remoteSink != null && !vdisposed) v.addSink(remoteSink); } catch (Throwable e) { }
+              try { if (!vdisposed) v.addSink(rprox); } catch (Throwable e) { }
               notifyVideo();
             }
 
             void notifyVideo() { set(state, text); }
 
-            synchronized void bindSinks(VideoSink r, VideoSink l) {
-              unbindSinks();
-              if (vdisposed) return;
-              remoteSink = r; localSink = l;
-              try { if (remoteVideo != null && r != null) remoteVideo.addSink(r); } catch (Throwable e) { }
-              try { if (vtrack != null && l != null) vtrack.addSink(l); } catch (Throwable e) { }
-            }
+            synchronized void bindSinks(VideoSink r, VideoSink l) { if (vdisposed) return; rprox.t = r; lprox.t = l; }
 
-            synchronized void unbindSinks() {
-              try { if (remoteVideo != null && remoteSink != null) remoteVideo.removeSink(remoteSink); } catch (Throwable e) { }
-              try { if (vtrack != null && localSink != null) vtrack.removeSink(localSink); } catch (Throwable e) { }
-              remoteSink = null; localSink = null;
-            }
+            synchronized void unbindSinks() { rprox.t = null; lprox.t = null; }
 
             void sendSig(final String k, final String v) {
               new Thread(new Runnable() { public void run() {
@@ -1259,6 +1289,8 @@ jobs:
             void cleanup() {
               stopTone();
               unbindSinks(); vdisposed = true; camOn = false;
+              try { if (vtrack != null) vtrack.removeSink(lprox); } catch (Throwable e) { }
+              try { if (remoteVideo != null) remoteVideo.removeSink(rprox); } catch (Throwable e) { }
               try { if (cap != null) cap.stopCapture(); } catch (Throwable e) { }
               try { if (cap != null) cap.dispose(); } catch (Throwable e) { }
               try { if (sth != null) sth.dispose(); } catch (Throwable e) { }
@@ -1639,7 +1671,8 @@ jobs:
               endB.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { hap(v); CallEngine e = CallEngine.cur; if (e != null) e.hangup(); else finish(); } });
 
               try {
-                if (Build.VERSION.SDK_INT >= 31 && !btAsked && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { btAsked = true; requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 9103); }
+                if (ce != null && ce.wantVideo && Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.CAMERA}, 9102);
+                else if (Build.VERSION.SDK_INT >= 31 && !btAsked && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { btAsked = true; requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 9103); }
               } catch (Throwable t) { }
             }
 
@@ -1912,7 +1945,7 @@ jobs:
             }
           }
           JAVA
-          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <application#' $M
+          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <application#' $M
           sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n        <activity android:name=".InCallActivity" android:exported="false" android:label="مكالمة حكاية اثنين" android:launchMode="singleTask" android:taskAffinity="app.hekaya.two.call" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
           # محرك الصوت الأصلي (WebRTC): نختار نسخة موجودة فعلاً في Maven
           META=$(curl -fsS https://repo1.maven.org/maven2/io/getstream/stream-webrtc-android/maven-metadata.xml || true)
