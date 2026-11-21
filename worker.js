@@ -1081,6 +1081,11 @@ export default {
           const q = String(url.searchParams.get('q') || '').trim().slice(0, 100); if (q.length < 2) return json({ items: [] });
           const j = await ytSearch(env, q); if (j._err) return json({ error: j._err }, j._err === 'no_key' ? 503 : 502); return json(j);
         }
+        if (p === '/api/cinema/av' && request.method === 'GET') {      // صورة عضو في الغرفة (للأعضاء فقط)
+          const r = await kvGet(env, roomKey(String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/g, '')), null), u = String(url.searchParams.get('u') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+          if (!r || !r.members.includes(me) || !(r.members.includes(u) || r.inv.includes(u))) return json({ error: 'forbidden' }, 403);
+          const pf = await getProfile(env, u); return json({ id: u, name: pf.name, gender: pf.gender || '', photo: pf.photo || '' });
+        }
         if (p === '/api/cinema/room' && request.method === 'GET') {
           const r = await kvGet(env, roomKey(String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/g, '')), null);
           if (!r || Date.now() - r.ts > ROOM_TTL) return json({ error: 'gone' }, 404);

@@ -117,7 +117,7 @@
   const ic = (n, s) => `<svg class="rmi" width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24"><use href="#rm-${n}"/></svg>`;
 
   /* ---------- المشغّل + الغرفة ---------- */
-  const PL = { p: null, ready: false, id: '', vid: '', sup: 0, last: 0, lastTs: 0, tm: 0, names: {}, chatN: 0, pend: null, duckF: 1, rate: 1, offS: [], off: 0, nmOK: false, diff: 0 };
+  const PL = { p: null, ready: false, id: '', vid: '', sup: 0, last: 0, lastTs: 0, tm: 0, names: {}, chatN: 0, pend: null, duckF: 1, rate: 1, offS: [], off: 0, nmOK: false, diff: 0, avTry: {} };
   const RT = { on: false, stream: null, vtrack: null, m: true, c: false, peers: {}, since: 0, vv: 85, duck: true, ice: null, hb: 0, dk: 0, ac: null, sq: Promise.resolve(), sigK: '', pres: {}, lvl: {} };
   try { const sv = JSON.parse(localStorage.getItem('lana_cmix') || 'null'); if (sv) { RT.vv = sv.vv == null ? 85 : sv.vv; RT.duck = sv.duck !== false; } } catch (e) { }
   const meId = () => (window.people && people.me() || {}).id || '';
@@ -181,6 +181,7 @@
       const R = r.j.room;
       PL.offS.push({ rtt: t1 - t0, off: r.j.now - (t0 + t1) / 2 }); if (PL.offS.length > 8) PL.offS.shift(); const bst = PL.offS.reduce((a, b) => b.rtt < a.rtt ? b : a); PL.off = bst.off; const off = PL.off;
       if (r.j.names && Object.keys(r.j.names).length) Object.assign(PL.names, r.j.names);
+      for (const u of [...R.members, ...R.inv]) { const nm = PL.names[u]; if (nm && nm.photo && u !== meId() && !PL.avTry[u] && window.people) { let has = false; try { has = !!people.avatar(u, '').startsWith('<img'); } catch (e) { } if (!has) { PL.avTry[u] = 1; api('/api/cinema/av?id=' + PL.id + '&u=' + u).then(q => { if (q.ok && q.j && q.j.photo) { try { people.addProfiles([q.j]); } catch (e) { } RT.sigK = ''; renderTiles(true); } }).catch(() => { }); } } }
       PL.nmOK = [...R.members, ...R.inv].every(u => PL.names[u]); PL.isHost = R.host === meId();
       const who = $$('cpWho'); if (who) who.innerHTML = '👥 ' + R.members.map(u => esc((PL.names[u] || {}).name || '؟')).join('، ') + (R.inv.length ? ' <em>· بانتظار: ' + R.inv.map(u => esc((PL.names[u] || {}).name || '؟')).join('، ') + '</em>' : '');
       const lg = $$('cpLog'); if (lg && R.chat.length !== PL.chatN) { PL.chatN = R.chat.length; lg.innerHTML = R.chat.map(m => m.sys ? `<div class="cp-sys">${esc((PL.names[m.u] || {}).name || '')} ${esc(m.x)}</div>` : `<div class="cp-m"><b>${esc((PL.names[m.u] || {}).name || '؟')}</b> ${esc(m.x)}</div>`).join(''); lg.scrollTop = lg.scrollHeight; }
@@ -356,7 +357,7 @@
     list.forEach((x, i) => {
       const c = camSt(m, x.u, i), t = document.createElement('div'); t.dataset.u = x.u; t.dataset.i = i;
       t.className = 'rm-t' + (x.you ? ' me' : '') + (x.ok === false ? ' wait' : '') + (c.pin ? ' pin' : '') + (x.you && RT.face === 'environment' ? ' back' : '');
-      t.innerHTML = `<div class="rm-av">${(window.people && people.avatar) ? people.avatar(x.u, 'fs-av') : ''}</div><span class="n"><span class="wv"><i></i><i></i><i></i></span>${x.you ? 'أنت' : esc((PL.names[x.u] || {}).name || '؟')}</span>` + (x.m ? '' : `<i class="mo">${ic('moff', 13)}</i>`) + (RT.mu[x.u] ? `<i class="mu">🔇</i>` : '');
+      t.innerHTML = `<div class="rm-av">${(window.people && people.avatar) ? people.avatar(x.u, 'fs-av', { id: x.u, name: (PL.names[x.u] || {}).name || '؟' }) : ''}</div><span class="n"><span class="wv"><i></i><i></i><i></i></span>${x.you ? 'أنت' : esc((PL.names[x.u] || {}).name || '؟')}</span>` + (x.m ? '' : `<i class="mo">${ic('moff', 13)}</i>`) + (RT.mu[x.u] ? `<i class="mu">🔇</i>` : '');
       const floating = m === 'l'; (floating ? fl : row || fl).appendChild(t); if (!floating) t.classList.toggle('big', !!CAM.big[x.u]);
       if (floating) camPlace(t, c, m, false);
       const v = vidFor(x.u, x.st); if (v) { t.insertBefore(v, t.firstChild); try { const pr = v.play(); pr && pr.catch && pr.catch(() => { }); } catch (e) { } }
