@@ -2382,3 +2382,5 @@ html.hascall body{padding-top:30px}
 .rm-tiles .rm-t::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(0,0,0,.18),transparent 30%,transparent 65%,rgba(0,0,0,.35));pointer-events:none}
 .rm-tiles .rm-t.wait{opacity:.65}
 .cp-box.ls-on ~ .rm-tiles{display:none}
+.rm-t video.ok ~ .rm-av{opacity:0;transition:opacity .25s;pointer-events:none}
+.rm-t .rm-av{transition:opacity .25s}
