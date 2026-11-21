@@ -208,9 +208,9 @@
 
   /* ---------- الصوت والكاميرا (WebRTC بين المشاهدين) ---------- */
   const rtSend = (to, k, d) => { RT.sq = RT.sq.then(() => api('/api/cinema/room', { act: 'sig', id: PL.id, to, k, d: JSON.stringify(d) })).catch(() => { }); };
-  const presence = () => api('/api/cinema/room', { act: 'rtc', id: PL.id, m: RT.m ? 1 : 0, c: RT.c ? 1 : 0 });
+  const presence = () => { const fr = RT.fresh; RT.fresh = 0; return api('/api/cinema/room', { act: 'rtc', id: PL.id, m: RT.m ? 1 : 0, c: RT.c ? 1 : 0, e: RT.eid, fresh: fr ? 1 : 0 }); };
   async function rtStart(wantCam) {
-    if (RT.on) return; RT.on = true; RT.since = 0; RT.sigK = ''; defs();
+    if (RT.on) return; RT.on = true; RT.since = 0; RT.sigK = ''; RT.eid = Math.random().toString(36).slice(2, 8); RT.fresh = 1; RT.vel = RT.vel || {}; defs();
     try { RT.ice = ((await api('/api/call/ice')).j || {}).iceServers || null; } catch (e) { } if (!RT.ice) RT.ice = [{ urls: 'stun:stun.l.google.com:19302' }];
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try { RT.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -227,7 +227,7 @@
       try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } }); RT.vtrack = s.getVideoTracks()[0]; RT.c = true; }
       catch (e) { toast('الكاميرا غير متاحة'); RT.c = false; syncBtns(); return; }
     } else { try { RT.vtrack && RT.vtrack.stop(); } catch (e) { } RT.vtrack = null; RT.c = false; }
-    for (const u in RT.peers) { const s = RT.peers[u].vs; if (s) { try { s.replaceTrack(RT.vtrack); } catch (e) { } } }
+    for (const u in RT.peers) attachVideo(RT.peers[u]);
     syncBtns(); presence(); renderTiles(true);
   }
   function rtMic(on) { RT.m = on; if (RT.stream) RT.stream.getAudioTracks().forEach(t => { t.enabled = on; }); else if (on) { toast('الميكروفون غير متاح'); RT.m = false; } syncBtns(); presence(); renderTiles(true); }
@@ -237,12 +237,12 @@
   }
   function rtPeers(pres, now, R) {
     RT.pres = {}; const me = meId();
-    for (const u in pres) { if (u === me || !R.members.includes(u) || now - pres[u].t > 60000) continue; RT.pres[u] = pres[u]; if (!RT.peers[u]) mkPeer(u); }
+    for (const u in pres) { if (u === me || !R.members.includes(u) || now - pres[u].t > 60000) continue; RT.pres[u] = pres[u]; if (RT.peers[u] && pres[u].e && RT.peers[u].e && RT.peers[u].e !== pres[u].e) closePeer(u); if (!RT.peers[u]) mkPeer(u).e = pres[u].e || ''; }
     for (const u in RT.peers) if (!RT.pres[u]) closePeer(u);
     renderTiles();
   }
   function mkPeer(u) {
-    const pc = new RTCPeerConnection({ iceServers: RT.ice }), P = { pc, u, s: '', q: [], stream: null, au: null, init: meId() < u, vs: null, fail: 0 };
+    const pc = new RTCPeerConnection({ iceServers: RT.ice }), P = { pc, u, s: '', q: [], stream: null, au: null, init: meId() < u, vs: null, fail: 0, e: '', dt: 0 };
     RT.peers[u] = P;
     if (RT.stream) RT.stream.getAudioTracks().forEach(t => pc.addTrack(t, RT.stream));
     else pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -256,12 +256,19 @@
     };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
-      if (s === 'failed') { if (P.init && P.fail < 3) { P.fail++; offer(P, true); } }
+      clearTimeout(P.dt);
+      if (s === 'connected') { attachVideo(P); attachAudio(P); }
+      else if (s === 'failed') { if (P.init && P.fail < 4) { P.fail++; offer(P, true); } }
+      else if (s === 'disconnected') { P.dt = setTimeout(() => { if (RT.peers[u] === P && P.pc.connectionState !== 'connected' && P.init) offer(P, true); }, 5000); }
       renderTiles(true);
     };
     if (P.init) offer(P);
     return P;
   }
+  /* الجهة المستلمة قد تربط المرسِل بقناة غير التي أنشأتها، لذلك نبحث عن القناة المتفق عليها فعلاً */
+  function sndr(P, kind) { try { const ts = P.pc.getTransceivers(), ok = x => x.receiver && x.receiver.track && x.receiver.track.kind === kind; return (ts.find(x => ok(x) && x.mid != null) || ts.find(ok) || {}).sender || null; } catch (e) { return null; } }
+  function attachVideo(P) { const s = sndr(P, 'video'); if (!s) return; P.vs = s; try { if (s.track !== (RT.vtrack || null)) s.replaceTrack(RT.vtrack || null); const t = P.pc.getTransceivers().find(x => x.sender === s); if (t && t.direction !== 'sendrecv' && t.direction !== 'stopped') t.direction = 'sendrecv'; } catch (e) { } }
+  function attachAudio(P) { const s = sndr(P, 'audio'); if (!s || !RT.stream) return; const at = RT.stream.getAudioTracks()[0]; try { if (at && s.track !== at) s.replaceTrack(at); } catch (e) { } }
   async function offer(P, restart) {
     try { P.s = Math.random().toString(36).slice(2, 8); const o = await P.pc.createOffer(restart ? { iceRestart: true } : undefined); await P.pc.setLocalDescription(o); rtSend(P.u, 'o', { s: P.s, sdp: o.sdp }); } catch (e) { }
   }
@@ -274,11 +281,11 @@
         if (P && P.s && P.s !== d.s && !P.pc.remoteDescription) { /* جلسة جديدة قبل اكتمال القديمة */ }
         if (!P) P = mkPeer(u);
         if (P.s && P.s !== d.s) { closePeer(u); P = mkPeer(u); }
-        P.s = d.s; await P.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp }); for (const c of P.q.splice(0)) { try { await P.pc.addIceCandidate(c); } catch (e) { } }
+        P.s = d.s; await P.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp }); attachVideo(P); attachAudio(P); for (const c of P.q.splice(0)) { try { await P.pc.addIceCandidate(c); } catch (e) { } }
         const a = await P.pc.createAnswer(); await P.pc.setLocalDescription(a); rtSend(u, 'a', { s: d.s, sdp: a.sdp });
       } else if (s.k === 'a') {
         if (!P || P.s !== d.s || P.pc.signalingState !== 'have-local-offer') return;
-        await P.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }); for (const c of P.q.splice(0)) { try { await P.pc.addIceCandidate(c); } catch (e) { } }
+        await P.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }); attachVideo(P); attachAudio(P); for (const c of P.q.splice(0)) { try { await P.pc.addIceCandidate(c); } catch (e) { } }
       } else if (s.k === 'c') {
         if (!P || (P.s && d.s !== P.s)) return;
         if (P.pc.remoteDescription) { try { await P.pc.addIceCandidate(d.c); } catch (e) { } } else P.q.push(d.c);
@@ -299,6 +306,7 @@
     const idle = Date.now() - RT.touch > 4500;
     document.querySelectorAll('#cmPlayer .rm-t').forEach(t => { const on = !!sp[t.dataset.u === meId() ? 'me' : t.dataset.u]; t.classList.toggle('sp', on); t.classList.toggle('idle', idle && !on && !t.classList.contains('drag')); });
     if (camMode() !== CAM.mode) renderTiles(true);
+    if (!(RT.wd = (RT.wd || 0) + 1) % 7) for (const u in RT.vel) { const v = RT.vel[u].v; if (v.paused && v.srcObject) { try { const pr = v.play(); pr && pr.catch && pr.catch(() => { }); } catch (e) { } } }
     const tgt = RT.duck && any ? 0.35 : 1; const nf = PL.duckF + (tgt - PL.duckF) * 0.35;
     if (Math.abs(nf - PL.duckF) > 0.01 || (tgt === 1 && PL.duckF !== 1 && Math.abs(nf - 1) <= 0.01)) { PL.duckF = Math.abs(nf - tgt) <= 0.01 ? tgt : nf; PL.vs && PL.vs(); }
   }
@@ -309,10 +317,10 @@
   const boxEl = () => document.querySelector('#cmPlayer .cp-box');
   const camMode = () => { const b = boxEl(); return b && b.classList.contains('ls-on') ? 'l' : 'p'; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  RT.mu = {}; RT.face = 'user'; RT.touch = Date.now();
-  function camGeo() { const b = boxEl(); return { W: b ? b.clientWidth : 360, H: b ? b.clientHeight : 200, R: camMode() === 'l' ? 84 : 8 }; }
+  RT.mu = {}; RT.face = 'user'; RT.touch = Date.now(); RT.vel = {};
+  function camGeo() { const b = boxEl(); return { W: b ? b.clientWidth : 360, H: b ? b.clientHeight : 200, R: camMode() === 'l' ? 84 : 8, TI: camMode() === 'l' ? 34 : 8 }; }
   function camDims(m, c, G) {
-    if (c.s === 'full') return { w: G.W - 16 - (m === 'l' ? 76 : 0), h: G.H - 16 };
+    if (c.s === 'full') return { w: G.W - 16 - (m === 'l' ? 76 : 0), h: G.H - G.TI - 8 };
     const base = m === 'l' ? [132, 88] : [96, 128], s = +c.s || 1; let w = base[0] * s, h = base[1] * s;
     const k = Math.min(1, (G.W * 0.62) / w, (G.H * 0.8) / h); return { w: w * k, h: h * k };
   }
@@ -324,25 +332,34 @@
       t.style.cssText += `;width:46px;height:46px;top:${y}px;left:${c.fold === 'l' ? -12 : G.W - 34 - (m === 'l' ? 0 : 0)}px;transition:${anim ? 'all .25s cubic-bezier(.2,.9,.3,1.2)' : 'none'}`; return;
     }
     t.classList.remove('fold'); t.classList.toggle('full', c.s === 'full');
-    const d = camDims(m, c, G), availW = G.W - 8 - G.R, availH = G.H - 16;
+    const d = camDims(m, c, G), availW = G.W - 8 - G.R, availH = G.H - G.TI - 8;
     let ax = c.ax, ay = c.ay; if (ax == null) ax = 0; if (ay == null) ay = clamp((idx * (d.h + 8)) / Math.max(1, availH - d.h), 0, 1);
-    const L = 8 + ax * Math.max(0, availW - d.w), T = 8 + ay * Math.max(0, availH - d.h);
+    const L = 8 + ax * Math.max(0, availW - d.w), T = G.TI + ay * Math.max(0, availH - d.h);
     t.style.width = d.w + 'px'; t.style.height = d.h + 'px'; t.style.left = L + 'px'; t.style.top = T + 'px'; t.style.transition = anim ? 'all .28s cubic-bezier(.2,.9,.3,1.25)' : 'none';
+  }
+  /* عناصر الفيديو دائمة (لا تُعاد صناعتها) فلا تومض ولا يظهر زر التشغيل الافتراضي */
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  function vidFor(u, track) {
+    let o = RT.vel[u];
+    if (!track) { if (o) { try { o.v.srcObject = null; } catch (e) { } delete RT.vel[u]; } return null; }
+    if (!o) { const v = document.createElement('video'); v.autoplay = true; v.muted = true; v.defaultMuted = true; v.playsInline = true; v.controls = false; v.poster = BLANK; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('disablepictureinpicture', ''); v.setAttribute('disableremoteplayback', ''); v.addEventListener('playing', () => v.classList.add('ok')); v.addEventListener('emptied', () => v.classList.remove('ok')); o = RT.vel[u] = { v, tid: '' }; }
+    if (o.tid !== track.id) { o.tid = track.id; o.v.classList.remove('ok'); o.v.srcObject = new MediaStream([track]); try { const pr = o.v.play(); pr && pr.catch && pr.catch(() => { }); } catch (e) { } }
+    return o.v;
   }
   function renderTiles(force) {
     const me = meId(), m = camMode(), G = camGeo();
-    const list = [{ u: me, c: RT.c, m: RT.m, st: RT.vtrack ? new MediaStream([RT.vtrack]) : null, you: 1 }];
-    for (const u in RT.pres) { const P = RT.peers[u], vtr = P && P.stream ? P.stream.getVideoTracks()[0] : null; list.push({ u, c: !!RT.pres[u].c, m: !!RT.pres[u].m, st: RT.pres[u].c && vtr ? new MediaStream([vtr]) : null, ok: P && P.pc.connectionState === 'connected' }); }
-    const key = m + G.W + 'x' + G.H + '|' + list.map(x => x.u + ':' + (x.c ? 1 : 0) + (x.m ? 1 : 0) + (x.st ? 1 : 0) + (x.ok ? 1 : 0) + (x.you && RT.vtrack ? RT.vtrack.id : '') + (RT.mu[x.u] ? 'm' : '') + JSON.stringify(CAM.st[m][x.u] || 0)).join('|') + '|' + Object.keys(PL.names).length;
+    const list = [{ u: me, c: RT.c, m: RT.m, st: RT.vtrack || null, you: 1 }];
+    for (const u in RT.pres) { const P = RT.peers[u], vtr = P && P.stream ? P.stream.getVideoTracks()[0] : null; list.push({ u, c: !!RT.pres[u].c, m: !!RT.pres[u].m, st: RT.pres[u].c && vtr ? vtr : null, ok: P && P.pc.connectionState === 'connected' }); }
+    const key = m + G.W + 'x' + G.H + '|' + list.map(x => x.u + ':' + (x.c ? 1 : 0) + (x.m ? 1 : 0) + (x.st ? 1 : 0) + (x.ok ? 1 : 0) + (x.st ? x.st.id : '') + (RT.mu[x.u] ? 'm' : '') + JSON.stringify(CAM.st[m][x.u] || 0)).join('|') + '|' + Object.keys(PL.names).length;
     if (key === RT.sigK && !force) return; RT.sigK = key; CAM.mode = m;
     const row = $$('rmTiles'), fl = $$('rmFloat'); if (!fl) return; if (row) row.innerHTML = ''; fl.innerHTML = '';
     list.forEach((x, i) => {
       const c = camSt(m, x.u, i), t = document.createElement('div'); t.dataset.u = x.u; t.dataset.i = i;
       t.className = 'rm-t' + (x.you ? ' me' : '') + (x.ok === false ? ' wait' : '') + (c.pin ? ' pin' : '') + (x.you && RT.face === 'environment' ? ' back' : '');
-      t.innerHTML = (x.st ? '<video autoplay muted playsinline></video>' : `<div class="rm-av">${(window.people && people.avatar) ? people.avatar(x.u, 'fs-av') : ''}</div>`) + `<span class="n"><span class="wv"><i></i><i></i><i></i></span>${x.you ? 'أنت' : esc((PL.names[x.u] || {}).name || '؟')}</span>` + (x.m ? '' : `<i class="mo">${ic('moff', 13)}</i>`) + (RT.mu[x.u] ? `<i class="mu">🔇</i>` : '');
+      t.innerHTML = `<div class="rm-av">${(window.people && people.avatar) ? people.avatar(x.u, 'fs-av') : ''}</div><span class="n"><span class="wv"><i></i><i></i><i></i></span>${x.you ? 'أنت' : esc((PL.names[x.u] || {}).name || '؟')}</span>` + (x.m ? '' : `<i class="mo">${ic('moff', 13)}</i>`) + (RT.mu[x.u] ? `<i class="mu">🔇</i>` : '');
       const floating = m === 'l' || c.f || c.fold; (floating ? fl : row || fl).appendChild(t);
       if (floating) camPlace(t, c, m, false);
-      const v = t.querySelector('video'); if (v && x.st) { v.srcObject = x.st; v.muted = true; try { v.play(); } catch (e) { } }
+      const v = vidFor(x.u, x.st); if (v) { t.insertBefore(v, t.firstChild); try { const pr = v.play(); pr && pr.catch && pr.catch(() => { }); } catch (e) { } }
       camBind(t, x.u, m);
     });
   }
@@ -393,7 +410,7 @@
         g.moved = 0; g.p0 = null; const G = camGeo(), w = t.offsetWidth, h = t.offsetHeight, L = t.offsetLeft, T = t.offsetTop;
         if (L < -w * 0.35 || L + w > G.W + w * 0.35) { c.fold = L < G.W / 2 ? 'l' : 'r'; c.fy = clamp((T + h / 2) / G.H, 0.06, 0.92); camBuzz(); }
         else {   // الالتصاق بأقرب نقطة من ثماني نقاط
-          c.fold = ''; const availW = G.W - 8 - G.R, availH = G.H - 16, fx = (L - 8) / Math.max(1, availW - w), fy = (T - 8) / Math.max(1, availH - h);
+          c.fold = ''; const availW = G.W - 8 - G.R, availH = G.H - G.TI - 8, fx = (L - 8) / Math.max(1, availW - w), fy = (T - G.TI) / Math.max(1, availH - h);
           const sn = v => v < 0.25 ? 0 : v > 0.75 ? 1 : 0.5; let ax = sn(fx), ay = sn(fy); if (ax === 0.5 && ay === 0.5) { ax = fx < 0.5 ? 0 : 1; }
           c.ax = ax; c.ay = ay; c.f = 1; camBuzz();
         }
@@ -431,10 +448,22 @@
   }
   async function rtFlip() {
     if (!RT.c) return; RT.face = RT.face === 'user' ? 'environment' : 'user';
-    try { RT.vtrack && RT.vtrack.stop(); const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: RT.face, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } }); RT.vtrack = s.getVideoTracks()[0]; for (const u in RT.peers) { const sn = RT.peers[u].vs; if (sn) { try { sn.replaceTrack(RT.vtrack); } catch (e) { } } } }
+    try { RT.vtrack && RT.vtrack.stop(); const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: RT.face, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } }); RT.vtrack = s.getVideoTracks()[0]; for (const u in RT.peers) attachVideo(RT.peers[u]); }
     catch (e) { toast('تعذّر قلب الكاميرا'); RT.face = 'user'; }
     renderTiles(true);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !RT.on || !$$('cmPlayer')) return;
+    setTimeout(async () => {
+      try {
+        if (RT.c && (!RT.vtrack || RT.vtrack.readyState === 'ended')) await rtCam(true);
+        const at = RT.stream && RT.stream.getAudioTracks()[0];
+        if (RT.stream && at && at.readyState === 'ended') { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); RT.stream.getTracks().forEach(t => t.stop()); RT.stream = s; s.getAudioTracks().forEach(t => { t.enabled = RT.m; }); for (const u in RT.peers) attachAudio(RT.peers[u]); RT.lvl.me = null; }
+        for (const u in RT.vel) { const v = RT.vel[u].v; if (v.paused) { try { v.play(); } catch (e) { } } }
+        for (const u in RT.peers) { const P = RT.peers[u]; if (P.au && P.au.paused) { try { P.au.play(); } catch (e) { } } }
+      } catch (e) { }
+    }, 400);
+  });
   const onRes = () => { if (!$$('cmPlayer')) { window.removeEventListener('resize', onRes); return; } setTimeout(() => renderTiles(true), 200); };
   /* ---------- أزرار الشريط + مزج الصوت ---------- */
   function dockClick(e) {
@@ -468,7 +497,7 @@
     clearInterval(PL.tm); PL.tm = 0; try { PL.p && PL.p.destroy(); } catch (e) { } PL.p = null; PL.ready = false; PL._seenAt = 0; PL.vs = null;
     RT.on = false; clearInterval(RT.hb); clearInterval(RT.dk); RT.hb = RT.dk = 0;
     for (const u in RT.peers) closePeer(u); RT.peers = {}; RT.pres = {}; RT.lvl = {}; RT.sigK = '';
-    try { RT.stream && RT.stream.getTracks().forEach(t => t.stop()); } catch (e) { } try { RT.vtrack && RT.vtrack.stop(); } catch (e) { } RT.stream = null; RT.vtrack = null; RT.c = false;
+    try { RT.stream && RT.stream.getTracks().forEach(t => t.stop()); } catch (e) { } try { RT.vtrack && RT.vtrack.stop(); } catch (e) { } RT.stream = null; RT.vtrack = null; RT.c = false; for (const u in RT.vel) { try { RT.vel[u].v.srcObject = null; } catch (e) { } } RT.vel = {};
     try { RT.ac && RT.ac.close(); } catch (e) { } RT.ac = null; const mx = $$('rmMix'); if (mx) mx.remove(); closeTb();
   }
   async function leave(silent) {

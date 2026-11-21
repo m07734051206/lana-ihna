@@ -24,7 +24,7 @@
   try { window.open = () => null; } catch (e) { }
 
   /* ---------- التكبير العرضي + الدوران التلقائي (مشترك مع السينما) ---------- */
-  const mqL = matchMedia('(orientation: landscape)'), landscapeNow = () => mqL.matches || innerWidth > innerHeight;
+  const mqL = matchMedia('(orientation: landscape)'), landscapeNow = () => innerWidth > innerHeight;
   function enterLs(box, forced) {
     box.classList.add('ls-on');
     if (!box.querySelector('.ls-x')) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ls-x'; x.textContent = '✕ رجوع'; x.onclick = ev => { ev.stopPropagation(); box.dataset.noauto = '1'; exitLs(box); }; box.appendChild(x); }

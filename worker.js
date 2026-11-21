@@ -1088,7 +1088,7 @@ export default {
           const names = {}; if (url.searchParams.get('nm') !== '0') for (const u of new Set([...r.members, ...r.inv])) { const pf = await getProfile(env, u); names[u] = { name: pf.name, photo: pf.photo ? 1 : 0 }; }
           const out = { room: r, names, now: Date.now() };
           try {
-            out.rtc = await kvGet(env, 'cr_rt_' + r.id, {});
+            out.rtc = {}; for (const u of r.members) { const p = await kvGet(env, 'cr_rt_' + r.id + '_' + u, null); if (p) out.rtc[u] = p; }
             if (url.searchParams.get('since') !== null) { const since = Number(url.searchParams.get('since')) || 0, sl = await kvGet(env, 'cr_sg_' + r.id + '_' + me, []); out.sig = sl.filter(x => x.i > since); out.sn = sl.length ? sl[sl.length - 1].i : 0; }
           } catch (e) { }
           return json(out);
@@ -1107,17 +1107,17 @@ export default {
           const mem = r.members.includes(me);
           if (b.act === 'join') { if (!mem) { if (!r.inv.includes(me)) return json({ error: 'forbidden' }, 403); r.inv = r.inv.filter(x => x !== me); r.members.push(me); r.chat.push({ u: me, x: '— انضم —', t: Date.now(), sys: 1 }); } }
           else if (!mem) return json({ error: 'forbidden' }, 403);
-          else if (b.act === 'leave') { if (r.host === me) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(roomKey(id)).run(); return json({ ok: true, closed: true }); } r.members = r.members.filter(x => x !== me); r.chat.push({ u: me, x: '— غادر —', t: Date.now(), sys: 1 }); try { const k = 'cr_rt_' + id, m = await kvGet(env, k, {}); delete m[me]; await kvPut(env, k, m); } catch (e) { } }
+          else if (b.act === 'leave') { if (r.host === me) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(roomKey(id)).run(); return json({ ok: true, closed: true }); } r.members = r.members.filter(x => x !== me); if (!r.inv.includes(me)) r.inv.push(me); r.chat.push({ u: me, x: '— غادر —', t: Date.now(), sys: 1 }); try { await kvPut(env, 'cr_rt_' + id + '_' + me, null); await kvPut(env, 'cr_sg_' + id + '_' + me, []); } catch (e) { } }
           else if (b.act === 'invite') { await inviteAll(r, b.ids); }
           else if (b.act === 'state') {
             if (b.vid !== undefined) { r.vid = String(b.vid).replace(/[^\w-]/g, '').slice(0, 20); r.title = String(b.title || r.title).slice(0, 120); }
             const st = b.st || {}; r.st = { p: st.p ? 1 : 0, t: Math.max(0, Number(st.t) || 0), at: Date.now(), by: me };
           }
-          else if (b.act === 'rtc') {   // حضور الصوت/الكاميرا (مفتاح مستقل كي لا يتعارض مع حالة التشغيل)
-            const k = 'cr_rt_' + id, m = await kvGet(env, k, {}), now = Date.now();
-            if (b.off) delete m[me]; else m[me] = { m: b.m ? 1 : 0, c: b.c ? 1 : 0, t: now };
-            for (const u of Object.keys(m)) if (now - m[u].t > 90000 || !r.members.includes(u)) delete m[u];
-            await kvPut(env, k, m); return json({ ok: true });
+          else if (b.act === 'rtc') {   // حضور الصوت/الكاميرا (مفتاح مستقل لكل مستخدم كي لا تضيع التحديثات)
+            const k = 'cr_rt_' + id + '_' + me;
+            if (b.off) { await kvPut(env, k, null); await kvPut(env, 'cr_sg_' + id + '_' + me, []); return json({ ok: true }); }
+            if (b.fresh) await kvPut(env, 'cr_sg_' + id + '_' + me, []);   // دخول جديد: تُمسح إشارات الجلسات القديمة
+            await kvPut(env, k, { m: b.m ? 1 : 0, c: b.c ? 1 : 0, e: String(b.e || '').slice(0, 12), t: Date.now() }); return json({ ok: true });
           }
           else if (b.act === 'sig') {   // إشارات WebRTC بين المشاهدين
             const to = String(b.to || ''), kd = String(b.k || '').slice(0, 2), d = String(b.d || '');
