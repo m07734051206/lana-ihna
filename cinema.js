@@ -128,7 +128,7 @@
     PL.id = room || ''; PL.vid = vid; PL.chatN = 0; PL.nmOK = false; PL.offS = []; PL.rate = 1; PL.duckF = 1;
     const d = document.createElement('div'); d.id = 'cmPlayer'; if (room) d.classList.add('rm');
     const dockBtns = (ls) => `<button type="button" class="rmb on" data-rm="mic" aria-label="ميكروفون">${ic('mic')}</button><button type="button" class="rmb" data-rm="cam" aria-label="كاميرا">${ic('cam')}</button><button type="button" class="rmb grad" data-rm="play" aria-label="تشغيل/إيقاف">${ic('pause')}</button><button type="button" class="rmb" data-rm="mix" aria-label="مزج الصوت">${ic('mix')}</button>${ls ? `<button type="button" class="rmb" data-rm="ls" aria-label="تصغير">${ic('shrink')}</button>` : `<button type="button" class="rmb" data-rm="chat" aria-label="رسائل">${ic('chat')}</button><button type="button" class="rmb" data-rm="ls" aria-label="تكبير">${ic('full')}</button><button type="button" class="rmb red" data-rm="exit" aria-label="خروج">${ic('end', 28)}</button>`}`;
-    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b>${room ? '<span class="rm-sync" id="cpSync"><i></i><em>متزامن</em></span>' : ''}<button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div><div class="cv2" id="cv2"><button type="button" class="cv-i" id="cpMute2" aria-label="الصوت">🔊</button><div class="cv-pn"><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol2" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct2">100</b></div></div><button type="button" class="cp-go" id="cpGo" style="display:none">▶ اضغط للتشغيل</button>${room ? `<div class="rm-lst" id="rmLsT"></div><div class="rm-lsd" id="rmLsD">${dockBtns(true)}</div>` : ''}</div><div class="cp-vol"><button type="button" id="cpMute" aria-label="كتم">🔊</button><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct">100</b></div>
+    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b>${room ? '<span class="rm-sync" id="cpSync"><i></i><em>متزامن</em></span>' : ''}<button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div><div class="cv2" id="cv2"><button type="button" class="cv-i" id="cpMute2" aria-label="الصوت">🔊</button><div class="cv-pn"><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol2" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct2">100</b></div></div><button type="button" class="cp-go" id="cpGo" style="display:none">▶ اضغط للتشغيل</button>${room ? `<div class="rm-fl" id="rmFloat"></div><div class="rm-lsd" id="rmLsD">${dockBtns(true)}</div>` : ''}</div><div class="cp-vol"><button type="button" id="cpMute" aria-label="كتم">🔊</button><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct">100</b></div>
       ${room ? `<div class="rm-tiles" id="rmTiles"></div><div class="cp-who" id="cpWho"></div><div class="cp-chat" id="rmChat"><div class="cp-log" id="cpLog"></div><form id="cpForm"><input id="cpIn" placeholder="اكتب للمشاهدين…" autocomplete="off" maxlength="300"><button type="submit">➤</button></form></div><div class="rm-dock" id="rmDock">${dockBtns(false)}</div>` : '<small class="cp-hint">الترجمة العربية تظهر تلقائياً إن كانت متوفرة، ويمكنك تغييرها من ⚙️ داخل المشغّل.</small>'}`;
     document.body.appendChild(d); document.body.classList.add('cm-playing');
     $$('cpBack').onclick = leave; $$('cpLs').onclick = () => window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box')); window.fdRotate && fdRotate(document.querySelector('#cmPlayer .cp-box'));
@@ -145,6 +145,7 @@
       $$('cpInv').onclick = invite;
       $$('cpForm').onsubmit = async e => { e.preventDefault(); const x = $$('cpIn').value.trim(); if (!x) return; $$('cpIn').value = ''; await api('/api/cinema/room', { act: 'say', id: PL.id, x }); poll(); };
       d.addEventListener('click', dockClick);
+      d.addEventListener('pointerdown', () => { RT.touch = Date.now(); }, true); window.addEventListener('resize', onRes);
       RT.m = !pref || pref.m !== false; RT.c = false; rtStart(pref && pref.c);
       poll(); PL.tm = setInterval(() => { if (!$$('cmPlayer')) return stop(); poll(); localSeek(); }, 600);
     }
@@ -295,22 +296,146 @@
       const L = RT.lvl[u]; try { L.an.getByteTimeDomainData(L.buf); let m = 0; for (let i = 0; i < L.buf.length; i++) { const x = Math.abs(L.buf[i] - 128); if (x > m) m = x; } L.v = m / 128; } catch (e) { L.v = 0; }
       const on = L.v > 0.06 && (u !== 'me' || RT.m); sp[u] = on; if (on) any = true;
     }
-    document.querySelectorAll('#cmPlayer .rm-t').forEach(t => t.classList.toggle('sp', !!sp[t.dataset.u === meId() ? 'me' : t.dataset.u]));
+    const idle = Date.now() - RT.touch > 4500;
+    document.querySelectorAll('#cmPlayer .rm-t').forEach(t => { const on = !!sp[t.dataset.u === meId() ? 'me' : t.dataset.u]; t.classList.toggle('sp', on); t.classList.toggle('idle', idle && !on && !t.classList.contains('drag')); });
+    if (camMode() !== CAM.mode) renderTiles(true);
     const tgt = RT.duck && any ? 0.35 : 1; const nf = PL.duckF + (tgt - PL.duckF) * 0.35;
     if (Math.abs(nf - PL.duckF) > 0.01 || (tgt === 1 && PL.duckF !== 1 && Math.abs(nf - 1) <= 0.01)) { PL.duckF = Math.abs(nf - tgt) <= 0.01 ? tgt : nf; PL.vs && PL.vs(); }
   }
-  /* بلاطات الكاميرا (الوضع العادي + العرضي) */
-  function renderTiles(force) {
-    const me = meId(), list = [{ u: me, c: RT.c, m: RT.m, st: RT.vtrack ? new MediaStream([RT.vtrack]) : null, you: 1 }];
-    for (const u in RT.pres) { const P = RT.peers[u], vtr = P && P.stream ? P.stream.getVideoTracks()[0] : null; list.push({ u, c: !!RT.pres[u].c, m: !!RT.pres[u].m, st: RT.pres[u].c && vtr ? new MediaStream([vtr]) : null, ok: P && P.pc.connectionState === 'connected' }); }
-    const key = list.map(x => x.u + ':' + (x.c ? 1 : 0) + (x.m ? 1 : 0) + (x.st ? 1 : 0) + (x.ok ? 1 : 0) + (x.you && RT.vtrack ? RT.vtrack.id : '')).join('|') + '|' + Object.keys(PL.names).length;
-    if (!force && key === RT.sigK) return; if (key === RT.sigK && !force) return; RT.sigK = key;
-    for (const id of ['rmTiles', 'rmLsT']) {
-      const box = $$(id); if (!box) continue;
-      box.innerHTML = list.map(x => `<div class="rm-t${x.you ? ' me' : ''}${x.ok === false ? ' wait' : ''}" data-u="${esc(x.u)}">${x.st ? '<video autoplay muted playsinline></video>' : `<div class="rm-av">${(window.people && people.avatar) ? people.avatar(x.u, 'fs-av') : ''}</div>`}<span class="n">${x.you ? 'أنت' : esc((PL.names[x.u] || {}).name || '؟')}</span>${x.m ? '' : `<i class="mo">${ic('moff', 14)}</i>`}</div>`).join('');
-      box.querySelectorAll('.rm-t').forEach((t, i) => { const v = t.querySelector('video'); if (v && list[i].st) { v.srcObject = list[i].st; v.muted = true; try { v.play(); } catch (e) { } } });
-    }
+  /* ---------- بلاطات الكاميرا: عائمة، تُسحب وتلتصق وتُكبَّر وتُطوى ---------- */
+  const CAMK = 'lana_cmcam_v2';
+  const CAM = { st: (() => { try { return JSON.parse(localStorage.getItem(CAMK) || 'null') || { p: {}, l: {} }; } catch (e) { return { p: {}, l: {} }; } })(), tb: null, tbT: 0, mode: '', W: 0, H: 0 };
+  const camSave = () => { try { localStorage.setItem(CAMK, JSON.stringify(CAM.st)); } catch (e) { } };
+  const boxEl = () => document.querySelector('#cmPlayer .cp-box');
+  const camMode = () => { const b = boxEl(); return b && b.classList.contains('ls-on') ? 'l' : 'p'; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  RT.mu = {}; RT.face = 'user'; RT.touch = Date.now();
+  function camGeo() { const b = boxEl(); return { W: b ? b.clientWidth : 360, H: b ? b.clientHeight : 200, R: camMode() === 'l' ? 84 : 8 }; }
+  function camDims(m, c, G) {
+    if (c.s === 'full') return { w: G.W - 16 - (m === 'l' ? 76 : 0), h: G.H - 16 };
+    const base = m === 'l' ? [132, 88] : [96, 128], s = +c.s || 1; let w = base[0] * s, h = base[1] * s;
+    const k = Math.min(1, (G.W * 0.62) / w, (G.H * 0.8) / h); return { w: w * k, h: h * k };
   }
+  function camSt(m, u, i) { const S = CAM.st[m]; if (!S[u]) S[u] = { f: m === 'l' ? 1 : 0, ax: null, ay: null, s: 1, fold: '', pin: 0 }; if (m === 'l') S[u].f = 1; return S[u]; }
+  function camPlace(t, c, m, anim) {
+    const G = camGeo(), idx = +t.dataset.i || 0;
+    if (c.fold) {
+      const y = clamp(c.fy == null ? 0.2 + idx * 0.14 : c.fy, 0.04, 0.9) * G.H; t.className = t.className.replace(/\s?fold|\s?full/g, '') + ' fold';
+      t.style.cssText += `;width:46px;height:46px;top:${y}px;left:${c.fold === 'l' ? -12 : G.W - 34 - (m === 'l' ? 0 : 0)}px;transition:${anim ? 'all .25s cubic-bezier(.2,.9,.3,1.2)' : 'none'}`; return;
+    }
+    t.classList.remove('fold'); t.classList.toggle('full', c.s === 'full');
+    const d = camDims(m, c, G), availW = G.W - 8 - G.R, availH = G.H - 16;
+    let ax = c.ax, ay = c.ay; if (ax == null) ax = 0; if (ay == null) ay = clamp((idx * (d.h + 8)) / Math.max(1, availH - d.h), 0, 1);
+    const L = 8 + ax * Math.max(0, availW - d.w), T = 8 + ay * Math.max(0, availH - d.h);
+    t.style.width = d.w + 'px'; t.style.height = d.h + 'px'; t.style.left = L + 'px'; t.style.top = T + 'px'; t.style.transition = anim ? 'all .28s cubic-bezier(.2,.9,.3,1.25)' : 'none';
+  }
+  function renderTiles(force) {
+    const me = meId(), m = camMode(), G = camGeo();
+    const list = [{ u: me, c: RT.c, m: RT.m, st: RT.vtrack ? new MediaStream([RT.vtrack]) : null, you: 1 }];
+    for (const u in RT.pres) { const P = RT.peers[u], vtr = P && P.stream ? P.stream.getVideoTracks()[0] : null; list.push({ u, c: !!RT.pres[u].c, m: !!RT.pres[u].m, st: RT.pres[u].c && vtr ? new MediaStream([vtr]) : null, ok: P && P.pc.connectionState === 'connected' }); }
+    const key = m + G.W + 'x' + G.H + '|' + list.map(x => x.u + ':' + (x.c ? 1 : 0) + (x.m ? 1 : 0) + (x.st ? 1 : 0) + (x.ok ? 1 : 0) + (x.you && RT.vtrack ? RT.vtrack.id : '') + (RT.mu[x.u] ? 'm' : '') + JSON.stringify(CAM.st[m][x.u] || 0)).join('|') + '|' + Object.keys(PL.names).length;
+    if (key === RT.sigK && !force) return; RT.sigK = key; CAM.mode = m;
+    const row = $$('rmTiles'), fl = $$('rmFloat'); if (!fl) return; if (row) row.innerHTML = ''; fl.innerHTML = '';
+    list.forEach((x, i) => {
+      const c = camSt(m, x.u, i), t = document.createElement('div'); t.dataset.u = x.u; t.dataset.i = i;
+      t.className = 'rm-t' + (x.you ? ' me' : '') + (x.ok === false ? ' wait' : '') + (c.pin ? ' pin' : '') + (x.you && RT.face === 'environment' ? ' back' : '');
+      t.innerHTML = (x.st ? '<video autoplay muted playsinline></video>' : `<div class="rm-av">${(window.people && people.avatar) ? people.avatar(x.u, 'fs-av') : ''}</div>`) + `<span class="n"><span class="wv"><i></i><i></i><i></i></span>${x.you ? 'أنت' : esc((PL.names[x.u] || {}).name || '؟')}</span>` + (x.m ? '' : `<i class="mo">${ic('moff', 13)}</i>`) + (RT.mu[x.u] ? `<i class="mu">🔇</i>` : '');
+      const floating = m === 'l' || c.f || c.fold; (floating ? fl : row || fl).appendChild(t);
+      if (floating) camPlace(t, c, m, false);
+      const v = t.querySelector('video'); if (v && x.st) { v.srcObject = x.st; v.muted = true; try { v.play(); } catch (e) { } }
+      camBind(t, x.u, m);
+    });
+  }
+  /* تحويل إزاحة الإصبع إلى إحداثيات الصندوق (في حال كان مُدوَّراً) */
+  function toLocal(dx, dy) {
+    const b = boxEl(); if (!b) return [dx, dy]; try {
+      const tr = getComputedStyle(b).transform; if (!tr || tr === 'none') return [dx, dy];
+      const q = tr.match(/matrix\(([^)]+)\)/); if (!q) return [dx, dy]; const [a, bb, c, d] = q[1].split(',').map(Number), det = a * d - bb * c || 1;
+      return [(d * dx - c * dy) / det, (-bb * dx + a * dy) / det];
+    } catch (e) { return [dx, dy]; }
+  }
+  const camBuzz = () => { try { navigator.vibrate && navigator.vibrate(10); } catch (e) { } };
+  function camBind(t, u, m) {
+    t.style.touchAction = 'none';
+    const g = { ps: {}, moved: 0, pinch: 0, long: 0 };
+    const st = () => camSt(CAM.mode || m, u, +t.dataset.i || 0);
+    t.addEventListener('pointerdown', e => {
+      RT.touch = Date.now(); t.classList.remove('idle'); try { t.setPointerCapture(e.pointerId); } catch (x) { }
+      g.ps[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; const ks = Object.keys(g.ps);
+      if (ks.length === 2) { const [a, b] = ks.map(k => g.ps[k]); g.d0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; g.s0 = +st().s || 1; g.pinch = 1; clearTimeout(g.lp); }
+      else { g.moved = 0; g.pinch = 0; g.long = 0; g.t0 = Date.now(); g.L0 = t.offsetLeft; g.T0 = t.offsetTop; g.lp = setTimeout(() => { if (!g.moved && !g.pinch) { g.long = 1; camMenu(t, u); camBuzz(); } }, 480); }
+    });
+    t.addEventListener('pointermove', e => {
+      const p = g.ps[e.pointerId]; if (!p) return; p.x = e.clientX; p.y = e.clientY; const c = st();
+      if (g.pinch) { const ks = Object.keys(g.ps); if (ks.length === 2 && !c.pin && !c.fold) { const [a, b] = ks.map(k => g.ps[k]); const s = clamp(g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.d0, 0.6, 2.6); c.s = s; t.classList.add('drag'); camPlace(t, c, camMode(), false); } return; }
+      const dx = p.x - p.x0, dy = p.y - p.y0;
+      if (!g.moved && Math.hypot(dx, dy) > 8) {
+        if (c.pin) return; g.moved = 1; clearTimeout(g.lp); closeTb();
+        const fl = $$('rmFloat'), G = camGeo();
+        if (t.parentNode !== fl) {   // سحب من الصف إلى فوق الفيلم
+          const bx = boxEl().getBoundingClientRect(), d = camDims(camMode(), { s: 1 }, G), [lx, ly] = toLocal(p.x - bx.left, p.y - bx.top);
+          c.f = 1; fl.appendChild(t); g.L0 = clamp(lx - d.w / 2, 0, G.W - d.w); g.T0 = clamp(ly - d.h / 2, 0, G.H - d.h); camPlace(t, c, camMode(), false); t.style.left = g.L0 + 'px'; t.style.top = g.T0 + 'px';
+          g.p0 = { x: p.x, y: p.y }; t.classList.add('drag'); return;
+        }
+        if (c.fold) { c.fold = ''; camPlace(t, c, camMode(), false); g.L0 = t.offsetLeft; g.T0 = t.offsetTop; }
+        t.classList.add('drag');
+      }
+      if (g.moved) {
+        const o = g.p0 || { x: p.x0, y: p.y0 }, [lx, ly] = toLocal(p.x - o.x, p.y - o.y), G = camGeo(), w = t.offsetWidth, h = t.offsetHeight;
+        t.style.transition = 'none'; t.style.left = clamp(g.L0 + lx, -w * 0.75, G.W - w * 0.25) + 'px'; t.style.top = clamp(g.T0 + ly, -h * 0.2, G.H - h * 0.8) + 'px';
+      }
+    });
+    const up = e => {
+      const p = g.ps[e.pointerId]; if (!p) return; delete g.ps[e.pointerId]; clearTimeout(g.lp); const c = st(), mm = camMode();
+      if (g.pinch) { if (!Object.keys(g.ps).length) { g.pinch = 0; t.classList.remove('drag'); camSave(); camPlace(t, c, mm, true); } return; }
+      t.classList.remove('drag');
+      if (g.moved) {
+        g.moved = 0; g.p0 = null; const G = camGeo(), w = t.offsetWidth, h = t.offsetHeight, L = t.offsetLeft, T = t.offsetTop;
+        if (L < -w * 0.35 || L + w > G.W + w * 0.35) { c.fold = L < G.W / 2 ? 'l' : 'r'; c.fy = clamp((T + h / 2) / G.H, 0.06, 0.92); camBuzz(); }
+        else {   // الالتصاق بأقرب نقطة من ثماني نقاط
+          c.fold = ''; const availW = G.W - 8 - G.R, availH = G.H - 16, fx = (L - 8) / Math.max(1, availW - w), fy = (T - 8) / Math.max(1, availH - h);
+          const sn = v => v < 0.25 ? 0 : v > 0.75 ? 1 : 0.5; let ax = sn(fx), ay = sn(fy); if (ax === 0.5 && ay === 0.5) { ax = fx < 0.5 ? 0 : 1; }
+          c.ax = ax; c.ay = ay; c.f = 1; camBuzz();
+        }
+        camSave(); camPlace(t, c, mm, true); RT.sigK = ''; return;
+      }
+      if (g.long) { g.long = 0; return; }
+      if (Date.now() - g.t0 > 450) return;
+      if (c.fold) { c.fold = ''; camSave(); camPlace(t, c, mm, true); RT.sigK = ''; return; }
+      const now = Date.now();
+      if (g.last && now - g.last < 300) { g.last = 0; clearTimeout(g.tt); closeTb(); c.s = (+c.s || 1) > 1.4 ? 1 : 1.9; c.f = 1; camSave(); camPlace(t, c, mm, true); RT.sigK = ''; camBuzz(); }
+      else { g.last = now; g.tt = setTimeout(() => { g.last = 0; camMenu(t, u); }, 300); }
+    };
+    t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up);
+  }
+  /* قائمة أدوات الكاميرا */
+  function closeTb() { clearTimeout(CAM.tbT); if (CAM.tb) { CAM.tb.remove(); CAM.tb = null; } }
+  function camMenu(t, u) {
+    closeTb(); const m = camMode(), c = camSt(m, u, +t.dataset.i || 0), me = u === meId(), par = t.parentNode; if (!par) return;
+    const tb = document.createElement('div'); tb.id = 'rmTb';
+    const sz = (k, lab) => `<button type="button" data-z="${k}" class="${(c.s === 'full' ? 'full' : (+c.s < 1.05 ? 1 : +c.s < 1.5 ? 1.25 : 1.9)) == k ? 'a' : ''}">${lab}</button>`;
+    tb.innerHTML = (me ? `<button type="button" data-a="flip" aria-label="قلب الكاميرا">${ic('flip', 18)}</button>` : `<button type="button" data-a="mute" class="${RT.mu[u] ? 'a' : ''}">${RT.mu[u] ? '🔇' : '🔊'}</button>`) + sz(1, 'ص') + sz(1.25, 'م') + sz(1.9, 'ك') + sz('full', 'ملء') + `<button type="button" data-a="pin" class="${c.pin ? 'a' : ''}">📌</button><button type="button" data-a="fold">⇥</button>`;
+    par.appendChild(tb); CAM.tb = tb;
+    const top = t.offsetTop + t.offsetHeight + 8, G = camGeo(); tb.style.top = (top + 44 > (par.id === 'rmFloat' ? G.H : 9999) ? Math.max(4, t.offsetTop - 46) : top) + 'px';
+    tb.style.left = clamp(t.offsetLeft + t.offsetWidth / 2 - 130, 4, Math.max(4, (par.clientWidth || G.W) - 264)) + 'px';
+    const arm = () => { clearTimeout(CAM.tbT); CAM.tbT = setTimeout(closeTb, 4000); }; arm();
+    tb.onclick = e => {
+      arm(); const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.z) { c.s = b.dataset.z === 'full' ? 'full' : +b.dataset.z; c.f = 1; if (c.s === 'full') { c.ax = 0; c.ay = 0; } }
+      else if (b.dataset.a === 'flip') { rtFlip(); closeTb(); return; }
+      else if (b.dataset.a === 'mute') { RT.mu[u] = !RT.mu[u]; const P = RT.peers[u]; if (P && P.au) P.au.muted = !!RT.mu[u]; }
+      else if (b.dataset.a === 'pin') c.pin = c.pin ? 0 : 1;
+      else if (b.dataset.a === 'fold') { c.f = 1; c.fold = t.offsetLeft < camGeo().W / 2 ? 'l' : 'r'; c.fy = clamp((t.offsetTop + t.offsetHeight / 2) / camGeo().H, 0.06, 0.92); }
+      camSave(); closeTb(); RT.sigK = ''; renderTiles(true);
+    };
+  }
+  async function rtFlip() {
+    if (!RT.c) return; RT.face = RT.face === 'user' ? 'environment' : 'user';
+    try { RT.vtrack && RT.vtrack.stop(); const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: RT.face, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } }); RT.vtrack = s.getVideoTracks()[0]; for (const u in RT.peers) { const sn = RT.peers[u].vs; if (sn) { try { sn.replaceTrack(RT.vtrack); } catch (e) { } } } }
+    catch (e) { toast('تعذّر قلب الكاميرا'); RT.face = 'user'; }
+    renderTiles(true);
+  }
+  const onRes = () => { if (!$$('cmPlayer')) { window.removeEventListener('resize', onRes); return; } setTimeout(() => renderTiles(true), 200); };
   /* ---------- أزرار الشريط + مزج الصوت ---------- */
   function dockClick(e) {
     const b = e.target.closest('[data-rm]'); if (!b) return; const a = b.dataset.rm;
@@ -319,7 +444,7 @@
     else if (a === 'play') { try { playing() ? PL.p.pauseVideo() : PL.p.playVideo(); } catch (x) { } }
     else if (a === 'mix') mixer();
     else if (a === 'chat') { const c = $$('rmChat'); if (c) { c.classList.toggle('hid'); if (!c.classList.contains('hid')) setTimeout(() => { const i = $$('cpIn'); i && i.focus(); }, 50); } }
-    else if (a === 'ls') window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box'));
+    else if (a === 'ls') { window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box')); setTimeout(() => renderTiles(true), 250); setTimeout(() => renderTiles(true), 800); }
     else if (a === 'exit') leave();
   }
   function mixer() {
@@ -344,7 +469,7 @@
     RT.on = false; clearInterval(RT.hb); clearInterval(RT.dk); RT.hb = RT.dk = 0;
     for (const u in RT.peers) closePeer(u); RT.peers = {}; RT.pres = {}; RT.lvl = {}; RT.sigK = '';
     try { RT.stream && RT.stream.getTracks().forEach(t => t.stop()); } catch (e) { } try { RT.vtrack && RT.vtrack.stop(); } catch (e) { } RT.stream = null; RT.vtrack = null; RT.c = false;
-    try { RT.ac && RT.ac.close(); } catch (e) { } RT.ac = null; const mx = $$('rmMix'); if (mx) mx.remove();
+    try { RT.ac && RT.ac.close(); } catch (e) { } RT.ac = null; const mx = $$('rmMix'); if (mx) mx.remove(); closeTb();
   }
   async function leave(silent) {
     const id = PL.id; const wasRtc = RT.on; stop(); const d = $$('cmPlayer'); if (d) d.remove(); document.body.classList.remove('cm-playing');

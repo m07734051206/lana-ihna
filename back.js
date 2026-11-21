@@ -56,6 +56,7 @@
     if (!top) return false;
     if (top.id === 'cmPlayer') {
       const mx = $$('rmMix'); if (mx) { mx.remove(); return true; }
+      const tb = $$('rmTb'); if (tb) { tb.remove(); return true; }
       const bx = top.querySelector('.cp-box');   // وضع التكبير: الرجوع يصغّر الشاشة فقط ولا يخرج من الفيلم
       if (bx && (bx.classList.contains('ls-on') || document.fullscreenElement)) { if (bx.classList.contains('ls-on') && window.fdLandscape) { try { window.fdLandscape(bx); } catch (e) { } } else { try { document.exitFullscreen(); } catch (e) { } } return true; }
       const b = $$('cpBack'); if (b) { b.click(); return true; }
