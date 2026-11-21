@@ -2384,3 +2384,11 @@ html.hascall body{padding-top:30px}
 .cp-box.ls-on ~ .rm-tiles{display:none}
 .rm-t video.ok ~ .rm-av{opacity:0;transition:opacity .25s;pointer-events:none}
 .rm-t .rm-av{transition:opacity .25s}
+
+/* إضاءة ثابتة للكاميرات: لا وميض عند التحدث ولا تعتيم عند الخمول */
+.rm-t,.rm-t.sp,.rm-t.idle,.rm-tiles .rm-t.sp,.rm-fl .rm-t.sp{border-color:rgba(255,255,255,.28)!important;opacity:1!important}
+.rm-t.sp{box-shadow:0 8px 24px rgba(0,0,0,.5)!important}.rm-tiles .rm-t.sp{box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18)!important}
+.rm-t .wv,.rm-t.sp .wv{display:none!important}.rm-t.wait{opacity:.65!important}
+/* نافذة المحادثة العائمة (فقاعة الأندرويد): محادثة فقط */
+html.hk-mini #nav,html.hk-mini .topbar,html.hk-mini #chBack,html.hk-mini .pc-head>button[data-go]{display:none!important}
+html.hk-mini body{padding-bottom:0!important}

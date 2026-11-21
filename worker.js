@@ -76,9 +76,10 @@ async function fcmSend(env, token, payload) {
   const res = await fetch(env.FCM_SEND_URL || ('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send'), {
     method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
     body: JSON.stringify({ message: (() => {
-      const data = { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title || ''), body: String(payload.body || ''), dt: String(payload.dt || ''), base: String(payload.base || ''), name: String(payload.name || '') };
+      const data = { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title || ''), body: String(payload.body || ''), dt: String(payload.dt || ''), base: String(payload.base || ''), name: String(payload.name || ''), from: String(payload.from || ''), tag: String(payload.tag || ''), channel: String(payload.channel || '') };
       if (payload.kind === 'callend') return { token, android: { priority: 'HIGH', ttl: '30s' }, data };
       if (payload.kind === 'call' && payload.native) return { token, android: { priority: 'HIGH', ttl: '35s' }, data };
+      if (payload.kind === 'msg' && payload.native && payload.bubble) return { token, android: { priority: 'HIGH', ttl: '86400s' }, data };   // رسالة بيانات فقط ليعرضها التطبيق مع الفقاعة
       return { token, notification: { title: payload.title, body: payload.body }, data, android: { priority: 'HIGH', ttl: payload.kind === 'call' ? '35s' : '86400s', notification: { channel_id: payload.channel || 'hekaya', tag: payload.tag || ('lana-' + payload.kind), sound: 'default', default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH' } } };
     })() })
   });
@@ -93,7 +94,7 @@ async function pushTo(env, uid, payload) {
     await Promise.all(rs.results.map(async r => {
       try {
         const sub = JSON.parse(r.v);
-        if (sub.fcm) { if (env.FCM_KEY) { const st = await fcmSend(env, sub.fcm, Object.assign({}, payload, { native: !!sub.cn, channel: (sub.ch && sub.ch[payload.kind]) || '' })); if (st === 404 || st === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run(); } return; }
+        if (sub.fcm) { if (env.FCM_KEY) { const st = await fcmSend(env, sub.fcm, Object.assign({}, payload, { native: !!sub.cn, bubble: !!sub.bb, channel: (sub.ch && sub.ch[payload.kind]) || '' })); if (st === 404 || st === 410) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.k).run(); } return; }
         if (payload.kind === 'callend') return;
         const body = await encryptPush(sub, text);
         const res = await fetch(sub.endpoint, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high', Authorization: await vapidAuth(sub.endpoint) }, body });
@@ -180,7 +181,7 @@ async function notify(env, uid, n, pushKind) {
     }
     await kvPut(env, k, l.slice(0, 100));
   } catch (e) { }
-  await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home', tag: n.tag || '' });
+  await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home', tag: n.tag || '', from: n.from || '' });
 }
 const TOUCH = { heart: ['💓', 'لمسك', 'touch'], kiss: ['😘', 'أرسل لك قبلة', 'touch'], miss: ['🥺', 'اشتاق لك', 'touch'], morning: ['☀️', 'يقول لك صباح الخير', 'touch'], think: ['💭', 'يفكر فيك الآن', 'ping'] };
 const miniProf = async (env, id, withPhoto, showBirth) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, status: p.status || '', age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { wloc: p.wloc || null } : {}), ...(showBirth ? { birth: a.birth || '' } : {}) }; };
@@ -584,7 +585,7 @@ export default {
         let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
         const uid = uidOf(request);
         if (typeof b.fcm === 'string' && b.fcm.length >= 40 && b.fcm.length <= 400 && /^[A-Za-z0-9_:\-.]+$/.test(b.fcm)) {
-          await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(b.fcm)).slice(0, 24), JSON.stringify({ fcm: b.fcm, cn: b.cn ? 1 : 0, ch: (b.ch && typeof b.ch === 'object') ? Object.fromEntries(['msg', 'ping', 'touch'].filter(k => typeof b.ch[k] === 'string' && /^[a-z0-9_]{3,40}$/.test(b.ch[k])).map(k => [k, b.ch[k]])) : {} }), Date.now()).run();
+          await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u').bind('sub_' + uid + '_' + (await sha256(b.fcm)).slice(0, 24), JSON.stringify({ fcm: b.fcm, cn: b.cn ? 1 : 0, bb: b.bb ? 1 : 0, ch: (b.ch && typeof b.ch === 'object') ? Object.fromEntries(['msg', 'ping', 'touch'].filter(k => typeof b.ch[k] === 'string' && /^[a-z0-9_]{3,40}$/.test(b.ch[k])).map(k => [k, b.ch[k]])) : {} }), Date.now()).run();
           return json({ ok: true });
         }
         if (b.off) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('sub_' + uid + '_' + (await sha256(String(b.off))).slice(0, 24)).run(); return json({ ok: true }); }

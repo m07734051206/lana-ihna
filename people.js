@@ -151,6 +151,8 @@
 
   /* ---------------- التطبيق: عامل الخدمة + إشعارات الدفع + التثبيت ---------------- */
   const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  const MINI = /HkMini/.test(navigator.userAgent || ''); if (MINI) document.documentElement.classList.add('hk-mini');
+  const BB = (() => { try { return window.HkCall && HkCall.bubble && HkCall.bubble() ? 1 : 0; } catch (e) { return 0; } })();
   let FCM_L = 0;
   const chId = (k, s) => 'h_' + k + '_' + s;
   const chMap = () => { const o = {}; for (const k in KINDS) o[k] = chId(k, NC.kinds[k].sound); return o; };
@@ -165,7 +167,7 @@
   async function fcmSync() {                      // بعد تغيير الصوت: أنشئ القناة وأخبر السيرفر
     try {
       const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications, t = lsGet('lana_fcm', ''); if (!PN || !t) return;
-      await ensureChannels(PN); await post('/api/push', { fcm: t, cn: CALLNAT, ch: chMap() });
+      await ensureChannels(PN); await post('/api/push', { fcm: t, cn: CALLNAT, bb: BB, ch: chMap() });
     } catch (e) { }
   }
   async function fcmInit() {
@@ -177,7 +179,7 @@
       await ensureChannels(PN);
       if (!FCM_L) {
         FCM_L = 1;
-        PN.addListener('registration', async t => { lsSet('lana_fcm', t.value); const { ok } = await post('/api/push', { fcm: t.value, cn: CALLNAT, ch: chMap() }); lsSet('lana_pushed', !!ok); if (curV() === 'profile') paintProfile(); });
+        PN.addListener('registration', async t => { lsSet('lana_fcm', t.value); const { ok } = await post('/api/push', { fcm: t.value, cn: CALLNAT, bb: BB, ch: chMap() }); lsSet('lana_pushed', !!ok); if (curV() === 'profile') paintProfile(); });
         PN.addListener('registrationError', () => lsSet('lana_pushed', false));
         PN.addListener('pushNotificationActionPerformed', a => { const d = a && a.notification && a.notification.data; if (d && d.go) setTimeout(() => window.go(d.go), 150); });
       }
@@ -749,6 +751,7 @@
     return Notification.permission === 'granted';
   }
   async function ensureNotif() {
+    if (MINI) return;
     if (!isIn() || !P.me || !P.me.done || $$('pfSetup')) return;
     if (await notifGranted()) { const g = $$('ntGate'); if (g) { g.remove(); document.body.classList.remove('pfopen'); } if (!lsGet('lana_pushed', false)) pushSub(); return; }
     let g = $$('ntGate');
@@ -764,7 +767,7 @@
   function afterEnter() {
     paintMe(); paintGreeting(); loadPeople(); loop();
     const hm = /go=([a-z]+)/.exec(location.hash); if (hm) { try { history.replaceState(null, '', location.pathname); } catch (e) { } setTimeout(() => window.go(hm[1]), 50); }
-    if (NATIVE) setTimeout(fcmInit, 1500);
+    if (MINI) { } else if (NATIVE) setTimeout(fcmInit, 1500);
     else if ('Notification' in window && Notification.permission === 'granted') setTimeout(pushSub, 1500);
     if (P.me && !P.me.done) setup(); else setTimeout(ensureNotif, 800);
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
