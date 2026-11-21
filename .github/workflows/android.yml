@@ -1165,13 +1165,14 @@ jobs:
             synchronized void finish(String why, boolean tell) {
               if (ended) return;
               ended = true; stop = true;
-              if (tell && id != null) {
-                flushIce();
-                try { http("POST", "/api/call/end", new JSONObject().put("id", id).put("why", connected ? "hang" : (out ? ("miss".equals(why) ? "miss" : "cancel") : "decline"))); } catch (Throwable e) { }
-              }
+              final boolean wasConn = connected;
               if (connected) beep(ToneGenerator.TONE_PROP_BEEP2);
               String t = "fail".equals(why) ? "فشل الاتصال" : "lost".equals(why) ? "انقطع الاتصال" : "miss".equals(why) ? (out ? "لم يرد" : "اتصال فائت") : "decline".equals(why) ? (out ? "تم رفض المكالمة" : "انتهت المكالمة") : "cancel".equals(why) ? (out ? "لم يرد" : "انتهت المكالمة") : "انتهت المكالمة";
-              set("ended", t);
+              set("ended", t);   // تُغلق الشاشة فوراً، ثم يُبلَّغ الخادم دون أن تنتظر الشبكة
+              if (tell && id != null) {
+                flushIce();
+                try { http("POST", "/api/call/end", new JSONObject().put("id", id).put("why", wasConn ? "hang" : (out ? ("miss".equals(why) ? "miss" : "cancel") : "decline"))); } catch (Throwable e) { }
+              }
             }
 
             /** من الواجهة (ينفَّذ في خيط جانبي لأن فيه شبكة) */
@@ -1502,7 +1503,7 @@ jobs:
             private CallEngine.Listener lis;
             private PowerManager.WakeLock prox;
             private GestureDetector gd;
-            private int wait = 0;
+            private int wait = 0; private boolean endSched = false;
             private boolean bound = false, rvInit = false, resumeCam = false, pip = false, swapped = false, boundSw = false, chromeOn = true, flashOn = false;
             private float d;
             private boolean hideSched = false;
@@ -1771,7 +1772,8 @@ jobs:
 
             private void bind() {
               final CallEngine e = CallEngine.cur;
-              if (e == null) { if (++wait > 16) finish(); else h.postDelayed(new Runnable() { public void run() { bind(); } }, 250); return; }
+              if (e == null) { if (++wait > 6) finish(); else h.postDelayed(new Runnable() { public void run() { bind(); } }, 250); return; }
+              if (e.ended) { render(e); if (e.egl == null) return; }
               if (e.egl == null) { h.postDelayed(new Runnable() { public void run() { bind(); } }, 200); return; }
               if (bound) return; bound = true;
               try {
@@ -1799,6 +1801,7 @@ jobs:
                   int q = e.quality, col = q >= 3 ? 0xFF3DDC84 : q == 2 ? 0xFFFFC53D : 0xFFFF5D62;
                   for (int i = 0; i < qbars.getChildCount(); i++) { GradientDrawable g = new GradientDrawable(); g.setCornerRadius(2 * d); g.setColor(i < q ? col : 0x55FFFFFF); qbars.getChildAt(i).setBackground(g); }
                 } catch (Throwable t) { }
+                try { if (CallEngine.cur != e || e.ended) render(e); } catch (Throwable t) { }
                 h.postDelayed(this, 500);
               } });
               h.post(new Runnable() { public void run() {
@@ -1909,9 +1912,9 @@ jobs:
 
             private void render(CallEngine e) {
               video(e);
-              if (e.state.equals("ended")) {
-                st.setText(e.text); vnm.setText(e.text); chrome(true);
-                h.postDelayed(new Runnable() { public void run() { finish(); } }, 1400);
+              if (e.state.equals("ended") || e.ended) {
+                st.setText(e.text == null || e.text.isEmpty() ? "انتهت المكالمة" : e.text); vnm.setText(st.getText()); chrome(true);
+                if (!endSched) { endSched = true; h.postDelayed(new Runnable() { public void run() { finish(); } }, 1400); }
               } else if (!e.state.equals("active")) st.setText(e.text);
             }
 
