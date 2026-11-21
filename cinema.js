@@ -312,7 +312,7 @@
   }
   /* ---------- بلاطات الكاميرا: عائمة، تُسحب وتلتصق وتُكبَّر وتُطوى ---------- */
   const CAMK = 'lana_cmcam_v2';
-  const CAM = { st: (() => { try { return JSON.parse(localStorage.getItem(CAMK) || 'null') || { p: {}, l: {} }; } catch (e) { return { p: {}, l: {} }; } })(), tb: null, tbT: 0, mode: '', W: 0, H: 0 };
+  const CAM = { st: (() => { try { return JSON.parse(localStorage.getItem(CAMK) || 'null') || { p: {}, l: {} }; } catch (e) { return { p: {}, l: {} }; } })(), tb: null, tbT: 0, big: {}, mode: '', W: 0, H: 0 };
   const camSave = () => { try { localStorage.setItem(CAMK, JSON.stringify(CAM.st)); } catch (e) { } };
   const boxEl = () => document.querySelector('#cmPlayer .cp-box');
   const camMode = () => { const b = boxEl(); return b && b.classList.contains('ls-on') ? 'l' : 'p'; };
@@ -357,11 +357,12 @@
       const c = camSt(m, x.u, i), t = document.createElement('div'); t.dataset.u = x.u; t.dataset.i = i;
       t.className = 'rm-t' + (x.you ? ' me' : '') + (x.ok === false ? ' wait' : '') + (c.pin ? ' pin' : '') + (x.you && RT.face === 'environment' ? ' back' : '');
       t.innerHTML = `<div class="rm-av">${(window.people && people.avatar) ? people.avatar(x.u, 'fs-av') : ''}</div><span class="n"><span class="wv"><i></i><i></i><i></i></span>${x.you ? 'أنت' : esc((PL.names[x.u] || {}).name || '؟')}</span>` + (x.m ? '' : `<i class="mo">${ic('moff', 13)}</i>`) + (RT.mu[x.u] ? `<i class="mu">🔇</i>` : '');
-      const floating = m === 'l' || c.f || c.fold; (floating ? fl : row || fl).appendChild(t);
+      const floating = m === 'l'; (floating ? fl : row || fl).appendChild(t); if (!floating) t.classList.toggle('big', !!CAM.big[x.u]);
       if (floating) camPlace(t, c, m, false);
       const v = vidFor(x.u, x.st); if (v) { t.insertBefore(v, t.firstChild); try { const pr = v.play(); pr && pr.catch && pr.catch(() => { }); } catch (e) { } }
-      camBind(t, x.u, m);
+      if (floating) camBind(t, x.u, m); else t.onclick = () => { CAM.big[x.u] = !CAM.big[x.u]; camBuzz(); RT.sigK = ''; renderTiles(true); };
     });
+    if (row) row.dataset.n = list.length;
   }
   /* تحويل إزاحة الإصبع إلى إحداثيات الصندوق (في حال كان مُدوَّراً) */
   function toLocal(dx, dy) {
