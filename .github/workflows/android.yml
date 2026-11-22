@@ -56,7 +56,7 @@ jobs:
           cat > www/index.html <<'HTML'
           <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
           <body style="margin:0;background:#09050e;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100vh;text-align:center">
-          <div><div style="font-size:54px">💞</div><h2>حكاية اثنين</h2><p>تأكد من الإنترنت ثم أعد فتح التطبيق</p></div>
+          <div><div style="font-size:54px">💞</div><h2>قمران</h2><p>تأكد من الإنترنت ثم أعد فتح التطبيق</p></div>
           HTML
           npx cap add android
 
@@ -258,7 +258,7 @@ jobs:
             private void show(Map<String, String> d) {
               final String id = d.get("call"), dt = d.get("dt"), base = d.get("base");
               if (id == null || id.isEmpty()) return;
-              String nm = d.get("name"); if (nm == null || nm.isEmpty()) nm = d.get("title"); if (nm == null || nm.isEmpty()) nm = "حكاية اثنين";
+              String nm = d.get("name"); if (nm == null || nm.isEmpty()) nm = d.get("title"); if (nm == null || nm.isEmpty()) nm = "قمران";
               final String name = nm;
               vidNow = "1".equals(d.get("vid"));
               final Uri snd = Uri.parse("android.resource://" + getPackageName() + "/raw/call_ring");
@@ -415,7 +415,7 @@ jobs:
               getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
               id = getIntent().getStringExtra("id"); dt = getIntent().getStringExtra("dt"); base = getIntent().getStringExtra("base");
               vid = getIntent().getBooleanExtra("vid", false);
-              name = getIntent().getStringExtra("name"); if (name == null || name.isEmpty()) name = "حكاية اثنين";
+              name = getIntent().getStringExtra("name"); if (name == null || name.isEmpty()) name = "قمران";
               final float d = getResources().getDisplayMetrics().density;
 
               FrameLayout root = new FrameLayout(this);
@@ -425,7 +425,7 @@ jobs:
               col.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
               col.setPadding((int) (24 * d), (int) (64 * d), (int) (24 * d), (int) (48 * d));
 
-              TextView chip = label(vid ? "🎥  مكالمة فيديو واردة  ·  حكاية اثنين" : "💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFE9DDFB, 13);
+              TextView chip = label(vid ? "🎥  مكالمة فيديو واردة  ·  قمران" : "💞  مكالمة صوتية  ·  قمران", 0xFFE9DDFB, 13);
               GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x24FFFFFF); chip.setBackground(cg);
               chip.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
               col.addView(chip, new LinearLayout.LayoutParams(-2, -2));
@@ -551,7 +551,7 @@ jobs:
                   sp.edit().putInt("ovn", sp.getInt("ovn", 0) + 1).apply();
                   new android.app.AlertDialog.Builder(this)
                     .setTitle("ظهور المكالمة فوق الشاشة")
-                    .setMessage("لتظهر المكالمة الواردة على كامل الشاشة (حتى والهاتف مفتوح وفي أي تطبيق) فعّل «الظهور فوق التطبيقات الأخرى» لحكاية اثنين.")
+                    .setMessage("لتظهر المكالمة الواردة على كامل الشاشة (حتى والهاتف مفتوح وفي أي تطبيق) فعّل «الظهور فوق التطبيقات الأخرى» لقمران.")
                     .setPositiveButton("تفعيل", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) { try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (Throwable t) { } } })
                     .setNegativeButton("لاحقاً", null).show();
                   return;
@@ -1552,12 +1552,12 @@ jobs:
               // الهوية
               LinearLayout mid = new LinearLayout(this); mid.setOrientation(LinearLayout.VERTICAL); mid.setGravity(Gravity.CENTER_HORIZONTAL);
               FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP); mp.topMargin = dp(78);
-              chip = label("💞  مكالمة صوتية  ·  حكاية اثنين", 0xFFEADFFB, 12);
+              chip = label("💞  مكالمة صوتية  ·  قمران", 0xFFEADFFB, 12);
               GradientDrawable cg = new GradientDrawable(); cg.setCornerRadius(60 * d); cg.setColor(0x26FFFFFF); cg.setStroke(dp(1), 0x33FFFFFF); chip.setBackground(cg);
               chip.setPadding(dp(16), dp(7), dp(16), dp(7));
               mid.addView(chip, new LinearLayout.LayoutParams(-2, -2));
               CallEngine ce = CallEngine.cur;
-              String n0 = ce != null && ce.name != null && !ce.name.isEmpty() && !ce.name.equals("—") ? ce.name : "حكاية اثنين";
+              String n0 = ce != null && ce.name != null && !ce.name.isEmpty() && !ce.name.equals("—") ? ce.name : "قمران";
               int ps = dp(168), hs = dp(250);
               pw = new FrameLayout(this);
               halo1 = ring(0xFFB88CFF); halo2 = ring(0xFFF6CD62); speakRing = ring(0xFF3DDC84);
@@ -1862,7 +1862,7 @@ jobs:
                 flashB.setBackground(oval(flashOn ? 0xFFFFD34D : 0xCC000000, 0x55FFFFFF, dp(1))); flashIc.color(flashOn ? 0xFF3A2A00 : Color.WHITE);
                 flashV.setVisibility(flashOn && e.camOn && e.front && !pip ? View.VISIBLE : View.GONE);
                 if (!e.camOn && flashOn) setFlash(false);
-                chip.setText((remote || e.camOn) ? "🎥  مكالمة فيديو  ·  حكاية اثنين" : "💞  مكالمة صوتية  ·  حكاية اثنين");
+                chip.setText((remote || e.camOn) ? "🎥  مكالمة فيديو  ·  قمران" : "💞  مكالمة صوتية  ·  قمران");
                 int pv = pip ? View.GONE : View.VISIBLE; panel.setVisibility(pv); endB.setVisibility(pv); grip.setVisibility(pv);
                 prox(e);
                 if (!inVideo() || pip) { h.removeCallbacks(hideChrome); hideSched = false; chromeOn = false; chrome(true); } else if (chromeOn && !hideSched) { hideSched = true; h.postDelayed(hideChrome, 4000); }
@@ -1990,7 +1990,7 @@ jobs:
               try {
                 if (fg(c)) return false;
                 String title = d.get("title"), body = d.get("body"), tag = d.get("tag"), ch = d.get("channel"), go = d.get("go");
-                if (title == null || title.isEmpty()) title = "حكاية اثنين";
+                if (title == null || title.isEmpty()) title = "قمران";
                 if (body == null) body = "";
                 if (ch == null || ch.isEmpty()) ch = "hekaya";
                 if (go == null || go.isEmpty()) go = "home";
@@ -2037,10 +2037,10 @@ jobs:
           import android.view.View;
           import android.view.ViewGroup;
           import android.view.WindowManager;
-          import android.webkit.CookieManager;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
+          
+          
+          
+          
           import android.widget.FrameLayout;
           import android.widget.LinearLayout;
           import android.widget.TextView;
@@ -2054,7 +2054,6 @@ jobs:
             private LinearLayout mini;
             private TextView letter, badge, tm, chip;
             private WindowManager.LayoutParams bp, xp, mp, cp;
-            private WebView web;
             private String name = "", go = "home", body = "";
             private int unread = 0, sw = 0, sh = 0, size = 0;
             private boolean chatOn = false, callOn = false, callDismissed = false, ticking = false, added = false, xAdded = false, chipAdded = false, miniOn = false;
@@ -2246,50 +2245,133 @@ jobs:
               try { startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("go", go).putExtra("kind", "msg").putExtra("google.message_id", "hk" + System.currentTimeMillis())); } catch (Throwable t) { }
             }
 
+            private LinearLayout list; private android.widget.ScrollView sc; private android.widget.EditText inp; private String lastSig = ""; private boolean polling = false;
+
             private void openMini() {
               try {
                 SharedPreferences sp = getSharedPreferences("hk_auth", Context.MODE_PRIVATE);
-                String base = sp.getString("b", "");
-                if (base == null || !base.startsWith("https://")) { openApp(); return; }
+                String base = sp.getString("b", ""), tok = sp.getString("t", "");
+                if (base == null || !base.startsWith("https://") || tok == null || tok.length() != 64 || !"pchat".equals(go.equals("home") ? "pchat" : go)) { openApp(); return; }
                 hideChip(); unread = 0; refresh();
-                final int w = Math.min(sw - dp(20), dp(400)), hh = Math.max(dp(340), Math.round(sh * 0.47f));
+                final int w = Math.min(sw - dp(20), dp(400)), hh = Math.max(dp(360), Math.round(sh * 0.52f));
                 mini = new LinearLayout(this) {
                   @Override public boolean dispatchKeyEvent(KeyEvent ev) { if (ev.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (ev.getAction() == KeyEvent.ACTION_UP) closeMini(); return true; } return super.dispatchKeyEvent(ev); }
                 };
+                mini.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
                 mini.setOrientation(LinearLayout.VERTICAL);
                 GradientDrawable g = new GradientDrawable(); g.setColor(0xFF0A0618); g.setCornerRadius(dp(24)); g.setStroke(dp(1), 0x55FFFFFF); mini.setBackground(g); mini.setClipToOutline(true);
                 LinearLayout hd = new LinearLayout(this); hd.setOrientation(LinearLayout.HORIZONTAL); hd.setGravity(Gravity.CENTER_VERTICAL); hd.setBackgroundColor(0xFF24104D); hd.setPadding(dp(14), 0, dp(6), 0);
                 TextView ttl = mk(name == null || name.isEmpty() ? "المحادثة" : name, 15, Color.WHITE); ttl.setTypeface(Typeface.DEFAULT_BOLD); ttl.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
                 hd.addView(ttl, new LinearLayout.LayoutParams(0, dp(46), 1f));
-                hd.addView(btn("↗", new Runnable() { public void run() { closeMini(); openApp(); } }), new LinearLayout.LayoutParams(dp(42), dp(46)));
+                hd.addView(btn("⤢", new Runnable() { public void run() { closeMini(); openApp(); } }), new LinearLayout.LayoutParams(dp(42), dp(46)));
                 hd.addView(btn("—", new Runnable() { public void run() { closeMini(); } }), new LinearLayout.LayoutParams(dp(42), dp(46)));
                 hd.addView(btn("✕", new Runnable() { public void run() { dismiss(); } }), new LinearLayout.LayoutParams(dp(42), dp(46)));
                 mini.addView(hd, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
-                web = new WebView(this);
-                WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true);
-                s.setUserAgentString(s.getUserAgentString() + " HkMini/1");
-                web.setBackgroundColor(0xFF0A0618); web.setWebViewClient(new WebViewClient());
-                try { CookieManager.getInstance().setAcceptCookie(true); } catch (Throwable t) { }
-                mini.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                sc = new android.widget.ScrollView(this); sc.setFillViewport(true);
+                list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); list.setPadding(dp(10), dp(8), dp(10), dp(8));
+                sc.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                mini.addView(sc, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                android.widget.HorizontalScrollView qs = new android.widget.HorizontalScrollView(this); qs.setHorizontalScrollBarEnabled(false);
+                LinearLayout ql = new LinearLayout(this); ql.setOrientation(LinearLayout.HORIZONTAL); ql.setPadding(dp(8), dp(4), dp(8), dp(4));
+                String[] qr = {"❤️", "تمام 👍", "أنا بالطريق", "شوي وأرد عليك", "😂", "أحبك"};
+                for (final String q : qr) {
+                  TextView c = mk(q, 13, Color.WHITE); GradientDrawable cg = new GradientDrawable(); cg.setColor(0x33FFFFFF); cg.setCornerRadius(dp(16)); c.setBackground(cg); c.setPadding(dp(12), dp(6), dp(12), dp(6));
+                  c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { sendMini(q); } });
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); lp.setMarginEnd(dp(6)); ql.addView(c, lp);
+                }
+                qs.addView(ql); mini.addView(qs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(8), dp(4), dp(8), dp(8));
+                inp = new android.widget.EditText(this); inp.setHint("اكتب رسالة…"); inp.setHintTextColor(0x88FFFFFF); inp.setTextColor(Color.WHITE); inp.setTextSize(14); inp.setMaxLines(3);
+                GradientDrawable ig = new GradientDrawable(); ig.setColor(0x22FFFFFF); ig.setCornerRadius(dp(20)); inp.setBackground(ig); inp.setPadding(dp(14), dp(8), dp(14), dp(8));
+                bar.addView(inp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView snd = mk("➤", 18, Color.WHITE); GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFE07BB0, 0xFF7B4BD0}); sg.setShape(GradientDrawable.OVAL); snd.setBackground(sg); snd.setRotation(180);
+                snd.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { String t = inp.getText().toString().trim(); if (!t.isEmpty()) { inp.setText(""); sendMini(t); } } });
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(42), dp(42)); slp.setMarginStart(dp(8)); bar.addView(snd, slp);
+                mini.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 mp = new WindowManager.LayoutParams(w, hh, type(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
                 mp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; mp.y = dp(56); mp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
-                wm.addView(mini, mp); miniOn = true;
-                web.loadUrl(base + "/#go=" + (go.equals("home") ? "pchat" : go));
+                wm.addView(mini, mp); miniOn = true; lastSig = "";
+                String cached = sp.getString("mini_cache", ""); if (!cached.isEmpty()) { try { render(new org.json.JSONObject(cached)); } catch (Throwable t) { } }
+                startPoll();
               } catch (Throwable t) { miniOn = false; openApp(); }
+            }
+
+            private String http(String method, String path, String json) throws Exception {
+              SharedPreferences sp = getSharedPreferences("hk_auth", Context.MODE_PRIVATE);
+              java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(sp.getString("b", "") + path).openConnection();
+              c.setRequestMethod(method); c.setConnectTimeout(8000); c.setReadTimeout(8000);
+              c.setRequestProperty("Authorization", "Bearer " + sp.getString("t", ""));
+              if (json != null) { c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.getOutputStream().write(json.getBytes("UTF-8")); }
+              int code = c.getResponseCode();
+              if (code == 401 || code == 403) throw new SecurityException("auth");
+              java.io.InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+              java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n; while (in != null && (n = in.read(buf)) > 0) bo.write(buf, 0, n);
+              return bo.toString("UTF-8");
+            }
+
+            private void startPoll() {
+              if (polling) return; polling = true;
+              new Thread(new Runnable() { public void run() {
+                while (miniOn) {
+                  try {
+                    final String r = http("GET", "/api/msgs?limit=20", null);
+                    final org.json.JSONObject o = new org.json.JSONObject(r);
+                    org.json.JSONArray ia = o.getJSONArray("items");
+                    for (int k = 0; k < ia.length(); k++) { org.json.JSONObject m = ia.getJSONObject(k); if (m.has("img")) m.put("img", 1); }
+                    getSharedPreferences("hk_auth", Context.MODE_PRIVATE).edit().putString("mini_cache", o.toString()).apply();
+                    h.post(new Runnable() { public void run() { try { if (miniOn) render(o); } catch (Throwable t) { } } });
+                  } catch (SecurityException se) { h.post(new Runnable() { public void run() { closeMini(); openApp(); } }); break; }
+                  catch (Throwable t) { }
+                  try { Thread.sleep(3500); } catch (Throwable t) { }
+                }
+                polling = false;
+              } }).start();
+            }
+
+            private void render(org.json.JSONObject o) throws Exception {
+              org.json.JSONArray it = o.getJSONArray("items"); String me = o.optString("me");
+              StringBuilder sg = new StringBuilder(); sg.append(it.length());
+              if (it.length() > 0) sg.append(it.getJSONObject(it.length() - 1).optString("id"));
+              if (sg.toString().equals(lastSig)) return; lastSig = sg.toString();
+              list.removeAllViews();
+              int from = Math.max(0, it.length() - 20);
+              for (int i = from; i < it.length(); i++) {
+                org.json.JSONObject m = it.getJSONObject(i); if (m.optInt("del", 0) == 1) continue;
+                boolean mine = me.equals(m.optString("from"));
+                String t = m.optString("text", ""); if (t.isEmpty()) t = m.has("aud") ? "🎤 رسالة صوتية" : m.has("img") ? "📷 صورة" : "";
+                if (t.isEmpty()) continue;
+                TextView b = mk(t, 14, Color.WHITE); b.setGravity(Gravity.START);
+                GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(dp(16));
+                if (mine) bg.setColors(new int[]{0xFF8E52D6, 0xFF6A3FC0}); else bg.setColor(0xFF241743);
+                b.setBackground(bg); b.setPadding(dp(12), dp(7), dp(12), dp(7)); b.setMaxWidth(dp(270));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.gravity = mine ? Gravity.START : Gravity.END; lp.topMargin = dp(4); list.addView(b, lp);
+              }
+              sc.post(new Runnable() { public void run() { sc.fullScroll(View.FOCUS_DOWN); } });
+            }
+
+            private void sendMini(final String t) {
+              try {
+                final TextView tmp = mk(t, 14, 0xAAFFFFFF); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); lp.gravity = Gravity.START; lp.topMargin = dp(4);
+                GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(dp(16)); bg.setColor(0x886A3FC0); tmp.setBackground(bg); tmp.setPadding(dp(12), dp(7), dp(12), dp(7)); list.addView(tmp, lp);
+                sc.post(new Runnable() { public void run() { sc.fullScroll(View.FOCUS_DOWN); } });
+                new Thread(new Runnable() { public void run() {
+                  try { http("POST", "/api/msg", new org.json.JSONObject().put("text", t).toString()); lastSig = ""; } catch (Throwable e) { h.post(new Runnable() { public void run() { try { tmp.setText("⚠️ " + t); } catch (Throwable x) { } } }); }
+                } }).start();
+              } catch (Throwable e) { }
             }
 
             private TextView btn(String t, final Runnable r) { TextView v = mk(t, 18, Color.WHITE); v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { r.run(); } }); return v; }
 
             private void closeMini() {
               try { if (miniOn) { miniOn = false; wm.removeView(mini); } } catch (Throwable t) { }
-              try { if (web != null) { web.stopLoading(); web.destroy(); web = null; } } catch (Throwable t) { }
             }
 
             @Override public void onDestroy() { try { h.removeCallbacks(tick); closeMini(); removeAll(); } catch (Throwable t) { } super.onDestroy(); }
           }
           JAVA
           sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <application#' $M
-          sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n        <activity android:name=".InCallActivity" android:exported="false" android:label="مكالمة حكاية اثنين" android:launchMode="singleTask" android:taskAffinity="app.hekaya.two.call" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
+          sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n        <activity android:name=".InCallActivity" android:exported="false" android:label="مكالمة قمران" android:launchMode="singleTask" android:taskAffinity="app.hekaya.two.call" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
           sed -i 's#</application>#    <service android:name=".BubbleService" android:exported="false" />\n    </application>#' $M
           # محرك الصوت الأصلي (WebRTC): نختار نسخة موجودة فعلاً في Maven
           META=$(curl -fsS https://repo1.maven.org/maven2/io/getstream/stream-webrtc-android/maven-metadata.xml || true)
@@ -2404,7 +2486,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "apk-${APK_NAME}-${{ github.run_number }}" "hekaya-two-${APK_NAME}.apk" --title "حكاية اثنين — ${APK_NAME}" --notes "بصمة التوقيع: ${FP}" || true
+          gh release create "apk-${APK_NAME}-${{ github.run_number }}" "hekaya-two-${APK_NAME}.apk" --title "قمران — ${APK_NAME}" --notes "بصمة التوقيع: ${FP}" || true
 
       - name: Tell the app server a new APK exists
         env:
