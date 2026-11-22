@@ -12,7 +12,7 @@
   const NAMES = { f: ['نور', 'سارة', 'لمى', 'ريم', 'هدى', 'رغد'], m: ['سامر', 'علي', 'حيدر', 'زيد', 'يوسف', 'كرار'] };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const me = () => { try { return people.me() || {}; } catch (e) { return {}; } };
-  const legacy = () => { const i = me().id; return i === 'm1' || i === 'g1'; };
+  const legacy = () => false;
   const get = () => store.get('botcfg', null);
   const botOn = () => !legacy();
   const name = () => legacy() ? 'مصطفى' : ((get() || {}).name || 'رفيقي');
@@ -80,18 +80,18 @@
     };
   }
   function card() {
-    const on = botOn(), c = get(), n = name(), a = av();
-    const sub = legacy() ? 'اضغط للدردشة' : c ? (c.gender === 'f' ? 'رفيقتك' : 'رفيقك') + ' الذكي · اضغط للتخصيص' : 'اضغط لتجهيز رفيقك الذكي';
-    return `<button type="button" class="fr-row ib-row bot-card" data-bot="1"><span class="fr-avw bc-av">${a ? `<img src="${esc(a)}" alt="">` : '<span class="bc-q">🤖</span>'}</span><span class="fr-t"><b>${esc(n)} <i class="bc-tag">✨ ذكي · مثبّت</i></b><small>${esc(sub)}</small></span><span class="fr-m">📌</span></button>`;
+    const c = get(), n = name(), a = av();
+    const sub = c ? (c.gender === 'f' ? 'رفيقتك' : 'رفيقك') + ' الذكي · اضغط للدردشة' : 'اضغط لتجهيز رفيقك الذكي ✨';
+    return `<div role="button" tabindex="0" class="fr-row ib-row bot-card" data-bot="1"><span class="fr-avw bc-av">${a ? `<img src="${esc(a)}" alt="">` : '<span class="bc-q">🤖</span>'}</span><span class="fr-t"><b>${esc(n)}</b><small>${esc(sub)}</small></span><button type="button" class="bc-edit" data-botedit="1" aria-label="تعديل الرفيق">✏️</button></div>`;
   }
-  function tap() { if (legacy()) { go('chat'); return; } setup(!get()); }
+  function tap(edit) { if (edit || !get()) setup(!get()); else go('chat'); }
   function onOpen() { applyUI(); if (botOn() && !get()) setup(true); }
   window.bot = { card, tap, system, greeting, sugs, name, av, botOn, applyUI, onOpen, setup, legacy };
 
   /* ===== «ما الجديد؟» ===== */
   (function () {
-    const VER = '1.0.23', K = 'qamran_seen';
-    const ITEMS = ['🌙 اسم جديد وأيقونة جديدة: «قمران»', '🤖 رفيقك الذكي صار مثبّتاً في صفحة الرسائل وتقدر تخصّصه (صورة، اسم، جنس، شخصية)', '📷 ارفع صورتك الخاصة للرفيق أو اختر من الصور الجاهزة'];
+    const VER = '1.0.24', K = 'qamran_seen';
+    const ITEMS = ['➕ زر مرفقات واحد: المعرض (صور وفيديو) · الكاميرا · ملصقات · بصمة صوتية', '🎟 24 ملصقاً متحركاً «لنا ❤️» + إرسال الفيديو', '🎙 اضغط مطولاً على المايك للتسجيل، أفلت للإرسال، اسحب للإلغاء', '💬 فقاعة بنمط ماسنجر: كل محادثاتك وأصدقاؤك بصورهم، وترد من أي مكان', '🤖 الرفيق صار فارغاً حتى تجهّزه أنت، وفيه زر تعديل ✏️'];
     const seen = () => { try { return localStorage.getItem(K); } catch (e) { return VER; } };
     function show() {
       if (seen() === VER || document.getElementById('wnBox') || !document.body.classList.contains('in')) return;

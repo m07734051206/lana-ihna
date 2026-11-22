@@ -131,7 +131,7 @@
     const box = $$('frBody'); let h = '';
     if (F.tab === 'chats') {
       const rows = F.friends.slice().sort((a, b) => ((F.chats[b.id] || {}).t || 0) - ((F.chats[a.id] || {}).t || 0));
-      h = rows.map(f => { const c = F.chats[f.id], u = F.mu[f.id] || 0; const pv = c ? (c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : '')) : 'ابدأ المحادثة'; return `<button type="button" class="fr-row" data-chat="${f.id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>${c && c.from !== f.id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${c ? ago(c.t) : ''}${u ? '<i class="fr-u txt">رسائل جديدة</i>' : ''}</span></button>`; }).join('');
+      h = rows.map(f => { const c = F.chats[f.id], u = F.mu[f.id] || 0; const pv = c ? (c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.vid ? '🎥 فيديو' : c.st ? '🎟 ملصق' : c.img ? '📷 صورة' : '')) : 'ابدأ المحادثة'; return `<button type="button" class="fr-row" data-chat="${f.id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>${c && c.from !== f.id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${c ? ago(c.t) : ''}${u ? '<i class="fr-u txt">رسائل جديدة</i>' : ''}</span></button>`; }).join('');
       if (!rows.length) h = emptyBox('💬', 'لا توجد محادثات بعد', 'أضف صديقاً من تبويب «بحث» وبعد قبوله تبدأ الدردشة.');
     } else if (F.tab === 'list') {
       h = ptCard() + (F.friends.length ? '' : emptyBox('👥', 'لا يوجد أصدقاء بعد', 'ابحث عن صديقك باسم المستخدم من تبويب «بحث».')) + F.friends.map(f => `<div class="fr-row fr-simple" data-prof="${f.id}" role="button" tabindex="0"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b></span><button type="button" class="ico fr-3d" data-pmenu="${f.id}" aria-label="خيارات">⋮</button></div>`).join('') + '<div id="frSpaces"></div>';
@@ -328,7 +328,7 @@
     const sct = document.createElement('section'); sct.className = 'view'; sct.id = 'v-inbox';
     sct.innerHTML = '<div class="page-head"><div><h2 class="gold">الرسائل 💬</h2><p id="ibSub"></p></div><button type="button" class="btn ghost sm" data-go="friends"><svg class="i"><use href="#i-users"/></svg>رسالة جديدة</button></div><div class="stack"><div class="ib-list" id="ibList"></div></div>';
     base.parentNode.insertBefore(sct, base.nextSibling);
-    sct.addEventListener('click', e => { if (e.target.closest('[data-bot]')) { bot.tap(); return; } const b = e.target.closest('[data-chat]'); if (b) openChat(b.dataset.chat); });
+    sct.addEventListener('click', e => { if (e.target.closest('[data-bot]')) { bot.tap(!!e.target.closest('[data-botedit]')); return; } const b = e.target.closest('[data-chat]'); if (b) openChat(b.dataset.chat); });
   })();
   function inboxUser(id) { return F.friends.find(x => x.id === id) || (F.pt.partner && F.pt.partner.id === id ? F.pt.partner : null) || Object.assign({ id }, (people().prof && people().prof(id)) || {}); }
   function paintInbox() {
@@ -336,7 +336,7 @@
     const ids = Object.keys(F.chats).filter(id => F.chats[id] && F.chats[id].t).sort((a, b) => F.chats[b].t - F.chats[a].t);
     $$('ibSub').textContent = ids.length ? ids.length + ' محادثة' : '';
     const bc = window.bot ? bot.card() : '';
-    box.innerHTML = bc + (ids.length ? ids.map(id => { const f = inboxUser(id), c = F.chats[id], u = F.mu[id] || 0; const pv = c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.img ? '📷 صورة' : ''); return `<button type="button" class="fr-row ib-row${u ? ' unr' : ''}" data-chat="${id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name || '—')}</b><small>${c.from !== id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${ago(c.t)}${u ? '<i class="fr-u txt">رسائل جديدة</i>' : ''}</span></button>`; }).join('')
+    box.innerHTML = bc + (ids.length ? ids.map(id => { const f = inboxUser(id), c = F.chats[id], u = F.mu[id] || 0; const pv = c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.vid ? '🎥 فيديو' : c.st ? '🎟 ملصق' : c.img ? '📷 صورة' : ''); return `<button type="button" class="fr-row ib-row${u ? ' unr' : ''}" data-chat="${id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name || '—')}</b><small>${c.from !== id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${ago(c.t)}${u ? '<i class="fr-u txt">رسائل جديدة</i>' : ''}</span></button>`; }).join('')
       : (F.chatsLoaded ? emptyBox('💬', 'لا توجد محادثات بعد', 'اضغط «رسالة جديدة» واختر صديقاً لتبدأ الدردشة.') : '<div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div>'));
   }
   async function onInbox() {

@@ -417,7 +417,7 @@ export default {
       const o = request.method === 'HEAD' ? await env.FILES.head('apk/' + nm) : await env.FILES.get('apk/' + nm, { range: request.headers });
       if (o) {
         const h = new Headers();
-        h.set('content-type', 'application/vnd.android.package-archive'); h.set('content-disposition', 'attachment; filename="' + nm + '"');
+        h.set('content-type', 'application/vnd.android.package-archive'); h.set('content-disposition', 'attachment; filename="' + nm.replace(/^hekaya-two/, 'qamran') + '"');
         h.set('cache-control', 'no-cache'); h.set('accept-ranges', 'bytes'); h.set('etag', o.httpEtag);
         if (request.method === 'HEAD') { h.set('content-length', String(o.size)); return new Response(null, { headers: h }); }
         if (o.range) { const off = o.range.offset || 0, ln = o.range.length != null ? o.range.length : o.size - off; h.set('content-range', 'bytes ' + off + '-' + (off + ln - 1) + '/' + o.size); h.set('content-length', String(ln)); return new Response(o.body, { status: 206, headers: h }); }
@@ -668,13 +668,16 @@ export default {
         if (b.img) { if (typeof b.img === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img) && b.img.length <= 220000) img = b.img; else return json({ error: 'bad_photo' }, 400); }
         let aud = '', dur = 0, wv = null;
         if (b.aud) { if (typeof b.aud === 'string' && /^data:audio\/(webm|ogg|mp4|mpeg|aac|x-m4a|wav)(;codecs=[a-z0-9.,]+)?;base64,[A-Za-z0-9+/=]+$/.test(b.aud) && b.aud.length <= 560000) { aud = b.aud; dur = Math.max(0, Math.min(180, Math.round(Number(b.dur) || 0))); if (Array.isArray(b.wv)) wv = b.wv.slice(0, 48).map(x => Math.max(0, Math.min(31, Math.round(Number(x) || 0)))); } else return json({ error: 'bad_audio' }, 400); }
-        if (!text.trim() && !img && !aud) return json({ error: 'empty' }, 400);
+        let st = ''; if (b.st) { if (typeof b.st === 'string' && /^[a-z0-9_]{1,24}$/.test(b.st)) st = b.st; else return json({ error: 'bad_sticker' }, 400); }
+        let vid = '', vdur = 0;
+        if (b.vid) { if (typeof b.vid !== 'string' || !/^v_[a-f0-9]{16}$/.test(b.vid)) return json({ error: 'bad_video' }, 400); const vo = await env.FILES.head('media/' + b.vid); if (!vo || (vo.customMetadata || {}).from !== uid) return json({ error: 'bad_video' }, 400); vid = b.vid; vdur = Math.max(0, Math.min(3600, Math.round(Number(b.vdur) || 0))); }
+        if (!text.trim() && !img && !aud && !st && !vid) return json({ error: 'empty' }, 400);
         if (!myPk) return json({ error: 'no_partner' }, 403);
         const id = 'msg_' + String(t).padStart(13, '0') + '_' + randHex(2).slice(0, 4);
         const rep = /^msg_\d{13}_[a-z0-9]{4}$/.test(b.reply || '') ? b.reply : '';
-        const m = { id, from: uid, t, room, pk: myPk, text, ...(img ? { img } : {}), ...(aud ? { aud, dur, ...(wv ? { wv } : {}) } : {}), ...(rep ? { reply: rep } : {}) };
+        const m = { id, from: uid, t, room, pk: myPk, text, ...(img ? { img } : {}), ...(aud ? { aud, dur, ...(wv ? { wv } : {}) } : {}), ...(st ? { st } : {}), ...(vid ? { vid, vdur } : {}), ...(rep ? { reply: rep } : {}) };
         await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?)').bind(id, JSON.stringify(m), t).run();
-        if (room === 'main') { const me = await getProfile(env, uid); await bg(notify(env, pt, { k: 'msg', from: uid, title: me.name, body: text ? text.slice(0, 90) : aud ? '🎤 رسالة صوتية' : '📷 صورة', go: 'pchat' })); }
+        if (room === 'main') { const me = await getProfile(env, uid); await bg(notify(env, pt, { k: 'msg', from: uid, title: me.name, body: text ? text.slice(0, 90) : aud ? '🎤 رسالة صوتية' : vid ? '🎥 فيديو' : st ? '🎟 ملصق' : '📷 صورة', go: 'pchat', ...(pt ? {} : {}) })); }
         return json({ ok: true, id, t });
       }
       if (p === '/api/msgs' && request.method === 'GET') {
@@ -698,6 +701,39 @@ export default {
           for (const r of ks.results) { const v = Number(r.v) || 0; if (r.k === 'seen_' + me0 + '_' + pt0) seen[me0] = v; else if (r.k === 'seen_' + pt0 + '_' + me0) seen[pt0] = v; else if (r.k.startsWith('typ_')) typing[pt0] = v; else pres[pt0] = v; }
         }
         return json({ items: items.slice(-lim), seen, typing, pres, now: Date.now(), me: uidOf(request) });
+      }
+      if (p === '/api/media' && request.method === 'PUT') {
+        if (!(await authed(request, env))) return deny(request);
+        { const lk = await pageLocked(env, request, 'pchat'); if (lk) return json({ error: 'page_locked', note: lk.n }, 403); }
+        const uid = uidOf(request);
+        const ct = (request.headers.get('content-type') || '').split(';')[0].toLowerCase();
+        if (!/^video\/(mp4|webm|quicktime|3gpp|x-matroska)$/.test(ct)) return json({ error: 'bad_type' }, 400);
+        const len = Number(request.headers.get('content-length')) || 0;
+        if (!len) return json({ error: 'bad_request' }, 400);
+        if (len > 40 * 1024 * 1024) return json({ error: 'too_big' }, 413);
+        const pt = String(url.searchParams.get('to') || '') || await partnerOf(env, uid);
+        if (!pt || (await relOf(env, uid, pt)) !== 'ok') return json({ error: 'not_friends' }, 403);
+        const id = 'v_' + randHex(8);
+        await env.FILES.put('media/' + id, request.body, { httpMetadata: { contentType: ct }, customMetadata: { from: uid, pk: pairKey(uid, pt) } });
+        return json({ ok: true, id });
+      }
+      if (p.startsWith('/api/media/') && (request.method === 'GET' || request.method === 'HEAD')) {
+        const id = p.slice(11);
+        if (!/^v_[a-f0-9]{16}$/.test(id)) return json({ error: 'bad_request' }, 400);
+        const k = url.searchParams.get('k') || '';
+        const hd = new Headers(request.headers); if (k) hd.set('authorization', 'Bearer ' + k);
+        const rq = new Request(request.url, { method: request.method, headers: hd });
+        if (!(await authed(rq, env))) return deny(rq);
+        const uid = uidOf(rq);
+        const o = request.method === 'HEAD' ? await env.FILES.head('media/' + id) : await env.FILES.get('media/' + id, { range: request.headers });
+        const md = o && o.customMetadata || {};
+        if (!o || !(md.pk || '').split('|').includes(uid)) return json({ error: 'not_found' }, 404);
+        const h = new Headers();
+        h.set('content-type', (o.httpMetadata && o.httpMetadata.contentType) || 'video/mp4'); h.set('cache-control', 'private, max-age=3600'); h.set('accept-ranges', 'bytes'); h.set('etag', o.httpEtag);
+        if (request.method === 'HEAD') { h.set('content-length', String(o.size)); return new Response(null, { headers: h }); }
+        if (o.range) { const off = o.range.offset || 0, ln = o.range.length != null ? o.range.length : o.size - off; h.set('content-range', 'bytes ' + off + '-' + (off + ln - 1) + '/' + o.size); h.set('content-length', String(ln)); return new Response(o.body, { status: 206, headers: h }); }
+        h.set('content-length', String(o.size));
+        return new Response(o.body, { headers: h });
       }
       if (p === '/api/aud' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
@@ -977,7 +1013,7 @@ export default {
       if (p === '/api/chats' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
         const me = uidOf(request), rs = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'msg\\_%' ESCAPE '\\' ORDER BY u DESC LIMIT 500").all(), out = {};
-        for (const r of rs.results) { try { const m = JSON.parse(r.v); if (m.room !== 'main' || !canSee(m, me)) continue; const o = m.pk ? m.pk.split('|').find(x => x !== me) : (me === 'g1' ? 'm1' : 'g1'); if (o && !out[o]) out[o] = { from: m.from, t: m.t, text: m.del ? '' : (m.text || '').slice(0, 60), img: !!m.img, aud: !!m.aud, del: !!m.del }; } catch (e) { } }
+        for (const r of rs.results) { try { const m = JSON.parse(r.v); if (m.room !== 'main' || !canSee(m, me)) continue; const o = m.pk ? m.pk.split('|').find(x => x !== me) : (me === 'g1' ? 'm1' : 'g1'); if (o && !out[o]) out[o] = { from: m.from, t: m.t, text: m.del ? '' : (m.text || '').slice(0, 60), img: !!m.img, aud: !!m.aud, vid: !!m.vid, st: !!m.st, del: !!m.del }; } catch (e) { } }
         return json({ chats: out });
       }
       if (p === '/api/touch' && request.method === 'POST') {

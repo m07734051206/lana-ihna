@@ -254,7 +254,7 @@
     const mine = fresh.filter(m => m.from !== meId()); if (!mine.length) return;
     const last = mine[mine.length - 1], watching = curV() === 'pchat' && !document.hidden;
     if (watching) { playSound('pop', NC.vol * .4); return; }
-    fire('msg', { title: otherName(), body: last.text ? last.text.slice(0, 90) : last.aud ? '🎤 رسالة صوتية' : '📷 صورة', go: 'pchat', uid: last.from });
+    fire('msg', { title: otherName(), body: last.text ? last.text.slice(0, 90) : last.aud ? '🎤 رسالة صوتية' : last.vid ? '🎥 فيديو' : last.st ? '🎟 ملصق' : '📷 صورة', go: 'pchat', uid: last.from });
   };
 
   /* ---------------- حالة الاتصال ---------------- */
@@ -326,15 +326,16 @@
       </header>
       <div class="log pc-log" id="pcLog" aria-live="polite"></div>
       <button type="button" class="pc-down" id="pcDown" hidden>⬇</button>
-      <div class="pc-rec" id="pcRec" hidden><button type="button" id="pcRecX" aria-label="إلغاء التسجيل">🗑</button><i class="rec-dot"></i><b id="pcRecT">0:00</b><span class="rec-wv" id="pcRecL"></span><button type="button" class="btn send" id="pcRecOk" aria-label="إرسال التسجيل"><svg class="i flip"><use href="#i-send"/></svg></button></div>
+      <div class="pc-rec" id="pcRec" hidden><button type="button" id="pcRecX" aria-label="إلغاء التسجيل">🗑</button><i class="rec-dot"></i><b id="pcRecT">0:00</b><small class="rec-hint">أفلت للإرسال · اسحب للإلغاء</small><span class="rec-wv" id="pcRecL"></span><button type="button" class="btn send" id="pcRecOk" aria-label="إرسال التسجيل"><svg class="i flip"><use href="#i-send"/></svg></button></div>
       <div class="pc-reply" id="pcReply" hidden><span id="pcReplyT"></span><button type="button" id="pcReplyX" aria-label="إلغاء الرد">✕</button></div>
       <form class="composer pc-comp" id="pcForm" autocomplete="off">
-        <button type="button" class="pc-att" id="pcImg" aria-label="إرسال صورة"><svg class="i"><use href="#i-cam"/></svg></button>
-        <button type="button" class="pc-att pc-mic" id="pcMic" aria-label="تسجيل رسالة صوتية"><svg class="i"><use href="#i-mic"/></svg></button>
+        <button type="button" class="pc-att pc-plus" id="pcPlus" aria-label="مرفقات"><svg class="i"><use href="#i-plus"/></svg></button>
         <textarea id="pcIn" rows="1" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea>
+        <button type="button" class="pc-att pc-stk" id="pcStk" aria-label="ملصقات">🙂</button>
+        <button type="button" class="pc-att pc-mic" id="pcMic" aria-label="اضغط مطولاً لتسجيل بصمة صوتية"><svg class="i"><use href="#i-mic"/></svg></button>
         <button type="submit" class="btn send" id="pcSend" aria-label="إرسال"><svg class="i flip"><use href="#i-send"/></svg></button>
       </form>
-      <input type="file" id="pcFile" accept="image/*" hidden>
+      <input type="file" id="pcFile" accept="image/*,video/*" multiple hidden><input type="file" id="pcCam" accept="image/*,video/*" capture="environment" hidden>
     </div>`);
   const dayLbl = ts => { const d = new Date(ts), t = new Date(), y = new Date(Date.now() - 864e5); return d.toDateString() === t.toDateString() ? 'اليوم' : d.toDateString() === y.toDateString() ? 'أمس' : d.toLocaleDateString(LOC, { day: 'numeric', month: 'long' }); };
   const tm = ts => new Date(ts).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
@@ -354,10 +355,10 @@
       const mine = m.from === me, grp = lastFrom === m.from; lastFrom = m.from;
       if (m.del) { html += `<div class="pb-row ${mine ? 'me' : 'th'}"><div class="pb del">🚫 تم حذف هذه الرسالة</div></div>`; return; }
       if (m.call) { const tm = new Date(m.t).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }); html += `<div class="pb-call"><button type="button" class="pcl${m.call === 'done' ? '' : ' bad'}" data-callback="${m.cv ? 1 : 0}"><span>${esc(m.text || '')}</span><small>${esc(tm)} · اضغط للاتصال</small></button></div>`; return; }
-      let q = ''; if (m.reply) { const r = MAIN.map.get(m.reply); q = `<div class="pb-q"><b>${r ? esc(prof(r.from).name) : ''}</b>${r && !r.del ? esc(r.text ? r.text.slice(0, 70) : '📷 صورة') : 'رسالة'}</div>`; }
+      let q = ''; if (m.reply) { const r = MAIN.map.get(m.reply); q = `<div class="pb-q"><b>${r ? esc(prof(r.from).name) : ''}</b>${r && !r.del ? esc(prevOf(r).slice(0, 70)) : 'رسالة'}</div>`; }
       const tick = mine ? (m.tmp ? '<i class="tk">🕓</i>' : m.fail ? '<i class="tk fail">⚠</i>' : `<i class="tk${m.t <= oSeen ? ' sn' : ''}">${m.t <= oSeen ? '✓✓' : '✓'}</i>`) : '';
       const rx = m.r && Object.keys(m.r).length ? `<div class="pb-rx">${Object.values(m.r).join(' ')}</div>` : '';
-      html += `<div class="pb-row ${mine ? 'me' : 'th'}${grp ? ' grp' : ''}" data-id="${m.id}">${!mine ? `<span class="pb-av">${grp ? '' : avatar(m.from, 'pb-a')}</span>` : ''}<div class="pb">${q}${m.img ? `<img class="pb-img" src="${m.img}" alt="صورة" loading="lazy">` : ''}${m.aud ? audHtml(m) : ''}${m.text ? `<div class="pb-t">${linkify(m.text)}</div>` : ''}<span class="pb-m"><time>${tm(m.t)}</time>${tick}</span>${rx}</div></div>`;
+      html += `<div class="pb-row ${mine ? 'me' : 'th'}${grp ? ' grp' : ''}" data-id="${m.id}">${!mine ? `<span class="pb-av">${grp ? '' : avatar(m.from, 'pb-a')}</span>` : ''}<div class="pb${m.st ? ' pb-stk' : ''}">${q}${m.st ? stkHtml(m.st) : ''}${m.vid ? `<button type="button" class="pb-vid" data-vid="${m.vid}">${m.img ? `<img src="${m.img}" alt="">` : '<span class="vid-bg"></span>'}<i class="vid-play">${m.vid === 'up' ? `<span class="vid-pct">${m.up || 0}%</span>` : '▶'}</i>${m.vdur ? `<small class="vid-dur">${fmtT(m.vdur)}</small>` : ''}</button>` : m.img && !m.st ? `<img class="pb-img" src="${m.img}" alt="صورة" loading="lazy">` : ''}${m.aud ? audHtml(m) : ''}${m.text && !m.st ? `<div class="pb-t">${linkify(m.text)}</div>` : ''}<span class="pb-m"><time>${tm(m.t)}</time>${tick}</span>${rx}</div></div>`;
     });
     log.innerHTML = html;
     if (force || near) log.scrollTop = log.scrollHeight;
@@ -435,12 +436,97 @@
     const N = 36, wv = Array.from({ length: N }, (_, i) => { const a = Math.floor(i * wv0.length / N), b = Math.max(a + 1, Math.floor((i + 1) * wv0.length / N)); let m = 0; for (let k = a; k < b && k < wv0.length; k++) m = Math.max(m, wv0[k]); return m; });
     pcSend('', '', fixed, Math.round(dur), wv);
   }
-  async function pcSend(text, img, aud, dur, wv) {
-    text = (text || '').trim(); if (!text && !img && !aud) return;
+
+  /* ================= ملصقات «لنا ❤️» + ورقة المرفقات الموحّدة + الفيديو ================= */
+  const STK = [
+    ['love', '❤️', 'أحبك', '#ff5e9c', '#7b2ff7', 'beat'], ['miss', '🥺', 'اشتقتلك', '#8e7bff', '#3b2a7a', 'float'], ['gm', '☀️', 'صباح الخير', '#ffb347', '#ff5e62', 'spin'], ['gn', '🌙', 'تصبح على خير', '#4a6cf7', '#1b1464', 'float'],
+    ['kiss', '😘', 'بوسة', '#ff7eb3', '#c2185b', 'beat'], ['hug', '🤗', 'حضن', '#ffd166', '#ef476f', 'wig'], ['ok', '👍', 'تمام', '#38d996', '#0a7a58', 'pop'], ['lol', '😂', 'ضحكتني', '#ffe259', '#ff9d2f', 'wig'],
+    ['cry', '😭', 'زعلان', '#59b4ff', '#1d4e89', 'float'], ['angry', '😡', 'زعلت', '#ff6b6b', '#8b1a1a', 'wig'], ['wow', '😍', 'يا سلام', '#ff9ad5', '#a83279', 'beat'], ['sleep', '😴', 'نعسان', '#7f8cff', '#2c2a6b', 'float'],
+    ['eat', '🍕', 'جوعان', '#ffb199', '#ff0844', 'pop'], ['coffee', '☕', 'قهوة؟', '#c79a6b', '#5a3825', 'float'], ['rose', '🌹', 'وردة إلج', '#ff5f6d', '#7a0c2e', 'beat'], ['star', '⭐', 'أنت نجمي', '#fddb6d', '#c77d00', 'spin'],
+    ['call', '📞', 'اتصل بيّ', '#43e97b', '#0b6e4f', 'wig'], ['wait', '⏳', 'دقيقة', '#a8c0ff', '#3f2b96', 'float'], ['sorry', '🙏', 'آسف', '#cfd9df', '#5b6b7a', 'pop'], ['thanks', '💐', 'شكراً', '#f6a6d5', '#7b2cbf', 'beat'],
+    ['cool', '😎', 'رايق', '#00c6ff', '#0052d4', 'pop'], ['think', '🤔', 'أفكر', '#c3a6ff', '#4b2e83', 'float'], ['party', '🎉', 'مبروك', '#f857a6', '#ff5858', 'wig'], ['strong', '💪', 'قوة', '#f7971e', '#b4400c', 'pop']
+  ];
+  const stkOf = id => STK.find(x => x[0] === id);
+  const stkHtml = id => { const s = stkOf(id); if (!s) return '<div class="stk-x">🎟 ملصق</div>'; return `<div class="stk st-${s[5]}" style="--c1:${s[3]};--c2:${s[4]}"><span class="stk-e">${s[1]}</span><b>${esc(s[2])}</b></div>`; };
+  const prevOf = m => m.text || (m.aud ? '🎤 رسالة صوتية' : m.vid ? '🎥 فيديو' : m.st ? '🎟 ملصق' : '📷 صورة');
+  function openHub(tab) {
+    const stkGrid = () => `<div class="hub-stk">${STK.map(s => `<button type="button" data-st="${s[0]}" aria-label="${esc(s[2])}">${stkHtml(s[0])}</button>`).join('')}</div>`;
+    const menu = () => `<h3>إرسال</h3><div class="hub-grid">
+      <button type="button" data-h="gal"><i style="--c1:#8e7bff;--c2:#5b3fd6">🖼️</i><b>المعرض</b><small>صور وفيديو</small></button>
+      <button type="button" data-h="cam"><i style="--c1:#ff7eb3;--c2:#c2185b">📷</i><b>الكاميرا</b><small>التقط الآن</small></button>
+      <button type="button" data-h="stk"><i style="--c1:#ffb347;--c2:#ff5e62">🎟️</i><b>ملصقات</b><small>حزمة لنا ❤️</small></button>
+      <button type="button" data-h="rec"><i style="--c1:#43e97b;--c2:#0b6e4f">🎙️</i><b>بصمة صوتية</b><small>سجّل صوتك</small></button></div>`;
+    const draw = t => {
+      const s = sheet(t === 'stk' ? `<h3>ملصقات لنا ❤️</h3>${stkGrid()}<button type="button" class="pk-b" data-h="menu">رجوع</button>` : menu(), 'hub');
+      s.onclick = e => {
+        if (e.target === s) { s.classList.remove('on'); return; }
+        const st = e.target.closest('[data-st]'); if (st) { s.classList.remove('on'); sendSticker(st.dataset.st); return; }
+        const h = e.target.closest('[data-h]'); if (!h) return;
+        const k = h.dataset.h;
+        if (k === 'menu' || k === 'stk') return draw(k);
+        s.classList.remove('on');
+        if (k === 'gal') $$('pcFile').click(); else if (k === 'cam') $$('pcCam').click(); else if (k === 'rec') recStart();
+      };
+    };
+    draw(tab);
+  }
+  function sendSticker(id) { const s = stkOf(id); if (!s) return; pcSend(s[1] + ' ' + s[2], '', '', 0, null, { st: id }); }
+  function videoInfo(file) {
+    return new Promise(res => {
+      const url = URL.createObjectURL(file), v = document.createElement('video'); let done = false;
+      const fin = (poster, dur) => { if (done) return; done = true; URL.revokeObjectURL(url); res({ poster: poster || '', dur: dur || 0 }); };
+      const to = setTimeout(() => fin('', v.duration), 7000);
+      v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = url;
+      v.onerror = () => { clearTimeout(to); fin('', 0); };
+      v.onloadedmetadata = () => { try { v.currentTime = Math.min(0.6, (v.duration || 1) / 4); } catch (e) { clearTimeout(to); fin('', v.duration); } };
+      v.onseeked = () => {
+        try {
+          const k = Math.min(1, 480 / Math.max(v.videoWidth || 480, v.videoHeight || 480)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          let q = .7, out = c.toDataURL('image/jpeg', q); while (out.length > 150000 && q > .3) { q -= .1; out = c.toDataURL('image/jpeg', q); }
+          clearTimeout(to); fin(out.length <= 200000 ? out : '', v.duration);
+        } catch (e) { clearTimeout(to); fin('', v.duration); }
+      };
+    });
+  }
+  function uploadVideo(file, to, onp) {
+    return new Promise((res, rej) => {
+      const x = new XMLHttpRequest(); x.open('PUT', '/api/media?to=' + encodeURIComponent(to));
+      x.setRequestHeader('authorization', 'Bearer ' + getToken());
+      x.setRequestHeader('content-type', /^video\/(mp4|webm|quicktime|3gpp|x-matroska)$/.test(file.type) ? file.type : 'video/mp4');
+      x.upload.onprogress = e => { if (e.lengthComputable && onp) onp(Math.round(e.loaded / e.total * 100)); };
+      x.onload = () => { try { const j = JSON.parse(x.responseText); if (x.status === 200 && j.id) res(j.id); else rej(j.error || 'err'); } catch (e) { rej('err'); } };
+      x.onerror = () => rej('net'); x.ontimeout = () => rej('net'); x.timeout = 600000; x.send(file);
+    });
+  }
+  async function sendVideo(f) {
+    if (!otherId()) return toast('لا يوجد شريك محادثة مرتبط بحسابك');
+    if (f.size > 40 * 1024 * 1024) return toast('الفيديو أكبر من 40MB، اختر فيديو أقصر');
+    const info = await videoInfo(f);
+    const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text: '', img: info.poster, vid: 'up', vdur: Math.round(info.dur), up: 0, tmp: 1 };
+    MAIN.map.set(tmp.id, tmp); renderMain(true);
+    let id = '';
+    try {
+      id = await uploadVideo(f, otherId(), pc => { tmp.up = pc; const el = $$('pcLog').querySelector(`[data-id="${tmp.id}"] .vid-pct`); if (el) el.textContent = pc + '%'; });
+    } catch (e) { MAIN.map.delete(tmp.id); renderMain(true); toast(e === 'too_big' ? 'الفيديو كبير جداً (الحد 40MB)' : e === 'bad_type' ? 'صيغة الفيديو غير مدعومة' : 'فشل رفع الفيديو، تأكد من الاتصال'); return; }
+    MAIN.map.delete(tmp.id);
+    const body = { text: '', room: 'main', to: otherId(), vid: id, vdur: Math.round(info.dur) }; if (info.poster) body.img = info.poster;
+    const { ok, j } = await post('/api/msg', body);
+    if (ok && j) MAIN.map.set(j.id, { id: j.id, from: meId(), t: j.t, u: j.t, room: 'main', text: '', img: info.poster, vid: id, vdur: Math.round(info.dur) });
+    else toast('تم رفع الفيديو لكن ما انرسلت الرسالة');
+    renderMain(true); MAIN.pull();
+  }
+  function openVideo(id) {
+    const s = sheet(`<video class="pk-vid" src="/api/media/${id}?k=${encodeURIComponent(getToken())}" controls autoplay playsinline></video><button type="button" class="pk-b" data-close>إغلاق</button>`, 'viewer');
+    s.onclick = e => { if (e.target.tagName !== 'VIDEO' && !e.target.closest('button') ) { const v = s.querySelector('video'); if (v) v.pause(); s.classList.remove('on'); } else if (e.target.closest('[data-close]')) { const v = s.querySelector('video'); if (v) v.pause(); } };
+  }
+  async function pcSend(text, img, aud, dur, wv, extra) {
+    text = (text || '').trim(); extra = extra || {}; if (!text && !img && !aud && !extra.st) return;
     if (!otherId()) { toast('لا يوجد شريك محادثة مرتبط بحسابك'); return; }
-    const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text, img, aud, dur, wv, reply: REPLY, tmp: 1 };
+    const tmp = { id: 'tmp_' + (++seq), from: meId(), t: Date.now(), room: 'main', text, img, aud, dur, wv, reply: REPLY, tmp: 1, st: extra.st };
     MAIN.map.set(tmp.id, tmp); setReply(''); renderMain(true);
-    const body = { text, room: 'main', to: otherId() }; if (img) body.img = img; if (aud) { body.aud = aud; body.dur = dur || 0; if (wv) body.wv = wv; } if (tmp.reply) body.reply = tmp.reply;
+    const body = { text, room: 'main', to: otherId() }; if (img) body.img = img; if (aud) { body.aud = aud; body.dur = dur || 0; if (wv) body.wv = wv; } if (tmp.reply) body.reply = tmp.reply; if (extra.st) body.st = extra.st;
     const { ok, j } = await post('/api/msg', body);
     MAIN.map.delete(tmp.id);
     if (ok && j) MAIN.map.set(j.id, Object.assign({}, tmp, { id: j.id, t: j.t, u: j.t, tmp: 0 }));
@@ -450,7 +536,7 @@
   function setReply(id) {
     REPLY = id || ''; const b = $$('pcReply'); if (!b) return;
     if (!id) { b.hidden = true; return; }
-    const m = MAIN.map.get(id); b.hidden = false; $$('pcReplyT').innerHTML = '↩ رد على <b>' + esc(prof(m.from).name) + '</b>: ' + esc(m.text ? m.text.slice(0, 50) : '📷 صورة');
+    const m = MAIN.map.get(id); b.hidden = false; $$('pcReplyT').innerHTML = '↩ رد على <b>' + esc(prof(m.from).name) + '</b>: ' + esc(prevOf(m).slice(0, 50));
   }
   function sheet(html, cls) {
     let s = $$('pkSheet'); if (!s) { s = document.createElement('div'); s.id = 'pkSheet'; document.body.appendChild(s); s.addEventListener('click', e => { if (e.target === s || e.target.closest('[data-close]')) s.classList.remove('on'); }); }
@@ -458,7 +544,7 @@
   }
   function openMenu(id) {
     const m = MAIN.map.get(id); if (!m || m.del) return;
-    if (m.fail) { MAIN.map.delete(m.id); pcSend(m.text, m.img, typeof m.aud === 'string' ? m.aud : '', m.dur); return; }
+    if (m.fail) { MAIN.map.delete(m.id); pcSend(m.text, m.img, typeof m.aud === 'string' ? m.aud : '', m.dur, m.wv, m.st ? { st: m.st } : null); return; }
     if (m.tmp) return;
     const mine = m.from === meId();
     const s = sheet(`<div class="pk-rx">${['❤️', '😂', '😮', '😢', '👍', '🔥'].map(e => `<button type="button" data-rx="${e}">${e}</button>`).join('')}</div>
@@ -500,14 +586,33 @@
   $$('pcIn').addEventListener('input', () => { grow(); $$('pcForm').classList.toggle('has', !!$$('pcIn').value.trim()); if (Date.now() - lastTyping > 2500) { lastTyping = Date.now(); post('/api/seen', { typing: 1, with: otherId() }); } });
   $$('pcIn').addEventListener('focus', () => { if (innerWidth < 760) document.body.classList.add('kb'); setTimeout(() => { $$('pcLog').scrollTop = $$('pcLog').scrollHeight; }, 250); });
   $$('pcIn').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $$('pcIn')) document.body.classList.remove('kb'); }, 120));
-  $$('pcImg').onclick = () => $$('pcFile').click();
-  $$('pcMic').onclick = recStart; $$('pcRecX').onclick = () => recStop(true); $$('pcRecOk').onclick = () => recStop(false);
-  $$('pcFile').onchange = async () => {
-    const f = $$('pcFile').files[0]; $$('pcFile').value = ''; if (!f) return;
-    toast('جارٍ تجهيز الصورة…'); const img = await fitImage(f, 200000, 1000).catch(() => '');
-    if (!img) return toast('ما كدرت أجهّز الصورة');
-    pcSend($$('pcIn').value, img); $$('pcIn').value = ''; grow(); 266('pcForm').classList.remove('has');
+  $$('pcPlus').onclick = () => openHub('menu');
+  $$('pcStk').onclick = () => openHub('stk');
+  /* تسجيل بالضغط المطوّل: أفلت للإرسال، اسحب للإلغاء، ونقرة سريعة = تسجيل ثابت */
+  (function () {
+    const mic = $$('pcMic'); let t0 = 0, x0 = 0, on = false;
+    mic.addEventListener('contextmenu', e => e.preventDefault());
+    const mv = e => { $$('pcRec').classList.toggle('cx', Math.abs(e.clientX - x0) > 90); };
+    const up = e => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      if (!on) return; on = false; const cx = Math.abs(e.clientX - x0) > 90; $$('pcRec').classList.remove('cx');
+      if (cx) { recStop(true); return; }
+      if (Date.now() - t0 > 650) recStop(false);
+    };
+    mic.addEventListener('pointerdown', e => { e.preventDefault(); on = true; t0 = Date.now(); x0 = e.clientX; window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); recStart(); });
+  })();
+  $$('pcRecX').onclick = () => recStop(true); $$('pcRecOk').onclick = () => recStop(false);
+  const pickFiles = async inp => {
+    const fs = Array.from(inp.files || []); inp.value = ''; if (!fs.length) return;
+    let cap = $$('pcIn').value; $$('pcIn').value = ''; grow(); $$('pcForm').classList.remove('has');
+    for (const f of fs.slice(0, 6)) {
+      if (/^video\//.test(f.type) || /\.(mp4|mov|webm|3gp|mkv)$/i.test(f.name)) { await sendVideo(f); continue; }
+      toast('جارٍ تجهيز الصورة…'); const img = await fitImage(f, 200000, 1000).catch(() => '');
+      if (!img) { toast('ما كدرت أجهّز الصورة'); continue; }
+      await pcSend(cap, img); cap = '';
+    }
   };
+  $$('pcFile').onchange = () => pickFiles($$('pcFile')); $$('pcCam').onchange = () => pickFiles($$('pcCam'));
   $$('pcReplyX').onclick = () => setReply('');
   $$('pcLook').onclick = openLook;
   $$('pcWho').onclick = () => { const o = otherId(); if (o && window.fprof) fprof.open(o); else go('profile'); };
@@ -518,6 +623,7 @@
     const spd = e.target.closest('.pb-spd'); if (spd) { PLAY.rate = PLAY.rate === 1 ? 1.5 : PLAY.rate === 1.5 ? 2 : 1; if (PLAY.audio) PLAY.audio.playbackRate = PLAY.rate; document.querySelectorAll('.pb-spd').forEach(x => x.textContent = PLAY.rate + '×'); return; }
     const wvE = e.target.closest('.pb-wave'); if (wvE) { const au0 = wvE.closest('.pb-aud'); if (au0 && PLAY.id === au0.dataset.aid && PLAY.audio && PLAY.audio.duration) { const r = wvE.getBoundingClientRect(), f = Math.min(1, Math.max(0, (document.dir === 'rtl' || getComputedStyle(wvE).direction === 'rtl' ? (r.right - e.clientX) : (e.clientX - r.left)) / r.width)); PLAY.audio.currentTime = f * PLAY.audio.duration; return; } }
     const au = e.target.closest('.pb-aud'); if (au) return playAud(au.dataset.aid, au);
+    const vb = e.target.closest('.pb-vid'); if (vb) { if (vb.dataset.vid !== 'up') openVideo(vb.dataset.vid); return; }
     const im = e.target.closest('.pb-img'); if (im) return openViewer(im.src);
     if (e.target.closest('a')) return;
     const row = e.target.closest('.pb-row[data-id]'); if (row) openMenu(row.dataset.id);
