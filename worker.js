@@ -76,7 +76,7 @@ async function fcmSend(env, token, payload) {
   const res = await fetch(env.FCM_SEND_URL || ('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send'), {
     method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
     body: JSON.stringify({ message: (() => {
-      const data = { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title || ''), body: String(payload.body || ''), dt: String(payload.dt || ''), base: String(payload.base || ''), name: String(payload.name || ''), from: String(payload.from || ''), tag: String(payload.tag || ''), channel: String(payload.channel || '') };
+      const data = { kind: String(payload.kind), call: String(payload.call || ''), go: String(payload.go || 'home'), title: String(payload.title || ''), body: String(payload.body || ''), dt: String(payload.dt || ''), base: String(payload.base || ''), name: String(payload.name || ''), frm: String(payload.from || ''), tag: String(payload.tag || ''), channel: String(payload.channel || '') };
       if (payload.kind === 'callend') return { token, android: { priority: 'HIGH', ttl: '30s' }, data };
       if (payload.kind === 'call' && payload.native) return { token, android: { priority: 'HIGH', ttl: '35s' }, data };
       if (payload.kind === 'msg' && payload.native && payload.bubble) return { token, android: { priority: 'HIGH', ttl: '86400s' }, data };   // رسالة بيانات فقط ليعرضها التطبيق مع الفقاعة
