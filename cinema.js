@@ -305,7 +305,7 @@
       const on = L.v > 0.06 && (u !== 'me' || RT.m); sp[u] = on; if (on) any = true;
     }
     const idle = Date.now() - RT.touch > 4500;
-    document.querySelectorAll('#cmPlayer .rm-t').forEach(t => { const on = !!sp[t.dataset.u === meId() ? 'me' : t.dataset.u]; t.classList.toggle('sp', on); t.classList.toggle('idle', idle && !on && !t.classList.contains('drag')); });
+    document.querySelectorAll('#cmPlayer .rm-t').forEach(t => { const on = !!sp[t.dataset.u === meId() ? 'me' : t.dataset.u]; });
     if (camMode() !== CAM.mode) renderTiles(true);
     if (!(RT.wd = (RT.wd || 0) + 1) % 7) for (const u in RT.vel) { const v = RT.vel[u].v; if (v.paused && v.srcObject) { try { const pr = v.play(); pr && pr.catch && pr.catch(() => { }); } catch (e) { } } }
     const tgt = RT.duck && any ? 0.35 : 1; const nf = PL.duckF + (tgt - PL.duckF) * 0.35;
