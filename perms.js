@@ -31,7 +31,7 @@
       requestAnimationFrame(() => d.classList.add('on'));
       d.querySelector('.fs-bg').onclick = () => d.remove(); $$('pmX').onclick = () => d.remove();
       d.querySelectorAll('[data-ask]').forEach(b => b.onclick = async () => { b.disabled = true; await ask(b.dataset.ask); paint(); });
-      d.querySelectorAll('[data-help]').forEach(b => b.onclick = () => alert(NATIVE ? 'افتح إعدادات الجهاز ← التطبيقات ← حكاية اثنين ← الأذونات وفعّلها.' : 'اضغط أيقونة القفل بجانب عنوان الصفحة ثم اسمح بالإذن.'));
+      d.querySelectorAll('[data-help]').forEach(b => b.onclick = () => alert(NATIVE ? 'افتح إعدادات الجهاز ← التطبيقات ← قمران ← الأذونات وفعّلها.' : 'اضغط أيقونة القفل بجانب عنوان الصفحة ثم اسمح بالإذن.'));
     }
     paint();
   }

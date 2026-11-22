@@ -31,7 +31,7 @@ const sky = (() => {
     // مسار الشهور: نجمة البداية + نجمة لكل شهر
     for (let n = 1; n <= e.months; n++) {
       const dt = addMonths(START, n);
-      out.push({ id: 'm' + n, t: 'mon', ico: '🌙', title: n % 12 === 0 ? `سنة كاملة وياج! (${n} شهر)` : `الشهر ${n} من حكايتنا`, sub: dt.toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }), col: n % 12 === 0 ? COL.pink : COL.gold, r: n % 12 === 0 ? 7.5 : 4.4, tl: 1 });
+      out.push({ id: 'm' + n, t: 'mon', ico: '🌙', title: n % 12 === 0 ? `سنة كاملة وياج! (${n} شهر)` : `الشهر ${n} من قمران`, sub: dt.toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }), col: n % 12 === 0 ? COL.pink : COL.gold, r: n % 12 === 0 ? 7.5 : 4.4, tl: 1 });
     }
     // إنجازات الأيام
     MILES.filter(m => m <= e.days).forEach(m => out.push({ id: 'd' + m, t: 'mile', ico: '🏆', title: `${m} يوم وياج`, sub: new Date(START.getTime() + m * DAY).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }), col: COL.white, r: 4.8 }));
@@ -301,7 +301,7 @@ function renderCouple() {
   $('cDays').textContent = d;
   $('cWeeks').textContent = Math.floor(d / 7);
   $('cMonths').textContent = e.months;
-  $('cSince').textContent = d === 0 ? 'أول يوم بحكايتنا' : `${e.months ? e.months + ' شهر و ' : ''}${e.extra} يوم وياج`;
+  $('cSince').textContent = d === 0 ? 'أول يوم بقمران' : `${e.months ? e.months + ' شهر و ' : ''}${e.extra} يوم وياج`;
   const pool = d === 0 ? ['أهلًا بأول يوم، وأحلى بداية' + (window.PT && PT.name ? ' يا ' + PT.name : document.body.classList.contains('nolegacy') ? '' : ' يا غدير') + ' ❤️'] : POST_MSGS;
   $('cSay').textContent = pool[d % pool.length];
   $('cLine').textContent = loveLines[(d + 3) % loveLines.length];

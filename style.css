@@ -2392,3 +2392,22 @@ html.hascall body{padding-top:30px}
 /* نافذة المحادثة العائمة (فقاعة الأندرويد): محادثة فقط */
 html.hk-mini #nav,html.hk-mini .topbar,html.hk-mini #chBack,html.hk-mini .pc-head>button[data-go]{display:none!important}
 html.hk-mini body{padding-bottom:0!important}
+/* بطاقة الرفيق المثبّتة */
+.bot-card{position:relative;margin-bottom:10px;border:1px solid rgba(255,214,120,.55)!important;background:linear-gradient(135deg,rgba(255,196,80,.16),rgba(124,58,237,.18))!important;box-shadow:0 0 22px rgba(255,190,70,.18),inset 0 0 0 1px rgba(255,255,255,.05)}
+.bot-card .bc-av{border-radius:50%;box-shadow:0 0 0 2px #f5c451,0 0 14px rgba(245,196,81,.5)}
+.bot-card .bc-av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.bot-card .bc-q{display:grid;place-items:center;width:100%;height:100%;font-size:24px}
+.bc-tag{font-style:normal;font-size:10px;font-weight:700;color:#2b1a00;background:linear-gradient(90deg,#ffd77a,#f5c451);padding:2px 7px;border-radius:99px;margin-inline-start:6px;vertical-align:middle}
+#botSheet .bs-avs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+#botSheet .bs-avs button{flex:0 0 54px;height:54px;border-radius:50%;padding:0;border:2px solid transparent;background:none;overflow:hidden}
+#botSheet .bs-avs button img{width:100%;height:100%;display:block}
+#botSheet .bs-avs button.on{border-color:#f5c451;box-shadow:0 0 12px rgba(245,196,81,.6)}
+#botSheet .bs-avs .up{display:grid;place-items:center;color:#fff;font-size:20px;border:2px dashed rgba(255,255,255,.35);line-height:1}
+#botSheet .bs-avs .up small{font-size:9px}
+#botSheet .bs-prev{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);font-size:13px;line-height:1.7}
+#wnBox{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));z-index:3200;display:flex;justify-content:center;padding:0 12px;pointer-events:none}
+#wnBox .wn-c{pointer-events:auto;width:min(460px,100%);padding:14px 16px;border-radius:22px;background:linear-gradient(150deg,#3a1760,#150a26);border:1px solid rgba(245,196,81,.5);box-shadow:0 12px 40px rgba(0,0,0,.55);animation:wnIn .5s ease}
+#wnBox .wn-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#wnBox small{opacity:.65}
+#wnBox ul{margin:0 0 10px;padding:0 18px 0 0;font-size:13px;line-height:1.9}
+@keyframes wnIn{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}

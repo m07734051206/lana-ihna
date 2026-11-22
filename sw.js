@@ -1,5 +1,5 @@
-/* حكاية اثنين — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
-const CACHE = 'lana-shell-v30';
+/* قمران — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
+const CACHE = 'lana-shell-v31';
 const SHELL = ['/', 'index.html', 'style.css', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'perms.js', 'feed.js', 'weather.js', 'events.js', 'asal.js', 'datepick.js', 'fprofile.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'back.js', 'call.js', 'splash.jpg', 'manifest.json', 'icon-192.png', 'bot.jpg'];
 const VIB = { msg: [70], ping: [70, 80, 70], touch: [90, 70, 90, 420, 90, 70, 90] };
 
@@ -32,11 +32,11 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data.json(); } catch (x) { d = { title: 'حكاية اثنين', body: 'لديك إشعار جديد', kind: 'msg', go: 'home' }; }
+  try { d = e.data.json(); } catch (x) { d = { title: 'قمران', body: 'لديك إشعار جديد', kind: 'msg', go: 'home' }; }
   e.waitUntil((async () => {
     const cl = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (cl.some(c => c.visibilityState === 'visible')) { cl.forEach(c => c.postMessage({ push: d })); return; }   // التطبيق أمامك: المتصفح يعرضه داخلياً
-    await self.registration.showNotification(d.title || 'حكاية اثنين', {
+    await self.registration.showNotification(d.title || 'قمران', {
       body: d.body || '', tag: d.tag || ('lana-' + (d.kind || 'msg')), renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
       vibrate: VIB[d.kind] || [100], data: { go: d.go || 'home' }
     });

@@ -158,7 +158,7 @@
   const chMap = () => { const o = {}; for (const k in KINDS) o[k] = chId(k, NC.kinds[k].sound); return o; };
   async function ensureChannels(PN) {
     for (const k in KINDS) {
-      const s = NC.kinds[k].sound, o = { id: chId(k, s), name: KINDS[k].l + ' — ' + SOUNDS[s][0], description: 'إشعارات حكاية اثنين', importance: s === 'none' ? 2 : 5, visibility: 1, vibration: true, lights: true };
+      const s = NC.kinds[k].sound, o = { id: chId(k, s), name: KINDS[k].l + ' — ' + SOUNDS[s][0], description: 'إشعارات قمران', importance: s === 'none' ? 2 : 5, visibility: 1, vibration: true, lights: true };
       if (s !== 'none') o.sound = 'snd_' + s + '.wav';
       try { await PN.createChannel(o); } catch (e) { }
     }
@@ -175,7 +175,7 @@
       const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications; if (!PN) return false;
       let pr = await PN.checkPermissions(); if (pr.receive !== 'granted') pr = await PN.requestPermissions();
       if (pr.receive !== 'granted') return false;
-      try { await PN.createChannel({ id: 'hekaya', name: 'الرسائل واللمسات', description: 'إشعارات حكاية اثنين', importance: 5, visibility: 1, vibration: true, lights: true }); } catch (e) { }
+      try { await PN.createChannel({ id: 'hekaya', name: 'الرسائل واللمسات', description: 'إشعارات قمران', importance: 5, visibility: 1, vibration: true, lights: true }); } catch (e) { }
       await ensureChannels(PN);
       if (!FCM_L) {
         FCM_L = 1;
@@ -682,7 +682,7 @@
         <small class="nt-note">الصوت والاهتزاز يعملان والتطبيق مفتوح. عند إغلاقه تماماً يحتاج الأمر خدمة دفع خارجية. الآيفون لا يدعم الاهتزاز من المتصفح.</small>
       </div>
       <div class="glass nt-box"><h3>📲 التطبيق</h3>
-        <small class="nt-perm">${NATIVE ? '✅ أنت تستخدم تطبيق حكاية اثنين المثبّت' : isStandalone() ? '✅ مثبّت على جهازك ويعمل كتطبيق مستقل' : deferred ? 'ثبّته ليظهر على شاشتك الرئيسية ويعمل بملء الشاشة.' : /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'على الآيفون: افتح الرابط في Safari ثم زر المشاركة ⬆ ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</small>
+        <small class="nt-perm">${NATIVE ? '✅ أنت تستخدم تطبيق قمران المثبّت' : isStandalone() ? '✅ مثبّت على جهازك ويعمل كتطبيق مستقل' : deferred ? 'ثبّته ليظهر على شاشتك الرئيسية ويعمل بملء الشاشة.' : /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'على الآيفون: افتح الرابط في Safari ثم زر المشاركة ⬆ ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</small>
         ${!isStandalone() && deferred ? '<button type="button" class="btn sm" id="pfInstall">📲 تثبيت التطبيق</button>' : ''}
         <small class="nt-perm">${lsGet('lana_pushed', false) && perm === 'granted' ? '✅ الإشعارات تصلك حتى لو كان التطبيق مغلقاً' : perm === 'granted' ? '⏳ جارٍ تفعيل الإشعارات الخلفية…' : 'فعّل إشعارات المتصفح (فوق) لتصلك الإشعارات والتطبيق مغلق.'}</small>
       </div>
@@ -759,7 +759,7 @@
       g = document.createElement('div'); g.id = 'ntGate';
       g.innerHTML = `<div class="glass pf-card"><div class="nt-gico">🔔</div><h2 class="gold">فعّل الإشعارات</h2><p class="muted">لا يمكن استخدام التطبيق بدونها، حتى تصلك الرسائل والتنبيهات حتى وأنت خارج التطبيق.</p><div class="lg-err" id="ntGateErr"></div><button type="button" class="btn lg-go" id="ntGateGo"><span>تفعيل الإشعارات</span></button><button type="button" class="btn ghost sm" id="ntGateChk">تحققت من الإعدادات، أعد المحاولة</button></div>`;
       document.body.appendChild(g); document.body.classList.add('pfopen');
-      $$('ntGateGo').onclick = async () => { await askPerm(true); if (await notifGranted()) return ensureNotif(); $$('ntGateErr').textContent = NATIVE ? 'الإذن مرفوض. افتح إعدادات الجهاز ← التطبيقات ← حكاية اثنين ← الإشعارات، وفعّلها ثم ارجع واضغط «أعد المحاولة».' : 'الإذن محجوب. اضغط أيقونة القفل بجانب عنوان الموقع ← الإشعارات ← سماح، ثم أعد المحاولة.'; };
+      $$('ntGateGo').onclick = async () => { await askPerm(true); if (await notifGranted()) return ensureNotif(); $$('ntGateErr').textContent = NATIVE ? 'الإذن مرفوض. افتح إعدادات الجهاز ← التطبيقات ← قمران ← الإشعارات، وفعّلها ثم ارجع واضغط «أعد المحاولة».' : 'الإذن محجوب. اضغط أيقونة القفل بجانب عنوان الموقع ← الإشعارات ← سماح، ثم أعد المحاولة.'; };
       $$('ntGateChk').onclick = async () => { if (await notifGranted()) ensureNotif(); else $$('ntGateGo').click(); };
     }
   }

@@ -71,7 +71,7 @@
   function exitDlg() {
     if ($$('exDlg')) return;
     const d = document.createElement('div'); d.id = 'exDlg';
-    d.innerHTML = '<div class="ex-box"><div class="ex-ic">👋</div><h3>الخروج من التطبيق؟</h3><p>هل تريد الخروج من «حكاية اثنين» الآن؟</p><div class="ex-b"><button type="button" class="ex-yes" data-ex="1">خروج</button><button type="button" class="ex-no" data-ex="0">إلغاء</button></div></div>';
+    d.innerHTML = '<div class="ex-box"><div class="ex-ic">👋</div><h3>الخروج من التطبيق؟</h3><p>هل تريد الخروج من «قمران» الآن؟</p><div class="ex-b"><button type="button" class="ex-yes" data-ex="1">خروج</button><button type="button" class="ex-no" data-ex="0">إلغاء</button></div></div>';
     document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on'));
     d.addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) { if (b.dataset.ex === '1') quit(); else closeDlg(); } else if (e.target === d) closeDlg(); });
   }
@@ -110,7 +110,7 @@
   function showGate(link) {
     if ($$('upGate')) return;
     const g = document.createElement('div'); g.id = 'upGate';
-    g.innerHTML = '<div class="ug-t">حكاية اثنين</div><h2>يلزم تحديث التطبيق</h2><p>صدر إصدار جديد فيه تحسينات مهمة. اضغط الزر لتنزيل التحديث وتثبيته.</p><button type="button" id="ugGo">حدّث الآن</button>';
+    g.innerHTML = '<div class="ug-t">قمران</div><h2>يلزم تحديث التطبيق</h2><p>صدر إصدار جديد فيه تحسينات مهمة. اضغط الزر لتنزيل التحديث وتثبيته.</p><button type="button" id="ugGo">حدّث الآن</button>';
     document.body.appendChild(g);
     $$('ugGo').onclick = async () => {
       if (!link) return;

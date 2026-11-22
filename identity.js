@@ -30,7 +30,7 @@
     document.body.classList.toggle('nolegacy', !!me && !legacy(me));
     window.START_ME = me && !legacy(me) && me.created ? new Date(new Date(me.created).getFullYear(), new Date(me.created).getMonth(), new Date(me.created).getDate()) : null;
     const eb = document.querySelector('#v-home .hero .eyebrow'), un = document.querySelector('#v-home .hero .unit');
-    if (eb) eb.textContent = me && !legacy(me) ? 'مساحتك الخاصة' : 'مساحتنا الخاصة'; if (un) un.textContent = me && !legacy(me) ? 'يوم معنا' : 'يوم من حكايتنا';
+    if (eb) eb.textContent = me && !legacy(me) ? 'مساحتك الخاصة' : 'مساحتنا الخاصة'; if (un) un.textContent = me && !legacy(me) ? 'يوم معنا' : 'يوم من قمران';
     const O = JSON.parse(orig.daily);
     if (!me || legacy(me)) { Object.keys(O).forEach(k => Object.assign(DAILY[k], O[k])); loveLines.splice(0, loveLines.length, ...orig.love); postMsgs.splice(0, postMsgs.length, ...orig.post); window.SIGN = 'من مصطفى إلى غدير ❤️'; window.greeting = orig.greet; return; }
     setTimeout(() => window.neutralView && neutralView('home'), 300);
@@ -44,7 +44,7 @@
     try { renderDaily && renderDaily(); } catch (e) { }
   }
   /* صياغة المفرد: نصوص الصفحات مكتوبة للثنائي، فنحوّلها لمن ليس له حساب مرتبط */
-  const RULES = [['ذكرياتنا', 'ذكرياتي'], ['أغانينا', 'أغنياتي'], ['أغنياتنا', 'أغنياتي'], ['مناسباتنا', 'مناسباتي'], ['حكايتنا', 'حكايتي'], ['نبتتنا', 'نبتتي'], ['أوسمتكم', 'أوسمتك'], ['ألبومكم', 'ألبومك'], ['ابدأوا', 'ابدأ'], ['أضيفوا', 'أضف'], ['خلّوا', 'خلّي'], ['جهازكم', 'جهازك'], ['صوركم', 'صورك'], ['مساحتنا', 'مساحتك'], ['قصتنا', 'قصتي'], ['وياكم', 'وياك'], ['على حبنا', 'معنا'], ['سنتكم', 'سنتك'], ['رصيد المتجر', 'رصيدك'], ['لحظاتنا', 'لحظاتي'], ['مشاعرنا', 'مشاعري'], ['صورنا', 'صوري'], ['كل يوم حلو ننتظره سوا', 'كل يوم حلو ننتظره'], ['حديقتنا', 'حديقتي'], ['أحلامنا', 'أحلامي'], ['رسائلنا', 'رسائلي'], ['من مصطفى إلج. ', ''], ['رسالة صوتية طويلة من مصطفى', 'رسالة صوتية طويلة'], ['وقصتها من مصطفى', 'وقصتها']];
+  const RULES = [['ذكرياتنا', 'ذكرياتي'], ['أغانينا', 'أغنياتي'], ['أغنياتنا', 'أغنياتي'], ['مناسباتنا', 'مناسباتي'], ['قمران', 'حكايتي'], ['نبتتنا', 'نبتتي'], ['أوسمتكم', 'أوسمتك'], ['ألبومكم', 'ألبومك'], ['ابدأوا', 'ابدأ'], ['أضيفوا', 'أضف'], ['خلّوا', 'خلّي'], ['جهازكم', 'جهازك'], ['صوركم', 'صورك'], ['مساحتنا', 'مساحتك'], ['قصتنا', 'قصتي'], ['وياكم', 'وياك'], ['على حبنا', 'معنا'], ['سنتكم', 'سنتك'], ['رصيد المتجر', 'رصيدك'], ['لحظاتنا', 'لحظاتي'], ['مشاعرنا', 'مشاعري'], ['صورنا', 'صوري'], ['كل يوم حلو ننتظره سوا', 'كل يوم حلو ننتظره'], ['حديقتنا', 'حديقتي'], ['أحلامنا', 'أحلامي'], ['رسائلنا', 'رسائلي'], ['من مصطفى إلج. ', ''], ['رسالة صوتية طويلة من مصطفى', 'رسالة صوتية طويلة'], ['وقصتها من مصطفى', 'وقصتها']];
   const ATTR = ['placeholder', 'title', 'aria-label'];
   function neutral(root) {
     if (!document.body.classList.contains('nolegacy') || document.body.classList.contains('haspt') || !root) return;
