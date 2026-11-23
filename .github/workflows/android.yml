@@ -2053,10 +2053,10 @@ jobs:
           import android.view.View;
           import android.view.ViewGroup;
           import android.view.WindowManager;
-          
-          
-          
-          
+
+
+
+
           import android.widget.FrameLayout;
           import android.widget.ImageView;
           import android.widget.LinearLayout;
@@ -2100,6 +2100,8 @@ jobs:
                 sw = dm.widthPixels; sh = dm.heightPixels; size = dp(60);
                 if (!can()) { stopSelf(); return START_NOT_STICKY; }
                 String a = i == null ? null : i.getAction();
+                if (fids.isEmpty()) { try { loadCache(getSharedPreferences("hk_auth", Context.MODE_PRIVATE)); } catch (Throwable t0) { } }
+                if ("sendimg".equals(a)) { final String im = pendingImg, md = pendingMode, who = pendingPeer; pendingImg = null; if (im != null) uploadImg(im, md, who); return START_NOT_STICKY; }
                 if ("open".equals(a)) {
                   String t = i.getStringExtra("title"); name = t == null ? "" : t;
                   String g = i.getStringExtra("go"); go = (g == null || !g.matches("[a-z]{2,20}")) ? "pchat" : g;
@@ -2131,7 +2133,7 @@ jobs:
                   CallEngine e = CallEngine.cur;
                   boolean act = e != null && !e.ended;
                   if (!act) callDismissed = false;
-                  if (fg) { chatOn = false; unread = 0; if (miniOn) closeMini(); }
+                  if (fg) { unread = 0; if (miniOn) closeMini(); }
                   callOn = act && !fg && !callDismissed;
                   if (chatOn || callOn) { ensure(); refresh(); } else { removeAll(); }
                   if (!chatOn && !callOn && !act) { ticking = false; stopSelf(); return; }
@@ -2282,7 +2284,12 @@ jobs:
             private final java.util.ArrayList<String> fids = new java.util.ArrayList<>();
             private org.json.JSONObject chats = new org.json.JSONObject();
             private int mode = 0; private String peer = "", peerName = "", bfrm = "", myId = "";
-            private FrameLayout host; private TextView ttl, backB, callB; private LinearLayout stkPan; private ImageView hav, pic;
+            private FrameLayout host; private TextView ttl; private View backB, callB; private LinearLayout stkPan; private ImageView hav, pic;
+            public static String pendingImg, pendingMode, pendingPeer;
+            private org.json.JSONArray storyUsers = new org.json.JSONArray();
+            private final java.util.HashMap<String, String> fhash = new java.util.HashMap<>();
+            private java.util.HashMap<String, String> svgMap = null; private String stkCss = "";
+            private android.webkit.WebView stkWeb;
 
             private void loadDirBg() {
               new Thread(new Runnable() { public void run() {
@@ -2319,25 +2326,31 @@ jobs:
                 mini.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
                 mini.setOrientation(LinearLayout.VERTICAL);
                 GradientDrawable g = new GradientDrawable(); g.setColor(0xFF0A0618); mini.setBackground(g);
-                LinearLayout hd = new LinearLayout(this); hd.setOrientation(LinearLayout.HORIZONTAL); hd.setGravity(Gravity.CENTER_VERTICAL); hd.setBackgroundColor(0xFF1B0F3D); hd.setPadding(dp(6), sbH, dp(6), 0);
-                backB = btn("→", new Runnable() { public void run() { showList(); } }); backB.setVisibility(View.GONE);
-                hd.addView(backB, new LinearLayout.LayoutParams(dp(38), dp(50)));
+                LinearLayout hd = new LinearLayout(this); hd.setOrientation(LinearLayout.HORIZONTAL); hd.setGravity(Gravity.CENTER_VERTICAL);
+                GradientDrawable hg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF3B1C7A, 0xFF1F1048, 0xFF2D1660}); hg.setCornerRadii(new float[]{0, 0, 0, 0, dp(26), dp(26), dp(26), dp(26)});
+                hd.setBackground(hg); hd.setPadding(dp(10), sbH, dp(10), 0); try { hd.setElevation(dp(8)); } catch (Throwable e0) { }
+                backB = icb("back", 38, 0x22FFFFFF, new Runnable() { public void run() { showList(); } }); backB.setVisibility(View.GONE);
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(38), dp(38)); bl.setMarginEnd(dp(8)); hd.addView(backB, bl);
                 hav = new ImageView(this); hav.setScaleType(ImageView.ScaleType.CENTER_CROP); circ(hav); hav.setVisibility(View.GONE);
-                LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(34), dp(34)); hl.setMarginEnd(dp(8)); hd.addView(hav, hl);
-                ttl = mk("قمران", 15, Color.WHITE); ttl.setTypeface(Typeface.DEFAULT_BOLD); ttl.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); ttl.setPadding(dp(8), 0, 0, 0);
-                hd.addView(ttl, new LinearLayout.LayoutParams(0, dp(50), 1f));
-                callB = btn("📞", new Runnable() { public void run() { startCallFromMini(); } }); callB.setVisibility(View.GONE); GradientDrawable cgb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF34D399, 0xFF0B8F63}); cgb.setCornerRadius(dp(13)); callB.setBackground(cgb); callB.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(38), dp(36)); clp.setMarginEnd(dp(6)); hd.addView(callB, clp);
-                hd.addView(btn("⤢", new Runnable() { public void run() { closeMini(); openApp(); } }), new LinearLayout.LayoutParams(dp(40), dp(50)));
-                hd.addView(btn("—", new Runnable() { public void run() { closeMini(); } }), new LinearLayout.LayoutParams(dp(40), dp(50)));
-                hd.addView(btn("✕", new Runnable() { public void run() { dismiss(); } }), new LinearLayout.LayoutParams(dp(40), dp(50)));
-                mini.addView(hd, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50) + sbH));
+                FrameLayout ring = new FrameLayout(this); GradientDrawable rg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFFD23F, 0xFFFF5F8F, 0xFF8A5CFF}); rg.setShape(GradientDrawable.OVAL); ring.setBackground(rg); ring.setPadding(dp(2), dp(2), dp(2), dp(2));
+                ring.addView(hav, new FrameLayout.LayoutParams(dp(38), dp(38))); ring.setVisibility(View.GONE); hav.setTag(ring);
+                LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(42), dp(42)); hl.setMarginEnd(dp(10)); hd.addView(ring, hl);
+                LinearLayout tc = new LinearLayout(this); tc.setOrientation(LinearLayout.VERTICAL); tc.setGravity(Gravity.CENTER_VERTICAL);
+                ttl = mk("قمران", 17, Color.WHITE); ttl.setTypeface(Typeface.DEFAULT_BOLD); ttl.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); ttl.setSingleLine(true); ttl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tc.addView(ttl); TextView sub = mk("🌙 قمران يجمعنا", 11, 0x99FFFFFF); sub.setGravity(Gravity.START); tc.addView(sub);
+                hd.addView(tc, new LinearLayout.LayoutParams(0, dp(52), 1f));
+                callB = icb("call", 40, 1, new Runnable() { public void run() { startCallFromMini(); } }); callB.setVisibility(View.GONE);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(40), dp(40)); clp.setMarginEnd(dp(8)); hd.addView(callB, clp);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(38), dp(38)); ilp.setMarginEnd(dp(6));
+                hd.addView(icb("full", 38, 0x22FFFFFF, new Runnable() { public void run() { closeMini(); openApp(); } }), ilp);
+                hd.addView(icb("close", 38, 0x33FF5F6D, new Runnable() { public void run() { closeMini(); } }), new LinearLayout.LayoutParams(dp(38), dp(38)));
+                mini.addView(hd, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58) + sbH));
                 host = new FrameLayout(this);
                 mini.addView(host, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
                 mp = new WindowManager.LayoutParams(w, hh, type(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
                 mp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; mp.y = 0; mp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
                 wm.addView(mini, mp); miniOn = true;
-                loadCache(sp);
+                loadCache(sp); prefetchStk(sp);
                 if (bfrm != null && !bfrm.isEmpty()) openThread(bfrm, name); else showList();
                 startPoll();
               } catch (Throwable t) { miniOn = false; openApp(); }
@@ -2356,7 +2369,8 @@ jobs:
                 org.json.JSONObject o = a.getJSONObject(i); String id = o.optString("id"); if (id.isEmpty()) continue;
                 fids.add(id); fname.put(id, o.optString("name", ""));
                 String ph = o.optString("photo", ""); int k = ph.indexOf("base64,");
-                if (k > 0 && fpic.get(id) == null) { try { byte[] bb = android.util.Base64.decode(ph.substring(k + 7), 0); android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options(); op.inSampleSize = 2; android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(bb, 0, bb.length, op); if (bm != null) fpic.put(id, bm); } catch (Throwable t) { } }
+                String hk = ph.length() + ":" + ph.hashCode();
+                if (k > 0 && !hk.equals(fhash.get(id))) { fhash.put(id, hk); try { byte[] bb = android.util.Base64.decode(ph.substring(k + 7), 0); android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options(); op.inSampleSize = 2; android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(bb, 0, bb.length, op); if (bm != null) fpic.put(id, bm); } catch (Throwable t) { } }
               }
             }
 
@@ -2386,6 +2400,7 @@ jobs:
                         h.post(new Runnable() { public void run() { try { if (miniOn && mode == 1 && who.equals(peer)) render(o); } catch (Throwable t) { } } }); }
                     } else {
                       if (round % 3 == 0 || fids.isEmpty()) { String fr = http("GET", "/api/friends", null); org.json.JSONObject fo = new org.json.JSONObject(fr); if (fo.has("friends")) { readFriends(fo.getJSONArray("friends")); org.json.JSONArray sl = new org.json.JSONArray(); org.json.JSONArray fa = fo.getJSONArray("friends"); for (int k = 0; k < fa.length(); k++) { org.json.JSONObject x = fa.getJSONObject(k); org.json.JSONObject y = new org.json.JSONObject(); y.put("id", x.optString("id")); y.put("name", x.optString("name")); y.put("photo", x.optString("photo")); sl.put(y); } getSharedPreferences("hk_auth", Context.MODE_PRIVATE).edit().putString("mini_fr", sl.toString()).apply(); } }
+                      if (round % 4 == 0) { try { org.json.JSONObject so = new org.json.JSONObject(http("GET", "/api/stories", null)); if (so.has("users")) storyUsers = so.getJSONArray("users"); } catch (SecurityException se2) { throw se2; } catch (Throwable x3) { } }
                       org.json.JSONObject co = new org.json.JSONObject(http("GET", "/api/chats", null));
                       if (co.has("chats")) { chats = co.getJSONObject("chats"); getSharedPreferences("hk_auth", Context.MODE_PRIVATE).edit().putString("mini_ch", chats.toString()).apply(); }
                       h.post(new Runnable() { public void run() { try { if (miniOn && mode == 0) paintList(); refresh(); } catch (Throwable t) { } } });
@@ -2402,7 +2417,7 @@ jobs:
             private void showList() {
               try {
                 mode = 0; peer = ""; bfrm = ""; lastSig = "";
-                backB.setVisibility(View.GONE); callB.setVisibility(View.GONE); hav.setVisibility(View.GONE); ttl.setText("قمران");
+                backB.setVisibility(View.GONE); callB.setVisibility(View.GONE); hav.setVisibility(View.GONE); ((View) hav.getTag()).setVisibility(View.GONE); ttl.setText("قمران");
                 host.removeAllViews();
                 android.widget.ScrollView s = new android.widget.ScrollView(this);
                 listCol = new LinearLayout(this); listCol.setOrientation(LinearLayout.VERTICAL); listCol.setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -2417,6 +2432,7 @@ jobs:
             private void paintList() {
               if (listCol == null || mode != 0) return;
               listCol.removeAllViews();
+              addStoryStrip();
               java.util.ArrayList<String> ord = new java.util.ArrayList<>();
               try {
                 java.util.ArrayList<String> ks = new java.util.ArrayList<>(); java.util.Iterator<String> it = chats.keys(); while (it.hasNext()) ks.add(it.next());
@@ -2449,7 +2465,7 @@ jobs:
               try {
                 mode = 1; peer = id; peerName = (nm == null || nm.isEmpty()) ? nameOf(id) : nm; lastSig = ""; bfrm = id;
                 backB.setVisibility(View.VISIBLE); callB.setVisibility(View.VISIBLE); ttl.setText(peerName.isEmpty() ? "المحادثة" : peerName);
-                android.graphics.Bitmap bm = fpic.get(id); if (bm != null) { hav.setImageBitmap(bm); hav.setVisibility(View.VISIBLE); } else hav.setVisibility(View.GONE);
+                android.graphics.Bitmap bm = fpic.get(id); if (bm != null) { hav.setImageBitmap(bm); hav.setVisibility(View.VISIBLE); ((View) hav.getTag()).setVisibility(View.VISIBLE); } else { hav.setVisibility(View.GONE); ((View) hav.getTag()).setVisibility(View.GONE); }
                 host.removeAllViews();
                 LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0C0620, 0xFF190A31}));
                 sc = new android.widget.ScrollView(this); sc.setFillViewport(true);
@@ -2457,31 +2473,20 @@ jobs:
                 sc.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 col.addView(sc, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
                 stkPan = new LinearLayout(this); stkPan.setOrientation(LinearLayout.VERTICAL); stkPan.setVisibility(View.GONE);
-                GradientDrawable pg = new GradientDrawable(); pg.setColor(0xFF140B2A); pg.setCornerRadii(new float[]{dp(22), dp(22), dp(22), dp(22), 0, 0, 0, 0}); stkPan.setBackground(pg); stkPan.setPadding(dp(8), dp(8), dp(8), dp(4));
-                android.widget.ScrollView ss = new android.widget.ScrollView(this);
-                android.widget.GridLayout gl = new android.widget.GridLayout(this); gl.setColumnCount(5);
-                final String[] ids = stickerIds();
-                for (final String sid : ids) {
-                  String shown = artShow(sid); if (shown == null) continue;
-                  TextView c = mk(shown, 34, Color.WHITE); c.setGravity(Gravity.CENTER);
-                  c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { stkPan.setVisibility(View.GONE); sendMini("🎟 ملصق", sid); } });
-                  android.widget.GridLayout.LayoutParams gp = new android.widget.GridLayout.LayoutParams(); gp.width = Math.max(dp(60), (sw - dp(32)) / 5); gp.height = dp(60); gl.addView(c, gp);
-                }
-                ss.addView(gl); stkPan.addView(ss, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
-                LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(8), dp(6), dp(8), dp(12));
-                TextView mic = mk("🎙", 20, Color.WHITE); mic.setGravity(Gravity.CENTER); GradientDrawable mg = new GradientDrawable(); mg.setShape(GradientDrawable.OVAL); mg.setColor(0x22FFFFFF); mic.setBackground(mg);
-                mic.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeMini(); openApp(); } });
+                GradientDrawable pg = new GradientDrawable(); pg.setColor(0xFF150B2C); pg.setCornerRadii(new float[]{dp(24), dp(24), dp(24), dp(24), 0, 0, 0, 0}); stkPan.setBackground(pg);
+                LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(8), dp(8), dp(8), dp(12));
+                View mic = icb("mic", 44, 0x22FFFFFF, new Runnable() { public void run() { closeMini(); openApp(); } });
                 LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(44), dp(44)); mlp.setMarginEnd(dp(6)); bar.addView(mic, mlp);
                 LinearLayout pill = new LinearLayout(this); pill.setOrientation(LinearLayout.HORIZONTAL); pill.setGravity(Gravity.CENTER_VERTICAL);
-                GradientDrawable pl = new GradientDrawable(); pl.setColor(0x22FFFFFF); pl.setCornerRadius(dp(26)); pl.setStroke(dp(1), 0x33FFFFFF); pill.setBackground(pl); pill.setPadding(dp(14), 0, dp(6), 0);
+                GradientDrawable pl = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x30FFFFFF, 0x1CFFFFFF}); pl.setCornerRadius(dp(26)); pl.setStroke(dp(1), 0x40FFFFFF); pill.setBackground(pl); pill.setPadding(dp(14), 0, dp(6), 0);
                 inp = new android.widget.EditText(this); inp.setHint("اكتب رسالة…"); inp.setHintTextColor(0x88FFFFFF); inp.setTextColor(Color.WHITE); inp.setTextSize(14.5f); inp.setMaxLines(3); inp.setBackground(null); inp.setPadding(0, dp(10), 0, dp(10));
                 pill.addView(inp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                TextView sb = mk("🙂", 18, Color.WHITE); sb.setGravity(Gravity.CENTER); GradientDrawable sbg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x66FFD23F, 0x66FF5F8F}); sbg.setShape(GradientDrawable.OVAL); sbg.setStroke(dp(1), 0x99FFD23F); sb.setBackground(sbg);
-                sb.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { stkPan.setVisibility(stkPan.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE); } });
+                View pin = icb("clip", 36, 0, new Runnable() { public void run() { pickMedia("msg"); } });
+                pill.addView(pin, new LinearLayout.LayoutParams(dp(36), dp(36)));
+                View sb = icb("smile", 36, 0, new Runnable() { public void run() { toggleStk(); } });
                 pill.addView(sb, new LinearLayout.LayoutParams(dp(36), dp(36)));
                 bar.addView(pill, new LinearLayout.LayoutParams(0, dp(48), 1f));
-                TextView snd = mk("➤", 19, Color.WHITE); snd.setGravity(Gravity.CENTER); GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFF7EB3, 0xFF7B4BD0}); sg.setShape(GradientDrawable.OVAL); snd.setBackground(sg); snd.setRotation(180);
-                snd.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { String t = inp.getText().toString().trim(); if (!t.isEmpty()) { inp.setText(""); sendMini(t); } } });
+                View snd = icb("send", 48, 2, new Runnable() { public void run() { String t = inp.getText().toString().trim(); if (!t.isEmpty()) { inp.setText(""); sendMini(t); } } });
                 LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(48), dp(48)); slp.setMarginStart(dp(6)); bar.addView(snd, slp);
                 col.addView(stkPan, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2510,6 +2515,7 @@ jobs:
                   LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); dl.topMargin = dp(10); dl.bottomMargin = dp(4); list.addView(dy, dl);
                 }
                 if (tt > 0) prevT = tt;
+                if (stk && i >= it.length() - 12) { android.webkit.WebView sv = stickerView(m.optString("st", "")); if (sv != null) { LinearLayout.LayoutParams sp2 = new LinearLayout.LayoutParams(dp(130), dp(130)); sp2.gravity = mine ? Gravity.START : Gravity.END; sp2.topMargin = dp(3); sp2.setMarginStart(dp(mine ? 0 : 30)); sp2.setMarginEnd(dp(mine ? 30 : 0)); list.addView(sv, sp2); continue; } }
                 boolean bigStk = art != null; boolean txtStk = bigStk && art.length() > 0 && Character.isLetter(art.codePointAt(0));
                 LinearLayout wrap = new LinearLayout(this); wrap.setOrientation(LinearLayout.VERTICAL);
                 TextView b = mk(t, bigStk ? (txtStk ? 30 : 56) : stk ? 20 : 15, txtStk ? 0xFFFFD36E : Color.WHITE); b.setGravity(Gravity.START); b.setLineSpacing(0, 1.12f);
@@ -2588,32 +2594,268 @@ jobs:
               try {
                 if (peer.isEmpty()) return;
                 final String who = peer;
-                final TextView tmp = mk(t, 14, 0xAAFFFFFF); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); lp.gravity = Gravity.START; lp.topMargin = dp(4);
-                GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(dp(16)); bg.setColor(0x886A3FC0); tmp.setBackground(bg); tmp.setPadding(dp(12), dp(7), dp(12), dp(7)); list.addView(tmp, lp);
-                sc.post(new Runnable() { public void run() { sc.fullScroll(View.FOCUS_DOWN); } });
+                final TextView tmp;
+                if (stId == null) {
+                  tmp = mk(t, 15, 0xCCFFFFFF); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); lp.gravity = Gravity.START; lp.topMargin = dp(3);
+                  GradientDrawable bg = new GradientDrawable(); float r = dp(20), q = dp(6); bg.setCornerRadii(new float[]{r, r, r, r, r, r, q, q}); bg.setColor(0x886A3FC0); tmp.setBackground(bg); tmp.setPadding(dp(14), dp(8), dp(14), dp(8)); list.addView(tmp, lp);
+                  sc.post(new Runnable() { public void run() { sc.fullScroll(View.FOCUS_DOWN); } });
+                } else tmp = null;
                 new Thread(new Runnable() { public void run() {
                   try {
                     String r = http("POST", "/api/msg", (stId == null ? new org.json.JSONObject().put("text", t).put("to", who) : new org.json.JSONObject().put("text", t).put("to", who).put("st", stId)).toString());
                     final String er = new org.json.JSONObject(r).optString("error", "");
-                    if (er.isEmpty()) { lastSig = ""; h.post(new Runnable() { public void run() { tmp.setTextColor(Color.WHITE); } }); }
-                    else h.post(new Runnable() { public void run() { try { tmp.setText("⚠️ " + t + "  (" + er + ")"); } catch (Throwable x) { } } });
-                  } catch (Throwable e) { h.post(new Runnable() { public void run() { try { tmp.setText("⚠️ " + t + "  (لا يوجد اتصال)"); } catch (Throwable x) { } } }); }
+                    if (er.isEmpty()) {
+                      lastSig = "";
+                      try { final org.json.JSONObject o = new org.json.JSONObject(http("GET", "/api/msgs?limit=20&with=" + java.net.URLEncoder.encode(who, "UTF-8"), null)); if (o.has("items")) { org.json.JSONArray ia = o.getJSONArray("items"); for (int k = 0; k < ia.length(); k++) { org.json.JSONObject m = ia.getJSONObject(k); if (m.has("img")) m.put("img", 1); } h.post(new Runnable() { public void run() { try { if (miniOn && mode == 1 && who.equals(peer)) render(o); } catch (Throwable x) { } } }); } } catch (Throwable x2) { }
+                    } else if (tmp != null) h.post(new Runnable() { public void run() { try { tmp.setText("⚠️ " + t + "  (" + er + ")"); } catch (Throwable x) { } } });
+                  } catch (Throwable e) { if (tmp != null) h.post(new Runnable() { public void run() { try { tmp.setText("⚠️ " + t + "  (لا يوجد اتصال)"); } catch (Throwable x) { } } }); }
                 } }).start();
               } catch (Throwable e) { }
+            }
+
+            /* ===== أيقونات مرسومة (مسارات Material) ===== */
+            private static final java.util.HashMap<String, String> ICP = new java.util.HashMap<>();
+            static {
+              ICP.put("call", "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z");
+              ICP.put("mic", "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z");
+              ICP.put("clip", "M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z");
+              ICP.put("send", "M21 12L3 3v7l12 2-12 2v7z");
+              ICP.put("close", "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z");
+              ICP.put("back", "M4 11h12.17l-5.59-5.59L12 4l8 8-8 8-1.41-1.41L16.17 13H4v-2z");
+              ICP.put("full", "M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z");
+              ICP.put("smile", "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z");
+              ICP.put("add", "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z");
+            }
+
+            static class Ic extends View {
+              private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+              private android.graphics.Path path; private final String k;
+              Ic(Context c, String k) {
+                super(c); this.k = k;
+                try { String d = ICP.get(k); if (d != null) path = androidx.core.graphics.PathParser.createPathFromPathData(d); } catch (Throwable t) { path = null; }
+                pt.setColor(Color.WHITE); pt.setStyle(android.graphics.Paint.Style.FILL);
+              }
+              @Override protected void onDraw(android.graphics.Canvas c) {
+                try {
+                  if (path == null) return;
+                  float s = Math.min(getWidth(), getHeight()) / 24f;
+                  c.save(); c.translate((getWidth() - 24 * s) / 2f, (getHeight() - 24 * s) / 2f); c.scale(s, s);
+                  if ("send".equals(k)) { c.translate(24, 0); c.scale(-1, 1); c.translate(0, 0); }
+                  c.drawPath(path, pt); c.restore();
+                } catch (Throwable t) { }
+              }
+            }
+
+            /** زر دائري بأيقونة مرسومة. bg: لون، أو 0 شفاف، 1 أخضر، 2 وردي-بنفسجي. */
+            private View icb(String k, int box, int bg, final Runnable r) {
+              FrameLayout f = new FrameLayout(this);
+              if (bg != 0) {
+                GradientDrawable g;
+                if (bg == 1) g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF34D399, 0xFF0B8F63});
+                else if (bg == 2) g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFF7EB3, 0xFF7B4BD0});
+                else { g = new GradientDrawable(); g.setColor(bg); }
+                g.setShape(GradientDrawable.OVAL); f.setBackground(g);
+              }
+              int isz = Math.round(dp(box) * ("send".equals(k) ? .46f : .5f));
+              FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(isz, isz); lp.gravity = Gravity.CENTER; f.addView(new Ic(this, k), lp);
+              f.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { try { r.run(); } catch (Throwable t) { } } });
+              return f;
+            }
+
+            /* ===== معرض الصور (الدبوس) والقصص ===== */
+            private void pickMedia(String md) {
+              try {
+                pendingMode = md; pendingPeer = peer;
+                startActivity(new Intent(this, BubblePick.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY));
+              } catch (Throwable t) { toast("تعذّر فتح المعرض"); }
+            }
+
+            private void toast(final String m) { h.post(new Runnable() { public void run() { try { android.widget.Toast.makeText(BubbleService.this, m, android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable t) { } } }); }
+
+            private void uploadImg(final String img, final String md, final String who) {
+              new Thread(new Runnable() { public void run() {
+                try {
+                  boolean story = "story".equals(md);
+                  String r = story ? http("POST", "/api/stories", new org.json.JSONObject().put("img", img).toString()) : http("POST", "/api/msg", new org.json.JSONObject().put("text", "").put("to", who == null ? "" : who).put("img", img).toString());
+                  String er = new org.json.JSONObject(r).optString("error", "");
+                  if (er.isEmpty()) { toast(story ? "تمت إضافة القصة ✓" : "تم إرسال الصورة ✓"); lastSig = ""; if (story) { try { org.json.JSONObject so = new org.json.JSONObject(http("GET", "/api/stories", null)); if (so.has("users")) storyUsers = so.getJSONArray("users"); h.post(new Runnable() { public void run() { try { if (miniOn && mode == 0) paintList(); } catch (Throwable t) { } } }); } catch (Throwable t) { } } }
+                  else toast("تعذّر الإرسال (" + er + ")");
+                } catch (Throwable e) { toast("لا يوجد اتصال"); }
+              } }).start();
+            }
+
+            private void addStoryStrip() {
+              try {
+                android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
+                LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setPadding(dp(6), dp(4), dp(6), dp(8));
+                LinearLayout mine = new LinearLayout(this); mine.setOrientation(LinearLayout.VERTICAL); mine.setGravity(Gravity.CENTER_HORIZONTAL);
+                FrameLayout plus = new FrameLayout(this); GradientDrawable pgd = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x55FFD23F, 0x55FF5F8F}); pgd.setShape(GradientDrawable.OVAL); pgd.setStroke(dp(2), 0xAAFFC857); plus.setBackground(pgd);
+                FrameLayout.LayoutParams pl2 = new FrameLayout.LayoutParams(dp(26), dp(26)); pl2.gravity = Gravity.CENTER; plus.addView(new Ic(this, "add"), pl2);
+                mine.addView(plus, new LinearLayout.LayoutParams(dp(62), dp(62))); TextView ml = mk("قصتك", 11, 0xCCFFFFFF); mine.addView(ml);
+                mine.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickMedia("story"); } });
+                LinearLayout.LayoutParams ml2 = new LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT); row.addView(mine, ml2);
+                for (int i = 0; i < storyUsers.length(); i++) {
+                  final org.json.JSONObject u = storyUsers.getJSONObject(i); final String id = u.optString("id"), nm = u.optString("name", "");
+                  if (id.equals(myId)) continue;
+                  LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER_HORIZONTAL);
+                  FrameLayout rg = new FrameLayout(this); GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFFD23F, 0xFFFF5F8F, 0xFF8A5CFF}); g.setShape(GradientDrawable.OVAL); rg.setBackground(g); rg.setPadding(dp(3), dp(3), dp(3), dp(3));
+                  View av = avatar(id, nm, dp(56)); rg.addView(av, new FrameLayout.LayoutParams(dp(56), dp(56)));
+                  c.addView(rg, new LinearLayout.LayoutParams(dp(62), dp(62)));
+                  TextView t = mk(nm, 11, 0xCCFFFFFF); t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); t.setMaxWidth(dp(66)); c.addView(t);
+                  final int idx = i; c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showStory(idx, 0); } });
+                  row.addView(c, new LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
+                }
+                hs.addView(row); listCol.addView(hs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                View sep = new View(this); sep.setBackgroundColor(0x14FFFFFF); listCol.addView(sep, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+              } catch (Throwable t) { }
+            }
+
+            private void showStory(final int ui, final int ii) {
+              try {
+                final org.json.JSONObject u = storyUsers.getJSONObject(ui); final org.json.JSONArray it = u.getJSONArray("items");
+                if (ii >= it.length()) { host.removeView(host.findViewWithTag("story")); return; }
+                View old = host.findViewWithTag("story"); if (old != null) host.removeView(old);
+                final org.json.JSONObject s = it.getJSONObject(ii);
+                FrameLayout ov = new FrameLayout(this); ov.setTag("story"); ov.setBackgroundColor(0xFF000000);
+                String img = s.optString("img", ""); int k = img.indexOf("base64,");
+                if (k > 0) { try { byte[] bb = android.util.Base64.decode(img.substring(k + 7), 0); android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(bb, 0, bb.length); ImageView iv = new ImageView(this); iv.setImageBitmap(bm); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); ov.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); } catch (Throwable t) { } }
+                else { ov.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF6A3FC0, 0xFFE07BB0})); }
+                String tx = s.optString("text", ""); if (!tx.isEmpty()) { TextView t = mk(tx, k > 0 ? 17 : 26, Color.WHITE); t.setTypeface(Typeface.DEFAULT_BOLD); t.setPadding(dp(24), dp(14), dp(24), dp(14)); t.setShadowLayer(8, 0, 2, 0xFF000000); FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); tl.gravity = k > 0 ? Gravity.BOTTOM : Gravity.CENTER; ov.addView(t, tl); }
+                LinearLayout top = new LinearLayout(this); top.setOrientation(LinearLayout.HORIZONTAL); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(12), dp(10), dp(12), dp(10)); top.setBackgroundColor(0x66000000);
+                LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(dp(36), dp(36)); al.setMarginEnd(dp(10)); top.addView(avatar(u.optString("id"), u.optString("name"), dp(36)), al);
+                TextView nm = mk(u.optString("name", "") + "  ·  " + (ii + 1) + "/" + it.length(), 14, Color.WHITE); nm.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); top.addView(nm, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(icb("close", 36, 0x33FFFFFF, new Runnable() { public void run() { View o2 = host.findViewWithTag("story"); if (o2 != null) host.removeView(o2); } }), new LinearLayout.LayoutParams(dp(36), dp(36)));
+                ov.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ov.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showStory(ui, ii + 1); } });
+                host.addView(ov, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                final String sid = s.optString("id");
+                new Thread(new Runnable() { public void run() { try { http("POST", "/api/stories", new org.json.JSONObject().put("view", sid).toString()); } catch (Throwable t) { } } }).start();
+              } catch (Throwable t) { }
+            }
+
+            /* ===== ملصقات التطبيق المتحركة داخل الفقاعة (WebView) ===== */
+            private void prefetchStk(final SharedPreferences sp) {
+              try {
+                stkCss = sp.getString("stk_css", ""); String js = sp.getString("stk_js", ""); if (!js.isEmpty() && svgMap == null) parseStk(js);
+              } catch (Throwable t) { }
+              new Thread(new Runnable() { public void run() {
+                try {
+                  String js = http("GET", "/stickers2.js", null); String pg = http("GET", "/stkpanel.html", null);
+                  int a = pg.indexOf("<style id=\"an\">"), b = pg.indexOf("</style>", a);
+                  if (js.contains("STKART2") && a >= 0 && b > a) {
+                    final String css = pg.substring(a + 15, b); final String fjs = js;
+                    getSharedPreferences("hk_auth", Context.MODE_PRIVATE).edit().putString("stk_js", fjs).putString("stk_css", css).apply();
+                    boolean had = svgMap != null; stkCss = css; if (!had) { parseStk(fjs); h.post(new Runnable() { public void run() { try { lastSig = ""; } catch (Throwable t) { } } }); }
+                  }
+                } catch (Throwable t) { }
+              } }).start();
+            }
+
+            private void parseStk(String js) {
+              try {
+                int i = js.indexOf('['), j = js.lastIndexOf(']'); org.json.JSONArray cats = new org.json.JSONArray(js.substring(i, j + 1));
+                java.util.HashMap<String, String> mp = new java.util.HashMap<>();
+                for (int c = 0; c < cats.length(); c++) { org.json.JSONArray l = cats.getJSONArray(c).getJSONArray(2); for (int k = 0; k < l.length(); k++) { org.json.JSONArray x = l.getJSONArray(k); mp.put(x.getString(0), x.getString(1)); } }
+                svgMap = mp;
+              } catch (Throwable t) { }
+            }
+
+            private android.webkit.WebView stickerView(String id) {
+              try {
+                if (svgMap == null || id == null || !id.matches("b\\d{1,2}_\\d{1,2}")) return null;
+                String svg = svgMap.get(id); if (svg == null) return null;
+                android.webkit.WebView wv = new android.webkit.WebView(this);
+                wv.setBackgroundColor(0); wv.setLayerType(View.LAYER_TYPE_SOFTWARE, null); wv.setVerticalScrollBarEnabled(false); wv.setHorizontalScrollBarEnabled(false); wv.setClickable(false); wv.setFocusable(false);
+                String html = "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>" + stkCss + "html,body{margin:0;background:transparent;overflow:hidden}.stk-art{width:100vw;height:100vh}.stk-art svg{width:100%;height:100%}</style></head><body><div class='stk-art'>" + svg + "</div></body></html>";
+                wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+                return wv;
+              } catch (Throwable t) { return null; }
+            }
+
+            private void toggleStk() {
+              try {
+                if (stkPan.getVisibility() == View.VISIBLE) { stkPan.setVisibility(View.GONE); return; }
+                if (stkWeb == null) {
+                  SharedPreferences sp = getSharedPreferences("hk_auth", Context.MODE_PRIVATE);
+                  android.webkit.WebView wv = new android.webkit.WebView(this); wv.setBackgroundColor(0xFF150B2C);
+                  wv.getSettings().setJavaScriptEnabled(true); wv.getSettings().setDomStorageEnabled(true);
+                  wv.addJavascriptInterface(new Object() { @android.webkit.JavascriptInterface public void pick(final String sid) { h.post(new Runnable() { public void run() { try { if (sid != null && sid.matches("b\\d{1,2}_\\d{1,2}")) { stkPan.setVisibility(View.GONE); sendMini("🎟 ملصق", sid); } } catch (Throwable t) { } } }); } }, "BubbleSt");
+                  wv.loadUrl(sp.getString("b", "") + "/stkpanel.html?bub=1");
+                  stkWeb = wv;
+                }
+                if (stkWeb.getParent() != stkPan) { if (stkWeb.getParent() != null) ((ViewGroup) stkWeb.getParent()).removeView(stkWeb); stkPan.addView(stkWeb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(270))); }
+                stkPan.setVisibility(View.VISIBLE);
+              } catch (Throwable t) { }
             }
 
             private TextView btn(String t, final Runnable r) { TextView v = mk(t, 18, Color.WHITE); v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { r.run(); } }); return v; }
 
             private void closeMini() {
+              try { if (stkWeb != null) { try { if (stkWeb.getParent() != null) ((ViewGroup) stkWeb.getParent()).removeView(stkWeb); stkWeb.destroy(); } catch (Throwable t1) { } stkWeb = null; } } catch (Throwable t0) { }
               try { if (miniOn) { miniOn = false; wm.removeView(mini); } } catch (Throwable t) { }
             }
 
             @Override public void onDestroy() { try { h.removeCallbacks(tick); closeMini(); removeAll(); } catch (Throwable t) { } super.onDestroy(); }
           }
+
+          /** يفتح معرض الجهاز لاختيار صورة (أو فيديو) من الفقاعة، ثم يسلّمها للخدمة. */
+          class BubblePick extends android.app.Activity {
+            @Override protected void onCreate(android.os.Bundle b) {
+              super.onCreate(b);
+              try {
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+                startActivityForResult(i, 7);
+              } catch (Throwable t) { finish(); }
+            }
+
+            @Override protected void onActivityResult(int rq, int rs, Intent d) {
+              super.onActivityResult(rq, rs, d);
+              try {
+                if (rs == RESULT_OK && d != null && d.getData() != null) {
+                  android.net.Uri u = d.getData(); String mt = getContentResolver().getType(u);
+                  if (mt != null && mt.startsWith("video")) {
+                    android.widget.Toast.makeText(this, "الفيديو يُرسل من التطبيق — فتحته لك", android.widget.Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("go", "pchat"));
+                  } else {
+                    String img = shrink(u);
+                    if (img != null) startService(new Intent(this, BubbleService.class).setAction("sendimg"));
+                    else { BubbleService.pendingImg = null; android.widget.Toast.makeText(this, "تعذّرت قراءة الصورة", android.widget.Toast.LENGTH_SHORT).show(); }
+                    if (img != null) BubbleService.pendingImg = img;
+                  }
+                }
+              } catch (Throwable t) { }
+              finish();
+            }
+
+            private String shrink(android.net.Uri u) {
+              try {
+                java.io.InputStream in = getContentResolver().openInputStream(u);
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options(); o.inJustDecodeBounds = true; android.graphics.BitmapFactory.decodeStream(in, null, o); in.close();
+                int sm = Math.max(o.outWidth, o.outHeight), ss = 1; while (sm / ss > 1800) ss *= 2;
+                o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = ss;
+                in = getContentResolver().openInputStream(u); android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in, null, o); in.close();
+                if (bm == null) return null;
+                int rot = 0;
+                try { if (Build.VERSION.SDK_INT >= 24) { java.io.InputStream ei = getContentResolver().openInputStream(u); int ori = new android.media.ExifInterface(ei).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1); ei.close(); rot = ori == 6 ? 90 : ori == 3 ? 180 : ori == 8 ? 270 : 0; } } catch (Throwable t) { }
+                int max = 1000, q = 80;
+                for (int n = 0; n < 8; n++) {
+                  float sc = Math.min(1f, max / (float) Math.max(bm.getWidth(), bm.getHeight()));
+                  android.graphics.Matrix m = new android.graphics.Matrix(); m.postScale(sc, sc); if (rot != 0) m.postRotate(rot);
+                  android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+                  java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); out.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, bo);
+                  String b64 = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+                  if (b64.length() <= 190000) return b64;
+                  max = (int) (max * .82); q = Math.max(48, q - 6);
+                }
+              } catch (Throwable t) { }
+              return null;
+            }
+          }
           JAVA
           sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <application#' $M
           sed -i 's#</application>#    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n        <activity android:name=".AnswerActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay" />\n        <activity android:name=".InCallActivity" android:exported="false" android:label="مكالمة قمران" android:launchMode="singleTask" android:taskAffinity="app.hekaya.two.call" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />\n    </application>#' $M
-          sed -i 's#</application>#    <service android:name=".BubbleService" android:exported="false" />\n    </application>#' $M
+          sed -i 's#</application>#    <service android:name=".BubbleService" android:exported="false" />\n    <activity android:name=".BubblePick" android:label="BubbleService" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" />\n    </application>#' $M
           # محرك الصوت الأصلي (WebRTC): نختار نسخة موجودة فعلاً في Maven
           META=$(curl -fsS https://repo1.maven.org/maven2/io/getstream/stream-webrtc-android/maven-metadata.xml || true)
           if echo "$META" | grep -q '<version>1.3.8</version>'; then WV=1.3.8; else WV=$(echo "$META" | sed -n 's#.*<release>\(.*\)</release>.*#\1#p' | head -1); fi
