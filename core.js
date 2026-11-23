@@ -410,11 +410,12 @@ $('meBtn').onclick = () => go('profile');
 $('adminBtn').onclick = () => go('admin');
 
 /* ===================== التنقّل ===================== */
-const VIEWS = ['inbox','asal','weather','events','movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','songs','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
+const VIEWS = ['inbox','asal','weather','events','movies','admin','friends','notifs','pchat','profile','home','daily','chat','album','games','more','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 const SUBS = ['asal','weather','events','movies','admin','profile','couple','bd','miles','settings','occ','garden','news','kidroom','kidalbum','cinema','draw','asalgarden'];
 const GONE = ['daily', 'garden', 'news', 'album', 'occ'];
 function go(name) {
   if (GONE.includes(name)) name = 'home';
+  if (name === 'songs') name = 'games';
   if (!VIEWS.includes(name)) return;
   if (name === 'admin' && !acct.isAdmin()) return;
   if ((name === 'couple' || name === 'miles') && document.body.classList.contains('nolegacy') && !document.body.classList.contains('haspt')) { toast('تفتح هذه الصفحة عندما ترتبط بشريك من صفحة الأصدقاء 💞'); return; }
@@ -435,7 +436,7 @@ function go(name) {
   if (name === 'home') renderHome();
   if (name === 'daily') { dPeriod = periodOf(new Date().getHours()); dayOffset = 0; renderDaily(); }
   if (name === 'chat') { renderChat(); if (window.bot) bot.onOpen(); }
-  if (name === 'songs') renderSongs();
+  if (name === 'games' && window.games) games.render();
   if (name === 'album') renderAlbum();
   if (name === 'couple') renderCouple();
   if (name === 'bd') renderBd();

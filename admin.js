@@ -13,7 +13,7 @@
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
 
-  const PAGES = [['pchat', '💬 المحادثة'], ['chat', '🤖 الدردشة الذكية'], ['daily', '💌 رسالة اليوم'], ['album', '📸 الألبوم'], ['songs', '🎵 الأغاني'], ['couple', '💞 أنا وحبيبي'], ['bd', '🎂 عيد الميلاد'], ['miles', '🏆 مسار أيامنا'], ['occ', '📅 المناسبات'], ['garden', '🌱 الحديقة'], ['news', '📰 النشرة'], ['cinema', '🎬 السينما'], ['draw', '🎨 الرسم'], ['asal', '👧 شخصية عسل'], ['settings', '⚙️ الإعدادات'], ['more', '☰ المزيد']];
+  const PAGES = [['pchat', '💬 المحادثة'], ['chat', '🤖 الدردشة الذكية'], ['daily', '💌 رسالة اليوم'], ['album', '📸 الألبوم'], ['games', '🎮 الألعاب'], ['couple', '💞 أنا وحبيبي'], ['bd', '🎂 عيد الميلاد'], ['miles', '🏆 مسار أيامنا'], ['occ', '📅 المناسبات'], ['garden', '🌱 الحديقة'], ['news', '📰 النشرة'], ['cinema', '🎬 السينما'], ['draw', '🎨 الرسم'], ['asal', '👧 شخصية عسل'], ['settings', '⚙️ الإعدادات'], ['more', '☰ المزيد']];
   const ST = { active: ['نشط', 'ok'], pending: ['بانتظار الموافقة', 'wait'], disabled: ['معطّل', 'off'], suspended: ['حظر مؤقت', 'tmp'], banned: ['حظر دائم', 'ban'] };
   const ERR = { bad_name: 'الاسم من حرفين إلى 24 حرفًا', bad_user: 'اسم المستخدم: أحرف إنجليزية/أرقام/_ فقط (1–20)', bad_pass: 'كلمة السر من 1 إلى 60 حرفًا (والمستخدم العادي يحتاج 8 خانات)', bad_birth: 'تاريخ الميلاد غير صالح (العمر 10–100)', user_taken: 'اسم المستخدم مستخدم من قبل', self: 'لا يمكنك تنفيذ هذا على حسابك', last_admin: 'لا يمكن إزالة آخر مسؤول', bad_partner: 'الشريك غير صالح', forbidden: 'غير مسموح' };
   const tabs = [['ov', '📊', 'نظرة عامة'], ['us', '👥', 'المستخدمون'], ['pg', '🚧', 'الصفحات'], ['sg', '📝', 'التسجيل'], ['lg', '📜', 'السجل'], ['me', '⚙️', 'إعداداتي']];
@@ -269,7 +269,7 @@
     root.innerHTML = `<div class="glass ad-card"><b>التحكم بصفحات الموقع</b><p class="muted">توقيف الصفحة يظهر رسالة للمستخدمين. الإخفاء يزيل مداخلها بالكامل. المسؤول لا يتأثر بأي قيد.</p></div>
       ${PAGES.map(p => { const v = pg[p[0]] || {}, m = v.mode || ''; return `<div class="glass ad-card ad-pg" data-id="${p[0]}"><div class="ad-row"><b>${p[1]}</b></div>
         <div class="pf-seg ad-seg" data-seg><button type="button" data-m="" class="${!m ? 'on' : ''}">متاحة</button><button type="button" data-m="suspended" class="${m === 'suspended' ? 'on' : ''}">موقوفة مؤقتًا</button><button type="button" data-m="hidden" class="${m === 'hidden' ? 'on' : ''}">محجوبة</button></div>
-        <input class="ad-note" maxlength="160" placeholder="رسالة تظهر للمستخدم (اختياري)" value="${esc(v.note || '')}" ${m ? '' : 'hidden'}></div>`; }).join('')}
+        <input class="ad-note" maxlength="160" placeholder="✍️ اكتب سبب التعطيل — تظهر للمستخدم (اختياري)" value="${esc(v.note || '')}" ${m ? '' : 'hidden'}></div>`; }).join('')}
       <button type="button" class="btn lg-go" id="adPgSave"><span>حفظ التغييرات</span></button><div class="ad-err" id="adPgErr"></div>`;
     root.querySelectorAll('[data-seg]').forEach(seg => seg.onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); seg.parentNode.querySelector('.ad-note').hidden = !b.dataset.m; });
     $$('adPgSave').onclick = async () => {

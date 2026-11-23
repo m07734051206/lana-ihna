@@ -44,7 +44,7 @@
     d.innerHTML = '<div class="fp-load"><span class="fd-dots"><i></i><i></i><i></i></span></div>';
     const r = await api('/api/profile/view?id=' + encodeURIComponent(id));
     if (!r.ok || !r.j || !r.j.p) { d.innerHTML = '<div class="fp-load"><p>تعذّر فتح الملف</p>' + (o.overlay ? '<button type="button" class="btn" id="fpX0">رجوع</button>' : '') + '</div>'; if ($$('fpX0')) $$('fpX0').onclick = close; return; }
-    const P = r.j.p, rel = r.j.rel, st = r.j.stats, full = rel === 'self' || rel === 'ok', isMe = rel === 'self';
+    const P = r.j.p; try { people.remember(P); } catch (e) { } const rel = r.j.rel, st = r.j.stats, full = rel === 'self' || rel === 'ok', isMe = rel === 'self';
     const pt = window.friends && friends.partner && friends.partner(), isPt = pt && pt.id === id && !nolegacy();
     const bg = r.j.cover ? `center/cover url(${r.j.cover})` : CG()[P.cg || 0] || CG()[0];
     const isAdm = !!P.founder || P.role === 'admin';
@@ -58,9 +58,9 @@
       ${isAdm ? '<span class="fp-role">👑 ' + (P.founder ? 'مؤسس قمران' : 'مسؤول') + '</span>' : ''}${isPt ? '<span class="fp-pt">💞 شريكك</span>' : ''}${P.status ? `<span class="pf-status">${esc(P.status)}</span>` : ''}
       ${P.bio ? `<p class="fp-bio">${esc(P.bio)}</p>` : ''}${sig}
       <div class="fp-chips">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>
-      ${st ? `<div class="fp-stats"><div><b>${st.posts}</b><small>منشور</small></div><div><b>${st.friends}</b><small>صديق</small></div><div><b>${P.created ? Math.max(1, Math.round((Date.now() - P.created) / 864e5)) : '—'}</b><small>يوم معنا</small></div></div>` : '<p class="fp-lock">🔒 أضفه كصديق لترى منشوراته ومعلوماته.</p>'}
+      ${st ? `<div class="fp-stats"><div><b>${st.posts}</b><small>منشور</small></div><div><b>${st.friends < 0 ? '🔒' : st.friends}</b><small>صديق</small></div><div><b>${P.created ? Math.max(1, Math.round((Date.now() - P.created) / 864e5)) : '—'}</b><small>يوم معنا</small></div></div>` : '<p class="fp-lock">🔒 أضفه كصديق لترى منشوراته ومعلوماته.</p>'}
       <div class="fp-acts">${acts}</div>
-      ${full ? `<div class="fp-tabs" id="fpTabs">${TABS.map(t => `<button type="button" data-tb="${t[0]}"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div><div id="fpTabBody" class="fp-tb"></div>` : ''}</div>`;
+      ${(full || P.fok) ? `<div class="fp-tabs" id="fpTabs">${TABS.filter(t => full || t[0] === 'friends').map(t => `<button type="button" data-tb="${t[0]}"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div><div id="fpTabBody" class="fp-tb"></div>` : ''}</div>`;
     try { window.q2 && q2.decorate(d, Object.assign({}, P, { fx: P.fx, founder: P.founder }), isMe); } catch (e) { }
     let posts = null;
     const getPosts = async () => { if (posts) return posts; const it = []; let before = 0; for (let k = 0; k < 3; k++) { const rr = await api('/api/posts?uid=' + encodeURIComponent(id) + (before ? '&before=' + before : '')); const j = rr.ok && rr.j; if (!j || !j.items) break; it.push(...j.items); if (!j.next) break; before = j.next; } posts = it; return it; };
@@ -73,8 +73,8 @@
         box.innerHTML = '<div class="fp-about">' + rows.map(x => `<div><i>${x[0]}</i><span>${x[1]}</span><b>${esc(x[2])}</b></div>`).join('') + '</div>'; return;
       }
       if (tab === 'friends') {
-        const rr = await api('/api/user/friends?id=' + encodeURIComponent(id)); if (!$$('fpTabBody')) return; const it = (rr.ok && rr.j.items) || [];
-        box.innerHTML = it.length ? '<div class="fp-fr">' + it.map(f => `<button type="button" data-fo="${f.id}">${people.avatar(f.id, 'fp-fav', { name: f.name, gender: '' })}<b>${esc(f.name)}</b><small dir="ltr">@${esc(f.login || '')}</small></button>`).join('') + '</div>' : '<div class="fd-empty">لا أصدقاء للعرض</div>'; return;
+        const rr = await api('/api/user/friends?id=' + encodeURIComponent(id)); if (!$$('fpTabBody')) return; const it = (rr.ok && rr.j.items) || []; it.forEach(f => { try { people.remember(f); } catch (e) { } });
+        box.innerHTML = rr.j && rr.j.hidden ? '<div class="fd-empty">🔒 قائمة الأصدقاء مخفية</div>' : it.length ? '<div class="fp-fr">' + it.map(f => `<button type="button" data-fo="${f.id}">${people.avatar(f.id, 'fp-fav', { name: f.name, gender: '' })}<b>${esc(f.name)}</b><small dir="ltr">@${esc(f.login || '')}</small></button>`).join('') + '</div>' : '<div class="fd-empty">لا أصدقاء للعرض</div>'; return;
       }
       const all = await getPosts(); if (!$$('fpTabBody')) return;
       if (tab === 'photos') { const l = all.filter(p => p.img); box.innerHTML = l.length ? '<div class="fp-grid">' + l.map(p => `<a data-ph="${esc(p.img)}"><img loading="lazy" src="${esc(p.img)}" alt=""></a>`).join('') + '</div>' : '<div class="fd-empty">🖼 لا صور بعد</div>'; return; }
@@ -94,7 +94,7 @@
       if (a === 'story') { if (st && st.story && window.friends) friends.openStory(id); else if (isMe && friends.hasStory(id)) friends.openStory(id); return; }
       if (a === 'add' || a === 'accept' || a === 'cancel') { await friends.act(a, id); return o.overlay ? open(id) : build(d, id, o); }
     };
-    if (full) show(o.tab || 'photos');
+    if (full) show(o.tab || 'photos'); else if (P.fok) show('friends');
   }
   async function likePost(b) { const r = await api('/api/posts', { act: 'like', id: b.dataset.fl }); if (r.ok) { b.classList.toggle('on', r.j.me); b.innerHTML = (r.j.me ? '❤️' : '🤍') + ' <b>' + (r.j.lk || '') + '</b>'; } }
   window.fprof = { open, menu, close, build };

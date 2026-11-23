@@ -23,7 +23,7 @@ async function pbk(pass, saltHex) {
 const PRIVATE_KEY = /^(ses|usr|msg|seen|typ|pres|sub|acc|sys|ns|fr|bl|nt|cr|ytc|st|sh|pr|fd|po|sv)_/;     // مفاتيح خاصة بالسيرفر: لا تُرسل ولا تُكتب عبر /api/state
 const UIDS = new WeakMap();
 const ACCS = new WeakMap(), BLK = new WeakMap();
-const PAGE_IDS = ['pchat', 'chat', 'daily', 'album', 'songs', 'couple', 'bd', 'miles', 'occ', 'garden', 'news', 'cinema', 'draw', 'asal', 'settings', 'more'];
+const PAGE_IDS = ['pchat', 'chat', 'daily', 'album', 'games', 'couple', 'bd', 'miles', 'occ', 'garden', 'news', 'cinema', 'draw', 'asal', 'settings', 'more'];
 const STATUSES = ['active', 'pending', 'disabled', 'suspended', 'banned'];
 
 
@@ -304,7 +304,7 @@ async function getProfile(env, uid) {
   const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind('usr_' + uid).first();
   let p = {}; try { p = r ? JSON.parse(r.v) : {}; } catch (e) {}
   const a = (await getAcc(env, uid)) || { id: uid, name: uid, login: uid };
-  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, fx: p.fx || null, sig: p.sig || '', role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
+  return { id: uid, fv: ['all', 'friends', 'me'].includes(p.fv) ? p.fv : 'friends', login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, fx: p.fx || null, sig: p.sig || '', role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
 }
 async function putProfile(env, uid, p) {
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u')
@@ -622,6 +622,7 @@ export default {
         if ('gender' in b) n.gender = ['f', 'm'].includes(b.gender) ? b.gender : '';
         if ('birth' in b) { if (!validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); const ac = await getAcc(env, uid); ac.birth = String(b.birth); await saveAcc(env, ac); }
         else if ('age' in b) { const a = Math.floor(Number(b.age)); n.age = a >= 10 && a <= 100 ? a : 0; }
+        if ('fv' in b) n.fv = ['all', 'friends', 'me'].includes(b.fv) ? b.fv : 'friends';
         if ('sig' in b && accOf(request) && accOf(request).role === 'admin') n.sig = str(b.sig, 90);
         if ('theme' in b) n.theme = str(b.theme, 16);
         if ('wloc' in b) { const w = b.wloc; if (!w) n.wloc = null; else { const la = Number(w.lat), lo = Number(w.lon), nm = str(w.n, 40); if (!(la >= -90 && la <= 90 && lo >= -180 && lo <= 180) || !nm) return json({ error: 'bad_loc' }, 400); n.wloc = { n: nm, lat: Math.round(la * 100) / 100, lon: Math.round(lo * 100) / 100 }; } }
@@ -647,15 +648,16 @@ export default {
         const posts = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + id + '\\_%').first()).c || 0;
         const fr = (await frRows(env, id)).filter(r => r.st === 'ok').length;
         const st = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\' AND k > ?").bind('st\\_' + id + '\\_%', 'st_' + id + '_' + String(Date.now() - 864e5).padStart(13, '0')).first()).c || 0;
-        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, role: pf.role, fx: pf.fx || null, sig: pf.sig || '', pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', stats: full ? { posts, friends: fr, story: st > 0 } : null, now: Date.now() });
+        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, photo: pf.photo || '', role: pf.role, fx: pf.fx || null, sig: pf.sig || '', pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', fok: rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends' && rel === 'ok'), fv: rel === 'self' ? pf.fv : undefined, stats: full ? { posts, friends: (rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends')) ? fr : -1, story: st > 0 } : null, now: Date.now() });
       }
       if (p === '/api/user/friends' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
         const me = uidOf(request), id = String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
         const rel = id === me ? 'self' : await relOf(env, me, id);
-        if (!id || (rel !== 'self' && rel !== 'ok')) return json({ items: [] });
+        const pf0 = await getProfile(env, id), fv0 = pf0.fv || 'friends';
+        if (!id || rel === 'blocked' || (rel !== 'self' && !(fv0 === 'all' || (fv0 === 'friends' && rel === 'ok')))) return json({ items: [], hidden: 1 });
         const out = [];
-        for (const f of await frRows(env, id)) { if (f.st !== 'ok') continue; const o = other(f, id); if (o === me) continue; const pf = await getProfile(env, o); out.push({ id: o, name: pf.name, login: pf.login, hasPhoto: !!pf.photo, role: pf.role }); if (out.length >= 60) break; }
+        for (const f of await frRows(env, id)) { if (f.st !== 'ok') continue; const o = other(f, id); if (o === me) continue; const pf = await getProfile(env, o); out.push({ id: o, name: pf.name, login: pf.login, hasPhoto: !!pf.photo, photo: out.length < 30 && pf.photo && pf.photo.length < 50000 ? pf.photo : '', role: pf.role }); if (out.length >= 60) break; }
         return json({ items: out });
       }
       if (p === '/api/msg' && request.method === 'POST') {
@@ -1221,7 +1223,8 @@ export default {
         const id = String(b.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20); if (!id || !(await getAcc(env, id))) return json({ error: 'not_found' }, 404);
         const pf = await getProfile(env, id), n = { ...pf }; delete n.id; delete n.u; delete n.login; delete n.role; delete n.created; delete n.birth;
         const x = b.fx || {}, E = (v, L) => L.includes(v) ? v : '';
-        n.fx = x.on ? { on: 1, aura: E(x.aura, ['gold', 'rose', 'aqua', 'violet', 'fire']), frame: E(x.frame, ['gold', 'neon', 'rainbow', 'crown']), name: E(x.name, ['shine', 'flow', 'neon']) } : null;
+        const nf = { aura: E(x.aura, ['gold', 'rose', 'aqua', 'violet', 'fire']), frame: E(x.frame, ['gold', 'neon', 'rainbow', 'crown']), name: E(x.name, ['shine', 'flow', 'neon']), bg: E(x.bg, ['stars', 'aurora', 'hearts', 'snow']), badge: E(x.badge, ['💎', '🌟', '🔥', '💫', '🦋', '👑']), theme: E(x.theme, ['royal', 'sakura', 'ocean', 'galaxy', 'emerald']) };
+        n.fx = Object.values(nf).some(Boolean) ? { on: 1, ...nf } : null;
         await putProfile(env, id, n); await logAct(env, 'مؤسس', 'إضافات الملف: ' + id + (n.fx ? ' تفعيل' : ' إيقاف'));
         return json({ ok: true, fx: n.fx });
       }
@@ -1245,12 +1248,14 @@ export default {
       if (p === '/api/report' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
-        const me = uidOf(request), type = ['user', 'post', 'chat'].includes(b.type) ? b.type : '', reason = ['spam', 'abuse', 'harass', 'fake', 'illegal', 'other'].includes(b.reason) ? b.reason : 'other';
+        const me = uidOf(request), type = ['user', 'post', 'chat', 'msg', 'story'].includes(b.type) ? b.type : '', reason = ['spam', 'abuse', 'harass', 'fake', 'illegal', 'other'].includes(b.reason) ? b.reason : 'other';
         const target = String(b.target || '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 60), note = String(b.note || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, 300);
         if (!type || !target) return json({ error: 'bad_request' }, 400);
-        let offender = type === 'post' ? (/^po_([a-z0-9]+)_/.exec(target) || [])[1] || '' : target;
+        let offender = type === 'post' ? (/^po_([a-z0-9]+)_/.exec(target) || [])[1] || '' : type === 'story' ? (/^st_([a-z0-9]+)_/.exec(target) || [])[1] || '' : target;
         if (!offender || offender === me || !(await getAcc(env, offender))) return json({ error: 'bad_target' }, 400);
-        let snip = ''; if (type === 'post') { const po = await kvGet(env, target, null); if (!po) return json({ error: 'not_found' }, 404); snip = String(po.x || '').slice(0, 140); }
+        let snip = ''; if (type === 'msg') { if ((await relOf(env, me, offender)) !== 'ok') return json({ error: 'bad_target' }, 400); snip = '[' + String(b.kind || 'text').replace(/[^a-z]/g, '').slice(0, 8) + '] ' + String(b.snip || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').slice(0, 120); }
+        if (type === 'story') { const so = await kvGet(env, target, null); if (!so) return json({ error: 'not_found' }, 404); if ((await relOf(env, me, offender)) !== 'ok') return json({ error: 'bad_target' }, 400); snip = String(so.text || (so.img ? '[صورة]' : '')).slice(0, 140); }
+        if (type === 'post') { const po = await kvGet(env, target, null); if (!po) return json({ error: 'not_found' }, 404); snip = String(po.x || '').slice(0, 140); }
         const l = await kvGet(env, 'reports', []), t = Date.now();
         if (l.filter(x => x.by === me && t - x.t < 86400000).length >= 10) return json({ error: 'rate' }, 429);
         if (l.some(x => x.by === me && x.target === target && x.type === type && x.st === 'open')) return json({ ok: true, dup: true });
@@ -1273,6 +1278,7 @@ export default {
         const off = await getAcc(env, r.off);
         if (act === 'dismiss') done = 'تم تجاهل البلاغ';
         else if (act === 'warn') { await bg(notify(env, r.off, { k: 'ann', from: me, title: '⚠️ تنبيه من الإدارة', body: 'وصلنا بلاغ عن مخالفة لشروط الاستخدام. يرجى الالتزام بها لتجنّب تقييد حسابك.', go: 'notifs' }, 'friend')); done = 'تم إرسال تنبيه للمستخدم'; }
+        else if (act === 'delpost' && r.type === 'story') { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.target).run(); done = 'تم حذف القصة'; }
         else if (act === 'delpost' && r.type === 'post') { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.target).run(); done = 'تم حذف المنشور'; }
         else if ((act === 'suspend1' || act === 'suspend7') && off && off.role !== 'admin') { off.status = 'suspended'; off.until = Date.now() + (act === 'suspend1' ? 1 : 7) * 86400000; await saveAcc(env, off); done = act === 'suspend1' ? 'تم إيقاف الحساب يوماً' : 'تم إيقاف الحساب 7 أيام'; }
         else return json({ error: 'bad_request' }, 400);

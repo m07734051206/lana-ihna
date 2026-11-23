@@ -585,13 +585,14 @@
     const s = sheet(`<div class="pk-rx">${['❤️', '😂', '😮', '😢', '👍', '🔥'].map(e => `<button type="button" data-rx="${e}">${e}</button>`).join('')}</div>
       <button type="button" class="pk-b" data-act="reply">↩ رد</button>
       ${m.text ? '<button type="button" class="pk-b" data-act="copy">📋 نسخ</button>' : ''}
-      ${mine ? '<button type="button" class="pk-b dng" data-act="del">🗑 حذف الرسالة</button>' : ''}`);
+      ${mine ? '<button type="button" class="pk-b dng" data-act="del">🗑 حذف الرسالة</button>' : '<button type="button" class="pk-b dng" data-act="rep">🚩 إبلاغ عن الرسالة</button>'}`);
     s.onclick = async e => {
       const t = e.target.closest('button'); if (!t) { if (e.target === s) s.classList.remove('on'); return; }
       s.classList.remove('on');
       if (t.dataset.rx) { const cur = m.r && m.r[meId()]; m.r = Object.assign({}, m.r); if (cur === t.dataset.rx) delete m.r[meId()]; else m.r[meId()] = t.dataset.rx; renderMain(true); await post('/api/msg', { id: m.id, react: cur === t.dataset.rx ? '' : t.dataset.rx }); MAIN.pull(); }
       else if (t.dataset.act === 'reply') { setReply(m.id); $$('pcIn').focus(); }
       else if (t.dataset.act === 'copy') copyText(m.text);
+      else if (t.dataset.act === 'rep') { const kind = m.img ? 'image' : m.aud ? 'audio' : m.vid ? 'video' : m.st ? 'sticker' : 'text'; window.q2 && q2.report('msg', m.from, { mid: String(m.id).replace(/[^\w]/g, '').slice(0, 40), kind, snip: m.text || '' }); }
       else if (t.dataset.act === 'del') { if (!confirm('حذف الرسالة عند الطرفين؟')) return; MAIN.map.set(m.id, { id: m.id, from: m.from, t: m.t, room: 'main', del: 1, u: Date.now() }); renderMain(true); await post('/api/msg', { del: m.id }); MAIN.pull(); }
     };
   }
@@ -661,8 +662,25 @@
     const vb = e.target.closest('.pb-vid'); if (vb) { if (vb.dataset.vid !== 'up') openVideo(vb.dataset.vid); return; }
     const im = e.target.closest('.pb-img'); if (im) return openViewer(im.src);
     if (e.target.closest('a')) return;
-    const row = e.target.closest('.pb-row[data-id]'); if (row) openMenu(row.dataset.id);
+    const row = e.target.closest('.pb-row[data-id]'); if (!row) return;
+    if (Date.now() < LP.sup) return;
+    const m0 = MAIN.map.get(row.dataset.id); if (m0 && m0.fail) return openMenu(row.dataset.id);
+    const now = Date.now(); if (LP.id === row.dataset.id && now - LP.t < 340) { LP.t = 0; return quickReact(row.dataset.id); } LP.id = row.dataset.id; LP.t = now;
   });
+  /* ضغط مطوّل = قائمة (تفاعل/رد/إبلاغ) · ضغطتان = ❤️ */
+  const LP = { id: '', t: 0, sup: 0, tm: 0, x: 0, y: 0 };
+  (function () {
+    const log = $$('pcLog'); const stop = () => { clearTimeout(LP.tm); };
+    log.addEventListener('touchstart', e => { const row = e.target.closest('.pb-row[data-id]'); if (!row || e.touches.length !== 1) return; LP.x = e.touches[0].clientX; LP.y = e.touches[0].clientY; clearTimeout(LP.tm); LP.tm = setTimeout(() => { LP.sup = Date.now() + 700; try { navigator.vibrate && navigator.vibrate(18); } catch (x) { } openMenu(row.dataset.id); }, 480); }, { passive: true });
+    log.addEventListener('touchmove', e => { if (Math.abs(e.touches[0].clientX - LP.x) > 9 || Math.abs(e.touches[0].clientY - LP.y) > 9) stop(); }, { passive: true });
+    log.addEventListener('touchend', stop); log.addEventListener('touchcancel', stop);
+    log.addEventListener('contextmenu', e => { const row = e.target.closest('.pb-row[data-id]'); if (row) { e.preventDefault(); LP.sup = Date.now() + 700; openMenu(row.dataset.id); } });
+  })();
+  async function quickReact(id) {
+    const m = MAIN.map.get(id); if (!m || m.del || m.tmp || m.fail) return; const me0 = meId(), cur = m.r && m.r[me0], e = '❤️';
+    m.r = Object.assign({}, m.r); if (cur === e) delete m.r[me0]; else m.r[me0] = e; renderMain(true);
+    await post('/api/msg', { id: m.id, react: cur === e ? '' : e }); MAIN.pull();
+  }
   /* زر "الدردشة مع مصطفى الذكي" يرجع هنا */
   (function () {
     const head = document.querySelector('#v-chat .ch-acts');
@@ -866,7 +884,7 @@
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
   }
   applyLook(); paintMe();
-  window.people = { CG, edit: editProfile, notifSheetHtml, bindNotifSheet, syncPhotos, ringSound: () => (NC.kinds.call || {}).sound || 'ring_modern', ringOn: () => NC.on && (NC.kinds.call || { on: true }).on, playSound, vol: () => NC.vol, loadCover, dropCover: id => { delete coverCache[id]; }, fitImage, reload: loadPeople, partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
+  window.people = { CG, remember: (o) => { try { if (o && o.id && o.photo) { P.people[o.id] = Object.assign({}, P.people[o.id] || {}, { id: o.id, name: o.name || (P.people[o.id] || {}).name, gender: o.gender || (P.people[o.id] || {}).gender, photo: o.photo }); } } catch (e) { } }, edit: editProfile, notifSheetHtml, bindNotifSheet, syncPhotos, ringSound: () => (NC.kinds.call || {}).sound || 'ring_modern', ringOn: () => NC.on && (NC.kinds.call || { on: true }).on, playSound, vol: () => NC.vol, loadCover, dropCover: id => { delete coverCache[id]; }, fitImage, reload: loadPeople, partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
   window.notif = { fire, feel, play: playSound, askPerm, cfg: () => NC };
   if (document.body.classList.contains('in')) afterEnter();
 })();
