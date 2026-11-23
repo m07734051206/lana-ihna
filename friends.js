@@ -134,7 +134,11 @@
       h = rows.map(f => { const c = F.chats[f.id], u = F.mu[f.id] || 0; const pv = c ? (c.del ? 'رسالة محذوفة' : c.text || (c.aud ? '🎤 رسالة صوتية' : c.vid ? '🎥 فيديو' : c.st ? '🎟 ملصق' : c.img ? '📷 صورة' : '')) : 'ابدأ المحادثة'; return `<button type="button" class="fr-row" data-chat="${f.id}"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b><small>${c && c.from !== f.id ? '✓ ' : ''}${esc(pv)}</small></span><span class="fr-m">${c ? ago(c.t) : ''}${u ? '<i class="fr-u txt">رسائل جديدة</i>' : ''}</span></button>`; }).join('');
       if (!rows.length) h = emptyBox('💬', 'لا توجد محادثات بعد', 'أضف صديقاً من تبويب «بحث» وبعد قبوله تبدأ الدردشة.');
     } else if (F.tab === 'list') {
-      h = ptCard() + (F.friends.length ? '' : emptyBox('👥', 'لا يوجد أصدقاء بعد', 'ابحث عن صديقك باسم المستخدم من تبويب «بحث».')) + F.friends.map(f => `<div class="fr-row fr-simple" data-prof="${f.id}" role="button" tabindex="0"><span class="fr-avw">${av(f)}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="fr-t"><b>${esc(f.name)}</b></span><button type="button" class="ico fr-3d" data-pmenu="${f.id}" aria-label="خيارات">⋮</button></div>`).join('') + '<div id="frSpaces"></div>';
+      const stIds = new Set(((() => { try { return ST; } catch (e) { return []; } })() || []).map(u => u.id)), lastSeen = f => { const d = Date.now() - (f.pres || 0); if (!f.pres) return 'غير متصل'; if (d < 55000) return 'متصل الآن'; const m = Math.round(d / 60000); return m < 60 ? 'آخر ظهور منذ ' + m + ' د' : m < 1440 ? 'آخر ظهور منذ ' + Math.round(m / 60) + ' س' : 'آخر ظهور منذ ' + Math.round(m / 1440) + ' يوم'; };
+      const onl = F.friends.filter(online), srt = F.friends.slice().sort((a, b) => (online(b) ? 1 : 0) - (online(a) ? 1 : 0) || (b.pres || 0) - (a.pres || 0));
+      h = (onl.length ? `<div class="fr-sec">🟢 متصلون الآن · ${onl.length}</div><div class="q3-onl">${onl.map(f => `<button type="button" class="q3-o" data-prof="${f.id}"><span class="q3-ow ${stIds.has(f.id) ? 'has' : ''}">${av(f, 'fr-av')}<i class="on-dot show"></i></span><small>${esc((f.name || '').split(' ')[0])}</small></button>`).join('')}</div>` : '')
+        + ptCard() + (F.friends.length ? `<div class="fr-sec">كل الأصدقاء · ${F.friends.length}</div>` : emptyBox('👥', 'لا يوجد أصدقاء بعد', 'ابحث عن صديقك باسم المستخدم من تبويب «بحث».'))
+        + srt.map(f => `<div class="q3-fc" data-prof="${f.id}" role="button" tabindex="0"><span class="q3-fw ${stIds.has(f.id) ? 'has' : ''}" ${stIds.has(f.id) ? `data-story="${f.id}"` : ''}>${av(f, 'fr-av')}${online(f) ? '<i class="on-dot show"></i>' : ''}</span><span class="q3-ft"><b>${esc(f.name)}</b>${f.status ? `<em class="q3-st">${esc(f.status)}</em>` : ''}<small class="${online(f) ? 'on' : ''}">${lastSeen(f)}</small></span><span class="q3-fa"><button type="button" class="q3-b" data-chat="${f.id}" aria-label="مراسلة">💬</button><button type="button" class="q3-b" data-call="${f.id}" aria-label="اتصال">📞</button><button type="button" class="q3-b" data-pmenu="${f.id}" aria-label="خيارات">⋮</button></span></div>`).join('') + '<div id="frSpaces"></div>';
     } else if (F.tab === 'reqs') {
       const NL = document.body.classList.contains('nolegacy'), pi = NL ? [] : (F.pt.incoming || []), po = NL ? [] : (F.pt.outgoing || []);
       h = (pi.length ? '<div class="fr-sec">💞 دعوات ارتباط</div>' + pi.map(u => `<div class="fr-row static pr"><span class="fr-avw">${av(u)}</span><span class="fr-t"><b>${esc(u.name)}</b><small>يدعوك للارتباط كشريك</small></span><span class="fr-act"><button type="button" class="btn sm" data-pr="accept" data-id="${u.id}">قبول</button><button type="button" class="btn ghost sm" data-pr="decline" data-id="${u.id}">رفض</button></span></div>`).join('') : '')
@@ -192,7 +196,8 @@
     const v = $$('v-friends'); if (!v || !v.contains(e.target)) return;
     if (e.target.closest('#frAdd')) { F.tab = 'find'; lsSet('lana_frtab', 'find'); paintFriends(); setTimeout(() => $$('frQ') && $$('frQ').focus(), 50); return; }
     const t = e.target.closest('#frTabs [data-t]'); if (t) { F.tab = t.dataset.t; lsSet('lana_frtab', F.tab); paintFriends(); if (F.tab === 'find') setTimeout(() => $$('frQ') && $$('frQ').focus(), 50); return; }
-    const c = e.target.closest('[data-chat]'); if (c) { openChat(c.dataset.chat); return; }
+    const cl = e.target.closest('[data-call]'); if (cl) { e.stopPropagation(); try { window.callUI && callUI.start(cl.dataset.call, false); } catch (er) { } return; }
+    const c = e.target.closest('[data-chat]'); if (c) { e.stopPropagation(); openChat(c.dataset.chat); return; }
     const gm = e.target.closest('[data-game]'); if (gm) { game(gm.dataset.game); return; }
     const stc = e.target.closest('[data-story]'); if (stc) { stc.dataset.story === 'add' ? addStory() : viewStory(stc.dataset.story); return; }
     const th = e.target.closest('[data-think]'); if (th) { think(th.dataset.think); return; }
@@ -281,8 +286,10 @@
   async function loadStories() { const { ok, j } = await api('/api/stories'); if (ok && j) { ST = j.users || []; paintStories(); } }
   function paintStories() {
     const mid = (people().me() || {}).id, sn = SEEN(), mine = ST.find(u => u.id === mid);
-    const html = `<button type="button" class="st-c" data-story="${mine ? mid : 'add'}"><span class="st-r ${mine ? 'has' : 'add'}">${mine ? av(mid, 'st-av') : '<i>＋</i>'}</span><small>قصتي</small></button>` + (mine ? '<button type="button" class="st-c" data-story="add"><span class="st-r add"><i>＋</i></span><small>إضافة</small></button>' : '') +
+    let html = `<button type="button" class="st-c" data-story="${mine ? mid : 'add'}"><span class="st-r ${mine ? 'has' : 'add'}">${mine ? av(mid, 'st-av') : '<i>＋</i>'}</span><small>قصتي</small></button>` + (mine ? '<button type="button" class="st-c" data-story="add"><span class="st-r add"><i>＋</i></span><small>إضافة</small></button>' : '') +
       ST.filter(u => u.id !== mid).map(u => { const last = u.items[u.items.length - 1].t, seen = (sn[u.id] || 0) >= last; return `<button type="button" class="st-c" data-story="${u.id}"><span class="st-r ${seen ? 'seen' : 'has'}">${av(u, 'st-av')}</span><small>${esc(u.name)}</small></button>`; }).join('');
+      const have = new Set(ST.map(u => u.id));
+      html += F.friends.filter(f => f.status && !have.has(f.id)).map(f => `<button type="button" class="st-c" data-fprof="${f.id}"><span class="st-r stat">${av(f, 'st-av')}<em class="st-tx">${esc(f.status).slice(0, 14)}</em></span><small>${esc(f.name)}</small></button>`).join('');
       ['frStories', 'hmStories'].forEach(id => { const b = $$(id); if (b) b.innerHTML = html; });
   }
   async function addStory() {

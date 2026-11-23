@@ -1161,6 +1161,18 @@ export default {
             if (b.vid !== undefined) { r.vid = String(b.vid).replace(/[^\w-]/g, '').slice(0, 20); r.title = String(b.title || r.title).slice(0, 120); }
             const st = b.st || {}; r.st = { p: st.p ? 1 : 0, t: Math.max(0, Number(st.t) || 0), at: Date.now(), by: me };
           }
+          else if (b.act === 'play') {   // تغيير الفيديو داخل الغرفة
+            const v = String(b.vid || '').replace(/[^\w-]/g, '').slice(0, 20); if (!v) return json({ error: 'bad_request' }, 400);
+            r.vid = v; r.title = String(b.title || '').slice(0, 120); r.st = { p: 1, t: 0, at: Date.now(), by: me }; r.q = (r.q || []).filter(x => x.vid !== v);
+            r.chat.push({ u: me, x: '— غيّر الفيديو: ' + r.title.slice(0, 50) + ' —', t: Date.now(), sys: 1 }); r.chat = r.chat.slice(-60);
+          }
+          else if (b.act === 'queue') {   // دور التشغيل
+            r.q = r.q || [];
+            if (b.op === 'add') { const v = String(b.vid || '').replace(/[^\w-]/g, '').slice(0, 20); if (!v || r.q.length >= 20 || r.q.some(x => x.vid === v)) return json({ ok: true }); r.q.push({ vid: v, title: String(b.title || '').slice(0, 120), thumb: String(b.thumb || '').slice(0, 200), by: me }); }
+            else if (b.op === 'rm') { r.q.splice(Math.max(0, Number(b.i) | 0), 1); }
+            else if (b.op === 'next') { if (String(b.cur || '') !== r.vid || !r.q.length) return json({ ok: true }); const n = r.q.shift(); r.vid = n.vid; r.title = n.title; r.st = { p: 1, t: 0, at: Date.now(), by: me }; }
+            else return json({ error: 'bad_request' }, 400);
+          }
           else if (b.act === 'rtc') {   // حضور الصوت/الكاميرا (مفتاح مستقل لكل مستخدم كي لا تضيع التحديثات)
             const k = 'cr_rt_' + id + '_' + me;
             if (b.off) { await kvPut(env, k, null); await kvPut(env, 'cr_sg_' + id + '_' + me, []); return json({ ok: true }); }

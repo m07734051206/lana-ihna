@@ -447,19 +447,32 @@
     ['cool', '😎', 'رايق', '#00c6ff', '#0052d4', 'pop'], ['think', '🤔', 'أفكر', '#c3a6ff', '#4b2e83', 'float'], ['party', '🎉', 'مبروك', '#f857a6', '#ff5858', 'wig'], ['strong', '💪', 'قوة', '#f7971e', '#b4400c', 'pop']
   ];
   const stkOf = id => STK.find(x => x[0] === id);
-  const stkHtml = id => { const s = stkOf(id); if (!s) return '<div class="stk-x">🎟 ملصق</div>'; return `<div class="stk st-${s[5]}" style="--c1:${s[3]};--c2:${s[4]}"><span class="stk-e">${s[1]}</span><b>${esc(s[2])}</b></div>`; };
+  const ART = () => window.STKART || [];
+  const artSvg = id => { for (const c of ART()) for (const x of c[2]) if (x[0] === id) return x[1]; return ''; };
+  const isArt = id => /^a\d+_\d+$/.test(id || '');
+  const stkHtml = id => { if (isArt(id)) { const v = artSvg(id); return v ? `<div class="stk-art">${v}</div>` : '<div class="stk-x">🎟 ملصق</div>'; } const s = stkOf(id); if (!s) return '<div class="stk-x">🎟 ملصق</div>'; return `<div class="stk st-${s[5]}" style="--c1:${s[3]};--c2:${s[4]}"><span class="stk-e">${s[1]}</span><b>${esc(s[2])}</b></div>`; };
   const prevOf = m => m.text || (m.aud ? '🎤 رسالة صوتية' : m.vid ? '🎥 فيديو' : m.st ? '🎟 ملصق' : '📷 صورة');
   function openHub(tab) {
-    const stkGrid = () => `<div class="hub-stk">${STK.map(s => `<button type="button" data-st="${s[0]}" aria-label="${esc(s[2])}">${stkHtml(s[0])}</button>`).join('')}</div>`;
+    let ctab = 'rec';
+    const recent = () => { try { return JSON.parse(localStorage.getItem('qm_stk_rec') || '[]'); } catch (e) { return []; } };
+    const stkGrid = () => {
+      const cats = ART(), rec = recent();
+      const tabs = [['rec', '⏱']].concat(cats.map((c, i) => [String(i), c[0]])).concat([['old', '🎟']]);
+      if (ctab === 'rec' && !rec.length) ctab = cats.length ? '0' : 'old';
+      let ids, title;
+      if (ctab === 'rec') { ids = rec; title = 'الأخيرة'; } else if (ctab === 'old') { ids = STK.map(s => s[0]); title = 'كلاسيك'; } else { const c = cats[+ctab] || [0, '', []]; ids = c[2].map(x => x[0]); title = c[0] + ' ' + c[1]; }
+      return `<div class="hub-stt">${tabs.map(t => `<button type="button" class="${t[0] === ctab ? 'on' : ''}" data-sc="${t[0]}">${t[1]}</button>`).join('')}</div><div class="hub-st2">${title}</div><div class="hub-stk art">${ids.map(i => `<button type="button" data-st="${i}">${stkHtml(i)}</button>`).join('')}</div>`;
+    };
     const menu = () => `<h3>إرسال</h3><div class="hub-grid">
       <button type="button" data-h="gal"><i style="--c1:#8e7bff;--c2:#5b3fd6">🖼️</i><b>المعرض</b><small>صور وفيديو</small></button>
       <button type="button" data-h="cam"><i style="--c1:#ff7eb3;--c2:#c2185b">📷</i><b>الكاميرا</b><small>التقط الآن</small></button>
       <button type="button" data-h="stk"><i style="--c1:#ffb347;--c2:#ff5e62">🎟️</i><b>ملصقات</b><small>حزمة لنا ❤️</small></button>
       <button type="button" data-h="rec"><i style="--c1:#43e97b;--c2:#0b6e4f">🎙️</i><b>بصمة صوتية</b><small>سجّل صوتك</small></button></div>`;
     const draw = t => {
-      const s = sheet(t === 'stk' ? `<h3>ملصقات لنا ❤️</h3>${stkGrid()}<button type="button" class="pk-b" data-h="menu">رجوع</button>` : menu(), 'hub');
+      const s = sheet(t === 'stk' ? `<h3>ملصقات قمران</h3>${stkGrid()}<button type="button" class="pk-b" data-h="menu">رجوع</button>` : menu(), 'hub');
       s.onclick = e => {
         if (e.target === s) { s.classList.remove('on'); return; }
+        const sc = e.target.closest('[data-sc]'); if (sc) { ctab = sc.dataset.sc; return draw('stk'); }
         const st = e.target.closest('[data-st]'); if (st) { s.classList.remove('on'); sendSticker(st.dataset.st); return; }
         const h = e.target.closest('[data-h]'); if (!h) return;
         const k = h.dataset.h;
@@ -470,7 +483,11 @@
     };
     draw(tab);
   }
-  function sendSticker(id) { const s = stkOf(id); if (!s) return; pcSend(s[1] + ' ' + s[2], '', '', 0, null, { st: id }); }
+  function sendSticker(id) {
+    try { const r = JSON.parse(localStorage.getItem('qm_stk_rec') || '[]').filter(x => x !== id); r.unshift(id); localStorage.setItem('qm_stk_rec', JSON.stringify(r.slice(0, 16))); } catch (e) { }
+    if (isArt(id)) { if (!artSvg(id)) return; return pcSend('🎟 ملصق', '', '', 0, null, { st: id }); }
+    const s = stkOf(id); if (!s) return; pcSend(s[1] + ' ' + s[2], '', '', 0, null, { st: id });
+  }
   function videoInfo(file) {
     return new Promise(res => {
       const url = URL.createObjectURL(file), v = document.createElement('video'); let done = false;

@@ -128,10 +128,10 @@
     PL.id = room || ''; PL.vid = vid; PL.chatN = 0; PL.nmOK = false; PL.offS = []; PL.rate = 1; PL.duckF = 1;
     const d = document.createElement('div'); d.id = 'cmPlayer'; if (room) d.classList.add('rm');
     const dockBtns = (ls) => `<button type="button" class="rmb on" data-rm="mic" aria-label="ميكروفون">${ic('mic')}</button><button type="button" class="rmb" data-rm="cam" aria-label="كاميرا">${ic('cam')}</button><button type="button" class="rmb grad" data-rm="play" aria-label="تشغيل/إيقاف">${ic('pause')}</button><button type="button" class="rmb" data-rm="mix" aria-label="مزج الصوت">${ic('mix')}</button>${ls ? `<button type="button" class="rmb" data-rm="ls" aria-label="تصغير">${ic('shrink')}</button>` : `<button type="button" class="rmb" data-rm="chat" aria-label="رسائل">${ic('chat')}</button><button type="button" class="rmb" data-rm="ls" aria-label="تكبير">${ic('full')}</button><button type="button" class="rmb red" data-rm="exit" aria-label="خروج">${ic('end', 28)}</button>`}`;
-    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b>${room ? '<span class="rm-sync" id="cpSync"><i></i><em>متزامن</em></span>' : ''}<button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div><div class="cv2" id="cv2"><button type="button" class="cv-i" id="cpMute2" aria-label="الصوت">🔊</button><div class="cv-pn"><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol2" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct2">100</b></div></div><button type="button" class="cp-go" id="cpGo" style="display:none">▶ اضغط للتشغيل</button>${room ? `<div class="rm-fl" id="rmFloat"></div><div class="rm-lsd" id="rmLsD">${dockBtns(true)}</div>` : ''}</div><div class="cp-vol"><button type="button" id="cpMute" aria-label="كتم">🔊</button><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct">100</b></div>
+    d.innerHTML = `<div class="cp-bar"><button type="button" class="btn ghost sm" id="cpBack">✕ خروج</button><b id="cpT">${esc(title)}</b>${room ? '<span class="rm-sync" id="cpSync"><i></i><em>متزامن</em></span>' : ''}<button type="button" class="btn ghost sm" id="cpChg">🔎 غيّر</button><button type="button" class="btn ghost sm" id="cpLs">⛶ عرضي</button>${room ? '<button type="button" class="btn sm" id="cpInv">➕ دعوة</button>' : ''}</div><div class="cp-box"><div id="cpFrame"></div><div class="cv2" id="cv2"><button type="button" class="cv-i" id="cpMute2" aria-label="الصوت">🔊</button><div class="cv-pn"><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol2" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct2">100</b></div></div><button type="button" class="cp-go" id="cpGo" style="display:none">▶ اضغط للتشغيل</button>${room ? `<div class="rm-fl" id="rmFloat"></div><div class="rm-lsd" id="rmLsD">${dockBtns(true)}</div>` : ''}</div><div class="cp-vol"><button type="button" id="cpMute" aria-label="كتم">🔊</button><button type="button" class="vs" data-vd="-10" aria-label="خفض">−</button><input type="range" id="cpVol" min="0" max="100" value="100" aria-label="مستوى الصوت"><button type="button" class="vs" data-vd="10" aria-label="رفع">＋</button><b id="cpPct">100</b></div>
       ${room ? `<div class="rm-tiles" id="rmTiles"></div><div class="cp-who" id="cpWho"></div><div class="cp-chat" id="rmChat"><div class="cp-log" id="cpLog"></div><form id="cpForm"><input id="cpIn" placeholder="اكتب للمشاهدين…" autocomplete="off" maxlength="300"><button type="submit">➤</button></form></div><div class="rm-dock" id="rmDock">${dockBtns(false)}</div>` : '<small class="cp-hint">الترجمة العربية تظهر تلقائياً إن كانت متوفرة، ويمكنك تغييرها من ⚙️ داخل المشغّل.</small>'}`;
     document.body.appendChild(d); document.body.classList.add('cm-playing');
-    $$('cpBack').onclick = leave; $$('cpLs').onclick = () => window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box')); window.fdRotate && fdRotate(document.querySelector('#cmPlayer .cp-box'));
+    $$('cpBack').onclick = leave; $$('cpChg').onclick = chgPanel; $$('cpLs').onclick = () => window.fdLandscape && fdLandscape(document.querySelector('#cmPlayer .cp-box')); window.fdRotate && fdRotate(document.querySelector('#cmPlayer .cp-box'));
     const fill = (el, v) => { try { el.style.setProperty('--p', v + '%'); } catch (e) { } };
     const vs = src => { try { const a = $$('cpVol'), b = $$('cpVol2'); if (src) { a.value = b.value = src.value; } const v = +a.value; fill(a, v); fill(b, v); const ic2 = v === 0 ? '🔇' : v < 40 ? '🔈' : v < 75 ? '🔉' : '🔊'; $$('cpMute').textContent = ic2; $$('cpMute2').textContent = ic2; $$('cpPct').textContent = v; $$('cpPct2').textContent = v; try { localStorage.setItem('lana_cvol', String(v)); } catch (e) { } if (!PL.p || !PL.p.setVolume) return; PL.p.setVolume(Math.round(v * (PL.duckF || 1))); v === 0 ? PL.p.mute() : PL.p.unMute(); const mv = $$('rmMv'); if (mv && src !== mv) { mv.value = v; fill(mv, v); const o = $$('rmMvP'); if (o) o.textContent = v + '%'; } } catch (e) { } };
     PL.vs = vs;
@@ -151,7 +151,7 @@
     }
     try { await loadYT(); } catch (e) { $$('cpFrame').innerHTML = '<div class="cm-load">تعذّر تحميل المشغّل. تأكد من الإنترنت.</div>'; return; }
     if (room) PL.sup = Date.now() + 4000; PL.want = false;
-    PL.p = new YT.Player('cpFrame', { width: '100%', height: '100%', videoId: vid, playerVars: { playsinline: 1, autoplay: 1, rel: 0, cc_lang_pref: 'ar', cc_load_policy: 1, hl: 'ar', fs: 1, modestbranding: 1 }, events: { onReady: () => { PL.ready = true; vs(); if (room) { poll(true); setTimeout(chkPlay, 2500); } }, onStateChange: ev => { setPlayIc(ev.data === 1); if (!PL.id || PL.sup > Date.now()) return; if (ev.data === 1 || ev.data === 2) push(); }, onError: () => { toast('هذا الفيديو لا يسمح بالتشغيل داخل التطبيق'); } } });
+    PL.p = new YT.Player('cpFrame', { width: '100%', height: '100%', videoId: vid, playerVars: { playsinline: 1, autoplay: 1, rel: 0, cc_lang_pref: 'ar', cc_load_policy: 1, hl: 'ar', fs: 1, modestbranding: 1 }, events: { onReady: () => { PL.ready = true; vs(); if (room) { poll(true); setTimeout(chkPlay, 2500); } }, onStateChange: ev => { setPlayIc(ev.data === 1); if (ev.data === 0 && PL.id && PL.Q && PL.Q.length) { const cv = PL.vid; api('/api/cinema/room', { act: 'queue', id: PL.id, op: 'next', cur: cv }).then(() => poll()); }  if (!PL.id || PL.sup > Date.now()) return; if (ev.data === 1 || ev.data === 2) push(); }, onError: () => { toast('هذا الفيديو لا يسمح بالتشغيل داخل التطبيق'); } } });
   }
   function cur() { try { return PL.p.getCurrentTime() || 0; } catch (e) { return 0; } }
   function playing() { try { return PL.p.getPlayerState() === 1; } catch (e) { return false; } }
@@ -178,7 +178,7 @@
       const t0 = Date.now();
       const r = await api('/api/cinema/room?id=' + PL.id + '&since=' + RT.since + (PL.nmOK ? '&nm=0' : '')); const t1 = Date.now();
       if (!r.ok) { if (r.status === 404 || r.status === 403) { toast('انتهت الغرفة'); leave(true); } return; }
-      const R = r.j.room;
+      const R = r.j.room; PL.Q = R.q || [];
       PL.offS.push({ rtt: t1 - t0, off: r.j.now - (t0 + t1) / 2 }); if (PL.offS.length > 8) PL.offS.shift(); const bst = PL.offS.reduce((a, b) => b.rtt < a.rtt ? b : a); PL.off = bst.off; const off = PL.off;
       if (r.j.names && Object.keys(r.j.names).length) Object.assign(PL.names, r.j.names);
       for (const u of [...R.members, ...R.inv]) { const nm = PL.names[u]; if (nm && nm.photo && u !== meId() && !PL.avTry[u] && window.people) { let has = false; try { has = !!people.avatar(u, '').startsWith('<img'); } catch (e) { } if (!has) { PL.avTry[u] = 1; api('/api/cinema/av?id=' + PL.id + '&u=' + u).then(q => { if (q.ok && q.j && q.j.photo) { try { people.addProfiles([q.j]); } catch (e) { } RT.sigK = ''; renderTiles(true); } }).catch(() => { }); } } }
@@ -527,6 +527,34 @@
     };
   }
 
+  /* ---------- تغيير الفيديو + دور التشغيل داخل الغرفة ---------- */
+  function chgPanel() {
+    const old = $$('cmChg'); if (old) { old.remove(); return; }
+    const d = document.createElement('div'); d.id = 'cmChg';
+    d.innerHTML = `<div class="cg-bg" data-close></div><div class="cg-box"><div class="cg-grab"></div><div class="cg-tabs"><button type="button" class="on" data-t="s">🔎 بحث</button>${PL.id ? '<button type="button" data-t="q">📋 الدور <i id="cgN"></i></button>' : ''}</div>
+      <form class="cg-f" id="cgF"><input id="cgQ" type="search" enterkeyhint="search" placeholder="ابحث عن فيلم أو مسلسل أو أي فيديو…" autocomplete="off"><button type="submit">بحث</button></form><div class="cg-l" id="cgL"><div class="cm-load">اكتب ما تريد مشاهدته واضغط بحث</div></div></div>`;
+    document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on')); let tab = 's';
+    const shut = () => { d.classList.remove('on'); setTimeout(() => d.remove(), 200); };
+    d.querySelector('.cg-bg').onclick = shut;
+    const L = d.querySelector('#cgL');
+    const cnt = () => { const n = d.querySelector('#cgN'); if (n) n.textContent = (PL.Q || []).length || ''; };
+    const paintQ = () => { cnt(); const q = PL.Q || []; L.innerHTML = q.length ? q.map((x, i) => `<div class="cg-r"><img src="${esc(x.thumb || '')}" alt=""><span><b>${esc(x.title)}</b><small>${i === 0 ? 'التالي' : '#' + (i + 1)}</small></span><button type="button" data-now="${i}">▶</button><button type="button" data-rm="${i}">✕</button></div>`).join('') : '<div class="cm-load">الدور فارغ. أضف فيديوهات من البحث ➕</div>'; };
+    const results = items => { L.innerHTML = items && items.length ? items.map((v, i) => `<div class="cg-r" data-i="${i}"><img loading="lazy" src="${esc(v.thumb)}" alt=""><span><b>${esc(v.title)}</b><small>${esc(v.ch)}</small></span><button type="button" data-p="${i}" aria-label="شغّل الآن">▶</button>${PL.id ? `<button type="button" data-a="${i}" aria-label="أضف للدور">➕</button>` : ''}</div>`).join('') : '<div class="cm-load">لا نتائج</div>'; L._it = items || []; };
+    d.querySelector('.cg-tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; d.querySelectorAll('.cg-tabs button').forEach(x => x.classList.toggle('on', x === b)); d.querySelector('#cgF').hidden = tab === 'q'; if (tab === 'q') paintQ(); else results(L._it); };
+    d.querySelector('#cgF').onsubmit = async e => { e.preventDefault(); const q = d.querySelector('#cgQ').value.trim(); if (q.length < 2) return; L.innerHTML = '<div class="cm-load">جارِ البحث…</div>'; const r = await api('/api/cinema/yt?q=' + encodeURIComponent(q)); if (!r.ok) { L.innerHTML = `<div class="cm-load">${esc(errTxt(r.j))}</div>`; return; } results(r.j.items); };
+    L.onclick = async e => {
+      const p = e.target.closest('[data-p]'), a = e.target.closest('[data-a]'), n = e.target.closest('[data-now]'), x = e.target.closest('[data-rm]');
+      const go = async (vid, title) => {
+        if (PL.id) { const r = await api('/api/cinema/room', { act: 'play', id: PL.id, vid, title }); if (!r.ok) { toast('تعذّر تغيير الفيديو'); return; } }
+        PL.vid = vid; PL.sup = Date.now() + 2500; PL.want = true; $$('cpT').textContent = title; try { PL.p.loadVideoById(vid, 0); } catch (er) { } shut(); if (PL.id) poll();
+      };
+      if (p) { const v = L._it[+p.dataset.p]; if (v) go(v.vid, v.title); return; }
+      if (a) { const v = L._it[+a.dataset.a]; if (!v) return; const r = await api('/api/cinema/room', { act: 'queue', id: PL.id, op: 'add', vid: v.vid, title: v.title, thumb: v.thumb }); if (r.ok) { toast('أُضيف للدور ✅'); poll(); setTimeout(cnt, 700); } return; }
+      if (n) { const q = (PL.Q || [])[+n.dataset.now]; if (q) { await api('/api/cinema/room', { act: 'queue', id: PL.id, op: 'rm', i: +n.dataset.now }); go(q.vid, q.title); } return; }
+      if (x) { await api('/api/cinema/room', { act: 'queue', id: PL.id, op: 'rm', i: +x.dataset.rm }); PL.Q.splice(+x.dataset.rm, 1); paintQ(); return; }
+    };
+    cnt(); setTimeout(() => { try { d.querySelector('#cgQ').focus(); } catch (e) { } }, 300);
+  }
   function onGo(name) { if (name === 'movies' && !M.built) build(); }
   window.cinema = { onGo, openRoom, leave };
 })();

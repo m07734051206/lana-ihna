@@ -40,7 +40,7 @@
   hook(); setTimeout(hook, 500); setTimeout(hook, 2500);
 
   /* ---------- إغلاق أي نافذة مفتوحة ---------- */
-  const OV = ['cmModal', 'fdSheet', 'frSheet', 'pkSheet', 'pmSheet', 'kSheet', 'kWr', 'kWb', 'kaPick', 'kMenu', 'botSet', 'botSheet', 'spView', 'stView', 'fpView', 'kaView', 'fdViewer', 'cmPlayer', 'rmJoin', 'kNote', 'q2Menu', 'q2Sh', 'q2Pol', 'q2Pg'];
+  const OV = ['cmModal', 'fdSheet', 'frSheet', 'pkSheet', 'pmSheet', 'kSheet', 'kWr', 'kWb', 'kaPick', 'kMenu', 'botSet', 'botSheet', 'spView', 'stView', 'fpView', 'kaView', 'fdViewer', 'cmPlayer', 'rmJoin', 'kNote', 'cmChg', 'q2Menu', 'q2Sh', 'q2Pol', 'q2Pg'];
   const CLS = '[data-close],[data-x],.x,.close,.cl,[aria-label="إغلاق"],[aria-label="رجوع"],#cpBack,.fs-bg,.cmm-bg';
   function closeOverlay() {
     const g = $$('gModal'); if (g && g.classList.contains('on')) { try { if (!(g.className.includes('name') && window.plGet && !plGet().name)) { window.gClose && gClose(); return true; } } catch (e) { } }
