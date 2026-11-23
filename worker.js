@@ -1184,13 +1184,13 @@ export default {
         if (!(await authed(request, env))) return deny(request);
         const f = await founderOf(env); if (!f) return json({ founder: null });
         const pf = await getProfile(env, f.id);
-        return json({ founder: { id: f.id, name: pf.name, login: f.login, photo: pf.photo || '', status: pf.status || '' }, me: f.id === uidOf(request), wa: await kvGet(env, 'app_wa', '') });
+        return json({ founder: { id: f.id, name: pf.name, login: f.login, photo: pf.photo || '', status: pf.status || '' }, me: f.id === uidOf(request), wa: await kvGet(env, 'app_wa', '55rg') });
       }
       if (p === '/api/appcfg' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
         const f = await founderOf(env); if (!f || f.id !== uidOf(request)) return json({ error: 'forbidden' }, 403);
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
-        const wa = String(b.wa || '').replace(/[^0-9]/g, '').slice(0, 16); await kvPut(env, 'app_wa', wa); return json({ ok: true, wa });
+        const wa = String(b.wa || '').trim().replace(/^.*wa\.me\//i, '').replace(/[^A-Za-z0-9._@]/g, '').slice(0, 40) || '55rg'; await kvPut(env, 'app_wa', wa); return json({ ok: true, wa });
       }
       if (p === '/api/fx' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);

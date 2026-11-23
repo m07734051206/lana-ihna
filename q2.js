@@ -126,9 +126,9 @@
   }
 
   /* ---------- المساعدة ---------- */
-  const WA = { n: '' };
+  const WA = { n: '55rg' };
   const waIcon = '<svg viewBox="0 0 64 64" width="38" height="38" aria-hidden="true"><defs><linearGradient id="q2wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5df08f"/><stop offset="1" stop-color="#16a34a"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="url(#q2wg)"/><path d="M32 13.5a18.4 18.4 0 0 0-15.8 27.8L13.6 50.5l9.4-2.5A18.4 18.4 0 1 0 32 13.5z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M25.8 24.4c-.6-.9-1.3-.8-1.8-.8-.9.1-2.2 1.2-2.4 2.7-.4 2.5 1.3 5.6 4 8.6 3 3.2 6.4 5 8.8 5.2 1.6.1 3.1-1 3.5-2.3.2-.7.2-1.3 0-1.5-.3-.3-3-1.6-3.5-1.8-.5-.2-.9-.1-1.2.3l-1.5 1.8c-.3.4-.7.4-1.1.2-2.2-1-4-2.4-5.3-4.6-.2-.4-.2-.7.1-1l1.2-1.5c.3-.4.3-.8.1-1.2z" fill="#fff"/></svg>';
-  async function loadWA() { if (!tk()) return; const r = await api('/api/founder'); if (r.ok && r.j) { WA.n = r.j.wa || ''; if (r.j.founder) { FND.f = r.j.founder; FND.me = !!r.j.me; FND.ok = 1; } } }
+  async function loadWA() { if (!tk()) return; const r = await api('/api/founder'); if (r.ok && r.j) { WA.n = r.j.wa || '55rg'; if (r.j.founder) { FND.f = r.j.founder; FND.me = !!r.j.me; FND.ok = 1; } } }
   function helpPage() {
     const founder = FND.me;
     const d = ov('q2Pg', 'q2-pg help', `<div class="q2-pgh"><button type="button" class="q2-back" data-close aria-label="رجوع">‹</button><h2>المساعدة</h2></div>
@@ -140,7 +140,7 @@
           <div class="q2-hf"><small id="q2HelpN">0 / 1000</small><button type="button" class="btn" id="q2HelpGo">إرسال للمسؤول</button></div>
         </div>
         <button type="button" class="q2-wa" id="q2Wa"><span class="q2-waic">${waIcon}</span><span><b>تواصل عبر واتساب</b><small>محادثة مباشرة وسريعة</small></span><i>‹</i></button>
-        ${founder ? `<div class="q2-card slim"><h4>📱 رقم واتساب (للمؤسس فقط)</h4><div class="q2-wrow"><input id="q2WaIn" dir="ltr" inputmode="numeric" placeholder="مثال: 9647XXXXXXXXX" value="${esc(WA.n)}"><button type="button" class="btn sm" id="q2WaSave">حفظ</button></div><small class="q2-sub">الرقم بصيغة دولية بدون + أو أصفار.</small></div>` : ''}
+        ${founder ? `<div class="q2-card slim"><h4>📱 يوزر واتساب (للمؤسس فقط)</h4><div class="q2-wrow"><input id="q2WaIn" dir="ltr" inputmode="numeric" placeholder="55rg" value="${esc(WA.n)}"><button type="button" class="btn sm" id="q2WaSave">حفظ</button></div><small class="q2-sub">الرابط: wa.me/ + اليوزر</small></div>` : ''}
         <div class="q2-sec">السياسات والشروط</div>
         <div class="q2-pol">${Object.entries(window.Q2_POL || {}).map(([k, p]) => `<button type="button" data-pol="${k}"><span>${p.ic}</span><b>${p.t}</b><i>‹</i></button>`).join('')}</div>
       </div>`);
@@ -158,7 +158,7 @@
     d.addEventListener('click', e => { const b = e.target.closest('[data-pol]'); if (b) polPage(b.dataset.pol); });
   }
   function openWA() {
-    if (!WA.n) return say('رقم واتساب لم يُضبط بعد');
+    if (!WA.n) return say('يوزر واتساب لم يُضبط بعد');
     const u = 'https://wa.me/' + WA.n;
     try { if (window.HkCall && HkCall.openUrl && HkCall.openUrl(u)) return; } catch (e) { }
     try { location.href = u; } catch (e) { }
