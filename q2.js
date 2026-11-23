@@ -32,6 +32,9 @@
     if (a === 'adm') return go('admin');
     if (a === 'notifs') return go('notifs');
     if (a === 'themes') return themesSheet();
+    if (a === 'privacy') return window.people && people.edit && people.edit();
+    if (a === 'account') return accountSheet();
+    if (a === 'ntfset') return notifSheet();
     go(a);
   }
   document.addEventListener('click', e => {
@@ -48,11 +51,12 @@
     lock.onclick = e => { if (e) e.stopPropagation(); $('q2Menu') ? shut('q2Menu') : openMenu(); };
   }
   function openMenu() {
-    const u = me(), tiles = TILES.slice();
+    const u = me();
+    const it = [['profile', '👤', 'الملف الشخصي', '189,140,255'], ['privacy', '🛡', 'الخصوصية وإعداد الملف', '95,208,255'], ['settings', '⚙️', 'الإعدادات', '143,166,255'], ['notifs', '🔔', 'الإشعارات', '255,220,120']];
     const d = ov('q2Menu', 'q2-menu', `<div class="q2-bg" data-close></div><div class="q2-panel">
       <div class="q2-grab"></div>
       <button type="button" class="q2-mecard" data-q2="profile"><span class="q2-mav">${u.id ? av(u.id, 'pav', u) : '👤'}</span><span><b>${esc(u.name || 'حسابي')}</b><small dir="ltr">@${esc(u.login || '')}</small></span><i>‹</i></button>
-      <div class="q2-mgrid">${tiles.filter(t => t[0] !== 'profile').map(t => tileHtml(t, 'q2-mt')).join('')}${isAdm() ? tileHtml(['adm', '🛡', 'الإدارة', '255,110,150'], 'q2-mt') : ''}${tileHtml(['notifs', '🔔', 'الإشعارات', '255,220,120'], 'q2-mt')}</div>
+      <div class="q2-mlist">${it.slice(1).map(t => `<button type="button" data-q2="${t[0]}" style="--t:${t[3]}"><span class="q2-si">${t[1]}</span><b>${t[2]}</b><i>‹</i></button>`).join('')}</div>
       <button type="button" class="q2-logout" data-q2="logout"><span>⎋</span>تسجيل الخروج</button></div>`);
     d.querySelector('.q2-bg').addEventListener('click', () => shut('q2Menu'));
   }
@@ -79,13 +83,46 @@
     d.onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; const c2 = cfg(); c2.theme = b.dataset.th; saveCfg(c2); applyCfg(); d.querySelectorAll('.q2-th').forEach(x => x.classList.toggle('on', x === b)); try { renderSettings(); } catch (er) { } };
   }
 
+  /* ---------- الحساب والإشعارات ---------- */
+  function accountSheet() {
+    const u = me(), adm = isAdm();
+    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet"><div class="q2-grab"></div><h3>👤 الحساب</h3>
+      <label class="q2-acph"><input type="file" id="acPh" accept="image/*" hidden><span id="acPv">${av(u.id, 'pav', u)}</span><small>اضغط لتغيير الصورة</small></label>
+      <label class="pf-f"><span>الاسم</span><input id="acNm" maxlength="24" value="${esc(u.name || '')}"></label>
+      <label class="pf-f"><span>اسم المستخدم</span><input id="acUn" dir="ltr" maxlength="20" value="${esc(u.login || '')}"></label>
+      ${adm ? `<label class="pf-f"><span>✒ توقيع المسؤول (يراه الجميع في ملفك)</span><input id="acSg" maxlength="90" value="${esc(u.sig || '')}" placeholder="مثال: بقلم المؤسس · قمران يجمعنا"></label>` : ''}
+      <button type="button" class="btn" id="acSave">حفظ التغييرات</button>
+      <h4 class="q2-h4">🔑 كلمة المرور</h4>
+      <label class="pf-f"><span>الحالية</span><input id="acOld" type="password" dir="ltr" autocomplete="current-password"></label>
+      <label class="pf-f"><span>الجديدة (8 خانات: حروف وأرقام)</span><input id="acNew" type="password" dir="ltr" autocomplete="new-password"></label>
+      <button type="button" class="btn ghost" id="acPw">تغيير كلمة المرور</button><div class="lg-err" id="acErr"></div></div>`);
+    d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
+    let photo = null; const err = m => { $('acErr').textContent = m || ''; };
+    $('acPh').onchange = e => { const fl = e.target.files && e.target.files[0]; if (!fl) return; const im = new Image(), url = URL.createObjectURL(fl);
+      im.onload = () => { const c = document.createElement('canvas'), z = 256, r = Math.min(im.width, im.height); c.width = c.height = z; c.getContext('2d').drawImage(im, (im.width - r) / 2, (im.height - r) / 2, r, r, 0, 0, z, z); photo = c.toDataURL('image/jpeg', .82); URL.revokeObjectURL(url); $('acPv').innerHTML = `<img class="pav" src="${photo}" alt="">`; };
+      im.onerror = () => say('تعذّر قراءة الصورة'); im.src = url; };
+    $('acPw').onclick = async () => { const o = $('acOld').value, n = $('acNew').value; if (!o) return err('اكتب كلمة المرور الحالية'); if (n.length < 8 || !/[A-Za-z؀-ۿ]/.test(n) || !/[0-9٠-٩]/.test(n)) return err('الجديدة: 8 خانات على الأقل وتجمع حروفًا وأرقامًا'); const r = await api('/api/password', { old: o, new: n }); if (r.ok) { say('تم تغيير كلمة المرور ✓'); $('acOld').value = $('acNew').value = ''; err(''); } else err(r.j && r.j.error === 'wrong_old' ? 'كلمة المرور الحالية غير صحيحة' : 'تعذّر التغيير'); };
+    $('acSave').onclick = async () => {
+      const b = {}, nm = $('acNm').value.trim(), un = $('acUn').value.trim().toLowerCase(); if (!nm) return err('اكتب الاسم'); if (nm !== u.name) b.name = nm; if (photo) b.photo = photo; if (adm && $('acSg') && $('acSg').value.trim() !== (u.sig || '')) b.sig = $('acSg').value.trim();
+      if (un !== u.login) { if (!validUser(un)) return err('اسم المستخدم: يبدأ بحرف إنجليزي (4–20) ويسمح بـ . و _ والأرقام'); const r = await api('/api/username', { login: un }); if (!r.ok) return err(r.j && r.j.error === 'user_taken' ? 'اسم المستخدم محجوز' : 'اسم المستخدم غير صالح'); }
+      if (Object.keys(b).length) { const r = await api('/api/profile', b); if (!r.ok || !r.j) return err('ما انحفظت التغييرات، جرّب مرة ثانية'); try { people.setMe(r.j.me); } catch (e) { } }
+      try { await people.reload(); people.syncPhotos(); } catch (e) { } say('تم الحفظ ✓'); shut('q2Sh');
+    };
+  }
+  function notifSheet() {
+    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div><h3>🔔 الإشعارات</h3><p class="q2-sub">اختر صوتاً لكل نوع — جرّبه بزر ▶</p><div class="q2-nts">${people.notifSheetHtml()}</div><small class="q2-sub">أصوات الإشعارات وأنت خارج التطبيق يحددها نظام أندرويد حسب قناة الإشعار.</small></div>`);
+    d.querySelector('.q2-bg').onclick = () => shut('q2Sh'); people.bindNotifSheet(d);
+  }
+
   /* ---------- الإعدادات ---------- */
   function setupSettings() {
     const v = $('v-settings'); if (!v || v.dataset.q2) return; v.dataset.q2 = 1;
     const kids = [...v.children]; // [head, t, g, t, g, t, g]
     kids.slice(1, 5).forEach(x => x.classList.add('q2-hide'));
     const h = kids[0];
-    h.insertAdjacentHTML('afterend', `<div class="q2-setl"><button type="button" data-q2="themes"><span class="q2-si" style="--t:255,143,184">🎨</span><span><b>الثيمات</b><small>ألوان وأجواء التطبيق</small></span><i>‹</i></button>
+    h.insertAdjacentHTML('afterend', `<div class="q2-setl"><button type="button" data-q2="account"><span class="q2-si" style="--t:189,140,255">👤</span><span><b>الحساب</b><small>الصورة · الاسم · اسم المستخدم · كلمة السر</small></span><i>‹</i></button>
+      <button type="button" data-q2="ntfset"><span class="q2-si" style="--t:255,220,120">🔔</span><span><b>الإشعارات</b><small>أصوات المكالمات · الرسائل · النظام</small></span><i>‹</i></button>
+      <button type="button" data-q2="themes"><span class="q2-si" style="--t:255,143,184">🎨</span><span><b>الثيمات</b><small>ألوان وأجواء التطبيق</small></span><i>‹</i></button>
       <button type="button" data-q2="help"><span class="q2-si" style="--t:95,208,255">🆘</span><span><b>المساعدة</b><small>تواصل · شروط · خصوصية</small></span><i>‹</i></button></div>`);
   }
   setupSettings();
@@ -338,5 +375,5 @@
   let booted = 0;
   setInterval(() => { if (loggedIn() && !booted) { booted = 1; loadWA(); renderMore(); setupSettings(); } if (!loggedIn()) booted = 0; }, 1500);
 
-  window.q2 = { founderId, founderRow, decorate, report, openMenu, adminPanel, helpPage, occHub, themesSheet, fxSheet, validUser, signup: SU };
+  window.q2 = { founderId, founderRow, decorate, report, openMenu, adminPanel, helpPage, occHub, themesSheet, accountSheet, notifSheet, fxSheet, validUser, signup: SU };
 })();

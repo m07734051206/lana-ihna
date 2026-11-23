@@ -111,9 +111,11 @@
   function paintHead() {
     const h = $$('fdHead'); if (!h) return;
     const ideas = S.q ? '' : (TIDEAS[S.tab] || []).length ? '<div class="fd-idea">' + TIDEAS[S.tab].map(i => `<button type="button" data-idea="${esc(i)}">${esc(i)}</button>`).join('') + '</div>' : '';
-    const sub = S.q ? `<div class="fd-sub"><span>نتائج «${esc(S.q)}»</span><button type="button" data-fd="dub" class="${S.dub ? 'on' : ''}">🗣 معرّب</button><button type="button" data-fd="clr">✕ مسح</button></div>` : `<div class="fd-chips">${TABS.map(c => `<button type="button" data-fc="${c[0]}" class="${!S.q && S.tab === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}</div>`;
-    h.innerHTML = `${!S.q && (S.tab === 'friends' || S.tab === 'mix') ? '<button type="button" class="fd-comp q2-comp" data-fd="new"><span class="fd-cav" id="fdCav"></span><span>بماذا تفكر؟ شارك أصدقاءك…</span><i>✍️</i></button>' : ''}<div class="fd-stick"><form class="fd-sr" id="fdForm"><input id="fdQ" type="search" enterkeyhint="search" placeholder="ابحث عن صديق، منشور، مسلسل، فيديو…" value="${esc(S.q)}" autocomplete="off"><button type="submit" aria-label="بحث">بحث</button></form>${sub}</div>
-    ${!S.q && (S.tab === 'friends' || S.tab === 'mix') ? '<div class="st-bar hm" id="hmStories"></div>' : ''}${ideas}`;
+    const sub = S.q ? `<div class="fd-sub q4-qf"><span>نتائج «${esc(S.q)}»</span>${[['all', 'الكل'], ['people', '👥 أشخاص'], ['posts', '📝 منشورات'], ['vids', '🎬 فيديوهات']].map(c => `<button type="button" data-qf="${c[0]}" class="${(S.qf || 'all') === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}<button type="button" data-fd="dub" class="${S.dub ? 'on' : ''}">🗣 معرّب</button><button type="button" data-fd="clr">✕ مسح</button></div>` : `<div class="fd-chips">${TABS.map(c => `<button type="button" data-fc="${c[0]}" class="${!S.q && S.tab === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}</div>`;
+    const home = !S.q && (S.tab === 'friends' || S.tab === 'mix');
+    h.innerHTML = `<div class="fd-stick"><form class="fd-sr q4-sr" id="fdForm"><span class="q4-si">🔍</span><input id="fdQ" type="search" enterkeyhint="search" placeholder="ابحث عن صديق، منشور، مسلسل، فيديو…" value="${esc(S.q)}" autocomplete="off"><button type="submit" aria-label="بحث">بحث</button></form>${sub}</div>
+    ${home ? '<div class="st-bar hm q4-st" id="hmStories"></div>' : ''}${home ? '<button type="button" class="fd-comp q2-comp q4-comp" data-fd="new"><span class="fd-cav" id="fdCav"></span><span>بماذا تفكر؟ شارك أصدقاءك…</span><i>✍️ 📷</i></button>' : ''}${ideas}`;
+    { const fb = $$('feedBox'); if (fb) fb.dataset.qf = S.q ? (S.qf || 'all') : 'all'; }
     const cv = $$('fdCav'); try { if (cv && window.people && people.me) cv.innerHTML = people.avatar(people.me().id, 'pav'); } catch (e) { }
     try { window.friends && friends.paintStories && friends.paintStories(); } catch (e) { }
   }
@@ -248,9 +250,10 @@
   }
 
   /* ---------- الأحداث ---------- */
-  document.addEventListener('submit', e => { if (e.target.id === 'fdForm') { e.preventDefault(); const q = ($$('fdQ').value || '').trim(); S.q = q.slice(0, 80); reload(); } });
+  document.addEventListener('submit', e => { if (e.target.id === 'fdForm') { e.preventDefault(); const q = ($$('fdQ').value || '').trim(); S.q = q.slice(0, 80); S.qf = 'all'; reload(); } });
   document.addEventListener('click', e => {
     const sc = e.target.closest('#hmStories [data-story]'); if (sc && window.friends) { sc.dataset.story === 'add' ? friends.addStory() : friends.openStory(sc.dataset.story); return; }
+    const qf = e.target.closest('[data-qf]'); if (qf) { S.qf = qf.dataset.qf; paintHead(); return; }
     const fc = e.target.closest('[data-fc]'); if (fc) { S.tab = fc.dataset.fc; ls.set('fd_tab', S.tab); S.q = ''; reload(); return; }
     const id_ = e.target.closest('[data-idea]'); if (id_) { S.q = id_.dataset.idea; reload(); return; }
     const fd = e.target.closest('[data-fd]');

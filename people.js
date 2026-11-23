@@ -25,17 +25,20 @@
   const otherName = () => otherId() ? prof(otherId()).name : 'لا يوجد شريك';
   function avatar(uid, cls, fb) {
     const p = P.people[uid] || !fb ? prof(uid) : Object.assign({ id: uid, photo: '', gender: '' }, fb);
-    if (p.photo) return `<img class="pav ${cls || ''}" src="${p.photo}" alt="${esc(p.name)}">`;
+    if (p.photo) return `<img class="pav ${cls || ''}" data-u="${esc(uid)}" src="${p.photo}" alt="${esc(p.name)}">`;
     const ini = (p.name || '؟').trim().charAt(0);
-    return `<span class="pav ini ${p.gender === 'm' ? 'gm' : 'gf'} ${cls || ''}" aria-label="${esc(p.name)}">${esc(ini)}</span>`;
+    return `<span class="pav ini ${p.gender === 'm' ? 'gm' : 'gf'} ${cls || ''}" data-u="${esc(uid)}" aria-label="${esc(p.name)}">${esc(ini)}</span>`;
   }
-  function setMe(me) { try { window.applyIdentity && applyIdentity(me); } catch (e) { } try { if (me && window.rebuildPeople) { rebuildPeople(me, window.friends ? friends.list() : []); } } catch (e) { } if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); try { window.acct && acct.paint(); } catch (e) { } }
+  function syncPhotos() {
+    try { document.querySelectorAll('.pav[data-u]').forEach(el => { const u = el.dataset.u, p = P.people[u] || (u === meId() && P.me); if (!p) return; const cls = [...el.classList].filter(c => !['pav', 'ini', 'gm', 'gf'].includes(c)).join(' '); const has = el.tagName === 'IMG'; if (p.photo) { if (has) { if (el.getAttribute('src') !== p.photo) el.src = p.photo; } else el.outerHTML = avatar(u, cls); } else if (has) el.outerHTML = avatar(u, cls); }); } catch (e) { }
+  }
+  function setMe(me) { try { window.applyIdentity && applyIdentity(me); } catch (e) { } try { if (me && window.rebuildPeople) { rebuildPeople(me, window.friends ? friends.list() : []); } } catch (e) { } if (me) { P.me = me; P.people[me.id] = Object.assign({}, P.people[me.id] || {}, me); lsSet('lana_me', me); } paintMe(); try { window.acct && acct.paint(); } catch (e) { } syncPhotos(); }
   function savePeople() { lsSet('lana_people', P.people); }
   async function loadPeople() {
     const { ok, j } = await api('/api/people');
     if (!ok || !j) return;
     P.people = j.people; P.partner = j.partner || ''; lsSet('lana_partner', P.partner); if (j.people[j.me]) { P.me = j.people[j.me]; lsSet('lana_me', P.me); }
-    savePeople(); paintMe(); paintStatus(); if (curV() === 'profile') paintProfile();
+    savePeople(); paintMe(); paintStatus(); syncPhotos();
   }
 
   /* ---------------- الصور ---------------- */
@@ -66,7 +69,9 @@
   const KINDS = {
     msg: { l: 'الرسائل', ico: '💬', sound: 'pop', vib: 'short' },
     ping: { l: 'أفكر فيك الآن', ico: '💭', sound: 'chime', vib: 'double' },
-    touch: { l: 'اللمسة عن بُعد', ico: '💓', sound: 'heart', vib: 'heart' }
+    touch: { l: 'اللمسة عن بُعد', ico: '💓', sound: 'heart', vib: 'heart' },
+    call: { l: 'المكالمات', ico: '📞', sound: 'ring_modern', vib: 'long' },
+    sys: { l: 'إشعارات النظام', ico: '🔔', sound: 'neon', vib: 'double' }
   };
   const VIBS = { off: ['بدون', []], short: ['قصيرة', [70]], double: ['مزدوجة', [70, 80, 70]], long: ['طويلة', [420]], heart: ['نبض قلب', [90, 70, 90, 420, 90, 70, 90]], rapid: ['متتابعة', [40, 40, 40, 40, 40, 40, 40, 200, 160]] };
   let AC = null;
@@ -95,9 +100,19 @@
     soft: ['ناعم', (c, o) => { tone(c, o, { f: 660, d: .95, v: .5 }); tone(c, o, { f: 990, t: .05, d: .7, v: .2 }); }],
     bell: ['جرس', (c, o) => { tone(c, o, { f: 784, d: 1.6, v: .45 }); tone(c, o, { f: 1568, d: 1.1, v: .22 }); tone(c, o, { f: 2093, d: .7, v: .12 }); }],
     alert: ['تنبيه', (c, o) => { [0, .22].forEach(t => tone(c, o, { f: 880, t, d: .16, type: 'square', v: .22 })); }],
+    neon: ['نيون', (c, o) => { [0, .11, .22].forEach((t, i) => { tone(c, o, { f: 660 * (1 + i * .5), t, d: .2, type: 'sawtooth', v: .3 }); tone(c, o, { f: 1320 * (1 + i * .5), t, d: .14, type: 'square', v: .09 }); }); }],
+    pulse: ['نبضة قوية', (c, o) => { [0, .13].forEach(t => { tone(c, o, { f: 190, f2: 70, t, d: .2, type: 'triangle', v: 1 }); tone(c, o, { f: 760, f2: 1500, t, d: .12, type: 'square', v: .17 }); }); }],
+    radar: ['رادار', (c, o) => { [0, .34].forEach(t => { tone(c, o, { f: 1200, f2: 2400, t, d: .3, type: 'sine', v: .5 }); tone(c, o, { f: 600, f2: 1200, t, d: .3, type: 'triangle', v: .25 }); }); }],
+    glass: ['زجاج', (c, o) => arp(c, o, [1760, 2349, 2794, 3520], .07, .5, 'sine', .4)],
+    royal: ['ملكي', (c, o) => { arp(c, o, [523, 659, 784, 1047], .12, .7, 'triangle', .42); arp(c, o, [262, 330, 392, 523], .12, .7, 'sine', .3); }],
+    swift: ['سريع', (c, o) => { tone(c, o, { f: 880, f2: 1760, d: .09, type: 'square', v: .22 }); tone(c, o, { f: 1760, f2: 2640, t: .09, d: .12, type: 'square', v: .2 }); }],
+    ring_modern: ['رنين عصري', (c, o) => { [0, .2, .4, .9, 1.1, 1.3].forEach((t, i) => tone(c, o, { f: [880, 1175, 1568][i % 3], t, d: .22, type: 'triangle', v: .55 })); }],
+    ring_pulse: ['رنين نبضي', (c, o) => { [0, .3, .6, 1.2, 1.5, 1.8].forEach(t => { tone(c, o, { f: 220, f2: 330, t, d: .25, type: 'sawtooth', v: .4 }); tone(c, o, { f: 1320, t, d: .2, type: 'sine', v: .3 }); }); }],
+    ring_royal: ['رنين ملكي', (c, o) => { arp(c, o, [659, 784, 988, 1319, 988, 1319, 1568], .16, .6, 'triangle', .5); }],
+    ring_digital: ['رنين رقمي', (c, o) => { [0, .15, .3, .45, 1, 1.15, 1.3, 1.45].forEach((t, i) => tone(c, o, { f: i % 2 ? 1568 : 1175, t, d: .12, type: 'square', v: .3 })); }],
     none: ['صامت', null]
   };
-  const defCfg = () => ({ on: true, vol: .85, vib: true, sys: true, kinds: { msg: { on: true, sound: 'pop', vib: 'short' }, ping: { on: true, sound: 'chime', vib: 'double' }, touch: { on: true, sound: 'heart', vib: 'heart' } } });
+  const defCfg = () => ({ on: true, vol: .85, vib: true, sys: true, kinds: { msg: { on: true, sound: 'pop', vib: 'short' }, ping: { on: true, sound: 'chime', vib: 'double' }, touch: { on: true, sound: 'heart', vib: 'heart' }, call: { on: true, sound: 'ring_modern', vib: 'long' }, sys: { on: true, sound: 'neon', vib: 'double' } } });
   let NC = (() => { const d = defCfg(), s = lsGet('lana_ntf', null); if (!s) return d; d.on = s.on !== false; d.vol = typeof s.vol === 'number' ? s.vol : d.vol; d.vib = s.vib !== false; d.sys = s.sys !== false; for (const k in d.kinds) Object.assign(d.kinds[k], (s.kinds || {})[k] || {}); return d; })();
   const saveNC = () => lsSet('lana_ntf', NC);
 
@@ -234,6 +249,7 @@
       if (R.busy || !getToken()) return; R.busy = true;
       try {
         const first = !R.since, wk = R.name === 'main' ? otherId() : '';
+        if (first && wk && !R.map.size) { try { const c = JSON.parse(localStorage.getItem('qm_mc_' + wk) || '[]'); if (c.length) { c.forEach(m => R.map.set(m.id, m)); R.emit(); } } catch (e) { } }
         const { ok, j } = await api('/api/msgs?room=' + name + (name === 'main' && otherId() ? '&with=' + encodeURIComponent(otherId()) : '') + (first ? '' : '&since=' + R.since));
         if (ok && j && (R.name !== 'main' || wk === otherId())) {
           const fresh = [];
@@ -242,6 +258,7 @@
           R.seen = j.seen || {}; R.typing = j.typing || {}; R.pres = j.pres || {}; R.ok = true;
           if (fresh.length && R.onNew) R.onNew(fresh);
           R.emit();
+          if (wk) { try { const arr = R.list().filter(m => !m.tmp && !m.fail).slice(-60).map(m => JSON.stringify(m).length > 30000 ? Object.assign({}, m, { img: undefined, vid: undefined, aud: undefined }) : m); localStorage.setItem('qm_mc_' + wk, JSON.stringify(arr)); } catch (e) { } }
         }
       } finally { R.busy = false; }
     };
@@ -447,21 +464,21 @@
     ['cool', '😎', 'رايق', '#00c6ff', '#0052d4', 'pop'], ['think', '🤔', 'أفكر', '#c3a6ff', '#4b2e83', 'float'], ['party', '🎉', 'مبروك', '#f857a6', '#ff5858', 'wig'], ['strong', '💪', 'قوة', '#f7971e', '#b4400c', 'pop']
   ];
   const stkOf = id => STK.find(x => x[0] === id);
-  const ART = () => window.STKART || [];
-  const artSvg = id => { for (const c of ART()) for (const x of c[2]) if (x[0] === id) return x[1]; return ''; };
-  const isArt = id => /^a\d+_\d+$/.test(id || '');
+  const ART = () => window.STKART2 || [];
+  const artSvg = id => { for (const L of [window.STKART2 || [], window.STKART || []]) for (const c of L) for (const x of c[2]) if (x[0] === id) return x[1]; return ''; };
+  const isArt = id => /^[ab]\d+_\d+$/.test(id || '');
   const stkHtml = id => { if (isArt(id)) { const v = artSvg(id); return v ? `<div class="stk-art">${v}</div>` : '<div class="stk-x">🎟 ملصق</div>'; } const s = stkOf(id); if (!s) return '<div class="stk-x">🎟 ملصق</div>'; return `<div class="stk st-${s[5]}" style="--c1:${s[3]};--c2:${s[4]}"><span class="stk-e">${s[1]}</span><b>${esc(s[2])}</b></div>`; };
   const prevOf = m => m.text || (m.aud ? '🎤 رسالة صوتية' : m.vid ? '🎥 فيديو' : m.st ? '🎟 ملصق' : '📷 صورة');
   function openHub(tab) {
     let ctab = 'rec';
-    const recent = () => { try { return JSON.parse(localStorage.getItem('qm_stk_rec') || '[]'); } catch (e) { return []; } };
+    const recent = () => { try { return JSON.parse(localStorage.getItem('qm_stk_rec') || '[]').filter(i => /^b\d+_\d+$/.test(i)); } catch (e) { return []; } };
     const stkGrid = () => {
       const cats = ART(), rec = recent();
-      const ord = [8, 9, 0, 1, 2, 3, 4, 5, 6, 7].filter(i => cats[i]);
-      const tabs = [['rec', '⏱']].concat(ord.map(i => [String(i), cats[i][0]])).concat([['old', '🎟']]);
-      if (ctab === 'rec' && !rec.length) ctab = cats.length ? '8' : 'old';
+      const ord = cats.map((c, i) => i);
+      const tabs = [['rec', '⏱']].concat(ord.map(i => [String(i), cats[i][0]]));
+      if (ctab === 'rec' && !rec.length) ctab = '0';
       let ids, title;
-      if (ctab === 'rec') { ids = rec; title = 'الأخيرة'; } else if (ctab === 'old') { ids = STK.map(s => s[0]); title = 'كلاسيك'; } else { const c = cats[+ctab] || [0, '', []]; ids = c[2].map(x => x[0]); title = c[0] + ' ' + c[1]; }
+      if (ctab === 'rec') { ids = rec; title = 'الأخيرة'; } else { const c = cats[+ctab] || [0, '', []]; ids = c[2].map(x => x[0]); title = c[0] + ' ' + c[1]; }
       return `<div class="hub-stt">${tabs.map(t => `<button type="button" class="${t[0] === ctab ? 'on' : ''}" data-sc="${t[0]}">${t[1]}</button>`).join('')}</div><div class="hub-st2">${title}</div><div class="hub-stk art">${ids.map(i => `<button type="button" data-st="${i}">${stkHtml(i)}</button>`).join('')}</div>`;
     };
     const menu = () => `<h3>إرسال</h3><div class="hub-grid">
@@ -766,79 +783,31 @@
   }
   function paintProfile() {
     const root = $$('pfRoot'); if (!root || !P.me) return;
-    const me = P.me, oid = otherId(), ot = prof(oid), perm = NATIVE ? (lsGet('lana_pushed', false) ? 'granted' : 'default') : 'Notification' in window ? Notification.permission : 'unsupported';
-    const gtxt = g => g === 'f' ? 'أنثى' : g === 'm' ? 'ذكر' : '—', adm = me.role === 'admin';
-    root.innerHTML = `
-      <div class="glass pf-hero"><div class="pf-cover" id="pfCoverBox" style="background:${CG[me.cg || 0] || CG[0]}"></div>
-        <div class="pf-av">${avatar(me.id, 'pf-bigav')}</div>
-        <h3>${esc(me.name)}</h3><small class="pf-un">@${esc(me.login || me.id)}</small>
-        <span class="pf-role${adm ? ' adm' : ''}">${adm ? '👑 مسؤول' : '🙂 مستخدم'}</span>
-        ${me.status ? `<span class="pf-status">${esc(me.status)}</span>` : ''}
-        <p class="pf-bio">${esc(me.bio || 'أضف نبذة عنك…')}</p>
-        <div class="pf-stats"><div><b>${window.friends ? friends.list().length : 0}</b><small>صديق</small></div><div><b>${me.age || '—'}</b><small>العمر</small></div><div><b>${me.created ? Math.max(1, Math.round((Date.now() - me.created) / 864e5)) : '—'}</b><small>يوم معنا</small></div></div>
-        <div class="pf-quick"><button type="button" data-go="friends">👥 الأصدقاء</button><button type="button" data-perms="1">🛡 الأذونات</button><button type="button" data-go="notifs">🔔 الإشعارات</button></div>
-        ${editing ? `<div class="pf-form" id="pfForm">${formHtml(me, false)}<div class="pf-btns"><button type="button" class="btn" id="pfOk">حفظ</button><button type="button" class="btn ghost" id="pfNo">إلغاء</button></div></div>` : '<button type="button" class="btn sm" id="pfEdit">✎ تعديل الملف الشخصي</button>'}
-      </div>
-      <div class="pf-sec">معلوماتي</div>
-      <div class="glass pf-rows">
-        <div><span>👤 الاسم</span><b>${esc(me.name)}</b></div>
-        <div><span>🆔 اسم المستخدم</span><b dir="ltr">@${esc(me.login || me.id)}</b></div>
-        <div><span>🎂 تاريخ الميلاد</span><b>${fmtBirth(me.birth)}${me.age ? ` <em>(${me.age} سنة)</em>` : ''}</b></div>
-        <div><span>⚧ الجنس</span><b>${gtxt(me.gender)}</b></div>
-        <div><span>📅 عضو منذ</span><b>${fmtDate(me.created)}</b></div>
-      </div>
-      ${adm ? '<button type="button" class="glass pf-admin" data-go="admin"><span class="pa-i">🛡</span><span><b>لوحة الإدارة</b><small>المستخدمون · الصلاحيات · الحظر · الصفحات</small></span><svg class="i"><use href="#i-chev"/></svg></button>' : ''}
-      ${document.body.classList.contains('nolegacy') ? '' : '<div class="pf-sec">الشريك</div>'}
-      ${document.body.classList.contains('nolegacy') ? '' : (oid ? `<div class="glass pf-other"><div class="pf-ot">${avatar(ot.id, 'pf-smav')}<div><b>${esc(ot.name)}</b><small>${esc(ot.bio || '')}</small><div class="pf-chips sm"><span>${ot.gender === 'm' ? '👨' : '👩'} ${gtxt(ot.gender)}</span>${ot.age ? `<span>🎂 ${ot.age}</span>` : ''}</div></div></div><button type="button" class="btn sm" data-go="pchat">💬 دردشة</button></div>` : '<div class="glass pf-other empty"><small>لست مرتبطاً بشريك. أضف صديقاً ثم ادعه للارتباط من قائمته (يقبل أو يرفض).</small><button type="button" class="btn sm" data-go="friends">👥 الأصدقاء</button></div>')}
-      <div class="pf-sec">الأمان</div>
-      <div class="glass nt-box"><h3>🔑 كلمة المرور</h3>
-        <div id="pfPwBox"><button type="button" class="btn ghost sm" id="pfPwOpen">تغيير كلمة المرور</button></div>
-      </div>
-      <div class="pf-sec">الإشعارات والتطبيق</div>
-      <div class="glass nt-box"><h3>🔔 الإشعارات والأصوات</h3>
-        <div class="nt-top"><span>تفعيل الإشعارات</span><label class="sw"><input type="checkbox" id="ntOn" ${NC.on ? 'checked' : ''}><i></i></label></div>
-        <div class="nt-top"><span>مستوى الصوت</span><input type="range" id="ntVol" min="0" max="100" value="${Math.round(NC.vol * 100)}"></div>
-        <div class="nt-top"><span>الاهتزاز</span><label class="sw"><input type="checkbox" id="ntVib" ${NC.vib ? 'checked' : ''}><i></i></label></div>
-        <div class="nt-top"><span>إشعارات النظام (والتطبيق بالخلفية)</span><label class="sw"><input type="checkbox" id="ntSys" ${NC.sys ? 'checked' : ''}><i></i></label></div>
-        <small class="nt-perm" id="ntPerm">${perm === 'granted' ? '✅ إذن إشعارات المتصفح مفعّل' : perm === 'denied' ? '⛔ إشعارات المتصفح محجوبة من إعدادات الجهاز' : perm === 'unsupported' ? 'هذا الجهاز لا يدعم إشعارات المتصفح (التنبيهات داخل التطبيق تعمل)' : '<button type="button" class="btn sm" id="ntAsk">فعّل إشعارات المتصفح</button>'}</small>
-        ${ntfRows()}
-        <button type="button" class="btn ghost sm" id="ntTest">🔔 تجربة إشعار</button>
-        <small class="nt-note">الصوت والاهتزاز يعملان والتطبيق مفتوح. عند إغلاقه تماماً يحتاج الأمر خدمة دفع خارجية. الآيفون لا يدعم الاهتزاز من المتصفح.</small>
-      </div>
-      <div class="glass nt-box"><h3>📲 التطبيق</h3>
-        <small class="nt-perm">${NATIVE ? '✅ أنت تستخدم تطبيق قمران المثبّت' : isStandalone() ? '✅ مثبّت على جهازك ويعمل كتطبيق مستقل' : deferred ? 'ثبّته ليظهر على شاشتك الرئيسية ويعمل بملء الشاشة.' : /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'على الآيفون: افتح الرابط في Safari ثم زر المشاركة ⬆ ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</small>
-        ${!isStandalone() && deferred ? '<button type="button" class="btn sm" id="pfInstall">📲 تثبيت التطبيق</button>' : ''}
-        <small class="nt-perm">${lsGet('lana_pushed', false) && perm === 'granted' ? '✅ الإشعارات تصلك حتى لو كان التطبيق مغلقاً' : perm === 'granted' ? '⏳ جارٍ تفعيل الإشعارات الخلفية…' : 'فعّل إشعارات المتصفح (فوق) لتصلك الإشعارات والتطبيق مغلق.'}</small>
-      </div>
-      <div class="pf-sec">المظهر</div>
-      <div class="glass nt-box"><h3>🎨 الدردشة</h3><p class="muted">ثيم الفقاعات والخلفية وحجم الخط</p><button type="button" class="btn sm" id="pfLook">تخصيص الشكل</button></div>
-      <button type="button" class="btn ghost danger" id="pfOut">تسجيل الخروج</button>`;
-    $$('pfPwOpen').onclick = () => {
-      $$('pfPwBox').innerHTML = `<label class="pf-f"><span>كلمة المرور الحالية</span><input id="pwOld" type="password" autocomplete="current-password" dir="ltr"></label><label class="pf-f"><span>كلمة المرور الجديدة (8 خانات: حروف وأرقام)</span><input id="pwNew" type="password" autocomplete="new-password" dir="ltr"></label><div class="lg-err" id="pwErr"></div><div class="pf-btns"><button type="button" class="btn" id="pwOk">تغيير</button><button type="button" class="btn ghost" id="pwNo">إلغاء</button></div>`;
-      $$('pwNo').onclick = paintProfile;
-      $$('pwOk').onclick = async () => {
-        const o = $$('pwOld').value, n = $$('pwNew').value, e = m => { $$('pwErr').textContent = m; };
-        if (!o) return e('اكتب كلمة المرور الحالية'); if (n.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(n) || !/[0-9٠-٩]/.test(n)) return e('الجديدة: 8 خانات على الأقل وتجمع حروفًا وأرقامًا');
-        const { ok, j } = await post('/api/password', { old: o, new: n });
-        if (ok) { toast('تم تغيير كلمة المرور ✓'); paintProfile(); } else e(j && j.error === 'wrong_old' ? 'كلمة المرور الحالية غير صحيحة' : 'تعذّر التغيير، جرّب لاحقًا');
-      };
-    };
-    if (editing) { saveFn = bindForm($$('pfForm'), false, () => { editing = false; paintProfile(); }); $$('pfOk').onclick = () => saveFn($$('pfOk')); $$('pfNo').onclick = () => { editing = false; paintProfile(); }; }
-    else $$('pfEdit').onclick = () => { editing = true; paintProfile(); };
-    $$('pfLook').onclick = openLook; $$('pfOut').onclick = () => $$('lockBtn').click();
-    loadCover(me.id);
-    $$('ntOn').onchange = e => { NC.on = e.target.checked; saveNC(); };
-    $$('ntVib').onchange = e => { NC.vib = e.target.checked; saveNC(); if (NC.vib) vibrate('short'); };
-    $$('ntSys').onchange = e => { NC.sys = e.target.checked; saveNC(); if (NC.sys) askPerm(true).then(paintProfile); };
-    $$('ntVol').oninput = e => { NC.vol = e.target.value / 100; saveNC(); };
-    $$('ntVol').onchange = () => playSound('pop', NC.vol);
-    const ins = $$('pfInstall'); if (ins) ins.onclick = async () => { try { deferred.prompt(); await deferred.userChoice; } catch (e) { } deferred = null; paintProfile(); };
-    const ask = $$('ntAsk'); if (ask) ask.onclick = () => askPerm(true).then(paintProfile);
+    const me = P.me;
+    if (editing) {
+      root.innerHTML = `<div class="glass pf-hero"><h3>✎ إعداد الملف الشخصي</h3><div class="pf-form" id="pfForm">${formHtml(me, false)}<div class="pf-btns"><button type="button" class="btn" id="pfOk">حفظ</button><button type="button" class="btn ghost" id="pfNo">إلغاء</button></div></div></div>`;
+      saveFn = bindForm($$('pfForm'), false, () => { editing = false; paintProfile(); }); $$('pfOk').onclick = () => saveFn($$('pfOk')); $$('pfNo').onclick = () => { editing = false; paintProfile(); };
+      return;
+    }
+    root.innerHTML = '<div class="fp2-host" id="pfHost"></div>';
+    try { window.fprof.build($$('pfHost'), me.id, { overlay: false, tab: 'photos' }); } catch (e) { }
+  }
+  function editProfile() { go('profile'); editing = true; paintProfile(); }
+  /* مرجع لباقي الوحدات: ضبط الإشعارات والأصوات للإعدادات */
+  function notifSheetHtml() {
+    const grp = (t, ks) => `<div class="nt-grp"><h4>${t}</h4>${ks.map(k => { const v = KINDS[k], c = NC.kinds[k]; const so = Object.entries(SOUNDS).filter(([id]) => k === 'call' ? (id.startsWith('ring_') || id === 'none') : !id.startsWith('ring_')); return `<div class="nt-row" data-k="${k}"><div class="nt-h"><span>${v.ico} ${v.l}</span><label class="sw"><input type="checkbox" data-on="${k}" ${c.on ? 'checked' : ''}><i></i></label></div><div class="nt-c"><select data-snd="${k}">${so.map(([id, s]) => `<option value="${id}" ${c.sound === id ? 'selected' : ''}>🔊 ${s[0]}</option>`).join('')}</select><button type="button" class="nt-t" data-test="${k}">▶</button><select data-vib="${k}">${Object.entries(VIBS).map(([id, s]) => `<option value="${id}" ${c.vib === id ? 'selected' : ''}>📳 ${s[0]}</option>`).join('')}</select></div></div>`; }).join('')}</div>`;
+    return `<div class="nt-top"><span>تفعيل الإشعارات</span><label class="sw"><input type="checkbox" id="ntOn" ${NC.on ? 'checked' : ''}><i></i></label></div><div class="nt-top"><span>مستوى الصوت</span><input type="range" id="ntVol" min="0" max="100" value="${Math.round(NC.vol * 100)}"></div><div class="nt-top"><span>الاهتزاز</span><label class="sw"><input type="checkbox" id="ntVib" ${NC.vib ? 'checked' : ''}><i></i></label></div><div class="nt-top"><span>إشعارات خارج التطبيق</span><label class="sw"><input type="checkbox" id="ntSys" ${NC.sys ? 'checked' : ''}><i></i></label></div>${grp('📞 المكالمات', ['call'])}${grp('💬 الرسائل', ['msg'])}${grp('🔔 إشعارات النظام (السينما والمميزات)', ['sys', 'ping', 'touch'])}`;
+  }
+  function bindNotifSheet(root) {
+    const q = id => root.querySelector('#' + id);
+    q('ntOn').onchange = e => { NC.on = e.target.checked; saveNC(); };
+    q('ntVib').onchange = e => { NC.vib = e.target.checked; saveNC(); if (NC.vib) vibrate('short'); };
+    q('ntSys').onchange = e => { NC.sys = e.target.checked; saveNC(); if (NC.sys) askPerm(true); };
+    q('ntVol').oninput = e => { NC.vol = e.target.value / 100; saveNC(); }; q('ntVol').onchange = () => playSound('pop', NC.vol);
     root.querySelectorAll('[data-on]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.on].on = i.checked; saveNC(); });
     root.querySelectorAll('[data-snd]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.snd].sound = i.value; saveNC(); playSound(i.value, NC.vol); if (NATIVE) fcmSync(); });
     root.querySelectorAll('[data-vib]').forEach(i => i.onchange = () => { NC.kinds[i.dataset.vib].vib = i.value; saveNC(); vibrate(i.value); });
     root.querySelectorAll('[data-test]').forEach(b => b.onclick = () => { const k = NC.kinds[b.dataset.test]; playSound(k.sound, NC.vol); vibrate(k.vib); });
-    $$('ntTest').onclick = () => { const was = NC.on; NC.on = true; fire('msg', { title: 'إشعار تجريبي', body: 'هيك راح توصلك الإشعارات 💗' }); NC.on = was; };
   }
 
   /* =====================================================================
@@ -851,7 +820,7 @@
       if (isIn() && getToken() && P.me) {
         const v = curV(), vis = !document.hidden, t = Date.now();
         if (vis && t - lastPres > 25000) { lastPres = t; post('/api/seen', { pres: 1 }); }
-        if (t - lastPeople > 90000) { lastPeople = t; loadPeople(); }
+        if (t - lastPeople > 40000) { lastPeople = t; loadPeople(); }
         const tasks = [MAIN.pull()]; if (v === 'cinema' && vis) tasks.push(CINE.pull());
         await Promise.all(tasks);
       }
@@ -897,7 +866,7 @@
     api('/api/me').then(({ ok, j }) => { if (ok && j && j.me) { setMe(j.me); try { acct.setPolicy(j.policy); } catch (e) { } if (!j.me.done) setup(); else setTimeout(ensureNotif, 300); } });
   }
   applyLook(); paintMe();
-  window.people = { CG, loadCover, dropCover: id => { delete coverCache[id]; }, fitImage, reload: loadPeople, partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
+  window.people = { CG, edit: editProfile, notifSheetHtml, bindNotifSheet, syncPhotos, ringSound: () => (NC.kinds.call || {}).sound || 'ring_modern', ringOn: () => NC.on && (NC.kinds.call || { on: true }).on, playSound, vol: () => NC.vol, loadCover, dropCover: id => { delete coverCache[id]; }, fitImage, reload: loadPeople, partnerId: () => P.partner || '', addProfiles(l) { (l || []).forEach(u => { P.people[u.id] = Object.assign({}, P.people[u.id] || {}, u); }); savePeople(); }, openWith(id) { if (P.chatWith !== id) { P.chatWith = id; MAIN.map.clear(); MAIN.since = 0; MAIN.seen = {}; MAIN.typing = {}; MAIN.pres = {}; sig = ''; REPLY = ''; } }, pushOff, pushSub, setMe, afterEnter, onGo, me: () => P.me, avatar, prof, otherId, otherName, cineSend, unread };
   window.notif = { fire, feel, play: playSound, askPerm, cfg: () => NC };
   if (document.body.classList.contains('in')) afterEnter();
 })();

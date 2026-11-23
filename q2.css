@@ -96,13 +96,13 @@ body[data-theme="sakura"]{--a:#ffd3e4;--a2:#fff5fa;--b:#ffb3d1;--b2:#ffd9e8;--ar
 .q2n-neon{color:#fff;text-shadow:0 0 6px #fff,0 0 14px var(--b),0 0 28px var(--b);animation:q2Neon 2.2s ease-in-out infinite}@keyframes q2Neon{50%{text-shadow:0 0 3px #fff,0 0 8px var(--b),0 0 16px var(--b)}}
 .q2-crown{font-size:.8em;-webkit-text-fill-color:initial;filter:drop-shadow(0 0 6px rgba(255,200,80,.7))}
 /* إضافات المؤسس في الملف */
-#fpView.q2fx{--q2a:255,200,90}#fpView.q2fx[data-aura=rose]{--q2a:255,110,170}#fpView.q2fx[data-aura=aqua]{--q2a:80,210,255}#fpView.q2fx[data-aura=violet]{--q2a:160,110,255}#fpView.q2fx[data-aura=fire]{--q2a:255,100,50}
+.q2fx{--q2a:255,200,90}.q2fx[data-aura=rose]{--q2a:255,110,170}.q2fx[data-aura=aqua]{--q2a:80,210,255}.q2fx[data-aura=violet]{--q2a:160,110,255}.q2fx[data-aura=fire]{--q2a:255,100,50}
 .q2-aura{position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 50% 100%,rgba(var(--q2a),.6),transparent 62%);animation:q2Aura 3.5s ease-in-out infinite;pointer-events:none}@keyframes q2Aura{50%{opacity:.45;transform:scale(1.05)}}
 .q2-spark{position:absolute;inset:0;z-index:1;pointer-events:none;background-image:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(2px 2px at 70% 20%,#fff,transparent),radial-gradient(3px 3px at 45% 60%,rgba(var(--q2a),1),transparent),radial-gradient(2px 2px at 85% 55%,#fff,transparent),radial-gradient(2px 2px at 10% 70%,rgba(var(--q2a),1),transparent);animation:q2Tw 2.6s ease-in-out infinite}@keyframes q2Tw{50%{opacity:.25}}
-#fpView.q2fx .fp-av{position:relative;background:conic-gradient(from 0deg,rgb(var(--q2a)),#fff,rgb(var(--q2a)));animation:q2Spin2 6s linear infinite;box-shadow:0 0 30px rgba(var(--q2a),.7)}@keyframes q2Spin2{50%{box-shadow:0 0 46px rgba(var(--q2a),.95)}}
-#fpView.q2fx[data-frame=neon] .fp-av{background:#0ff;box-shadow:0 0 12px #0ff,0 0 32px #0ff,0 0 60px rgba(0,255,255,.5)}
-#fpView.q2fx[data-frame=rainbow] .fp-av{background:conic-gradient(#f55,#fc3,#5f5,#3cf,#a5f,#f55);animation:q2Rot 4s linear infinite}@keyframes q2Rot{to{filter:hue-rotate(360deg)}}
-#fpView.q2fx[data-frame=crown] .fp-av{background:linear-gradient(145deg,#ffe29a,#c78a1c);box-shadow:0 0 28px rgba(255,200,80,.8)}
+.q2fx .fp-av{position:relative;background:conic-gradient(from 0deg,rgb(var(--q2a)),#fff,rgb(var(--q2a)));animation:q2Spin2 6s linear infinite;box-shadow:0 0 30px rgba(var(--q2a),.7)}@keyframes q2Spin2{50%{box-shadow:0 0 46px rgba(var(--q2a),.95)}}
+.q2fx[data-frame=neon] .fp-av{background:#0ff;box-shadow:0 0 12px #0ff,0 0 32px #0ff,0 0 60px rgba(0,255,255,.5)}
+.q2fx[data-frame=rainbow] .fp-av{background:conic-gradient(#f55,#fc3,#5f5,#3cf,#a5f,#f55);animation:q2Rot 4s linear infinite}@keyframes q2Rot{to{filter:hue-rotate(360deg)}}
+.q2fx[data-frame=crown] .fp-av{background:linear-gradient(145deg,#ffe29a,#c78a1c);box-shadow:0 0 28px rgba(255,200,80,.8)}
 .q2-fcrown{position:absolute;top:-26px;left:50%;transform:translateX(-50%) rotate(-8deg);font-size:34px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5));z-index:4}
 .q2-fxb,.q2-repb{font-size:13px}
 .q2-fxr{margin:10px 0}.q2-fxr small{color:var(--dim)}.q2-fxr div{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}.q2-fxr button{padding:8px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink,#fff);font:inherit;font-size:13px}.q2-fxr button.on{background:linear-gradient(135deg,rgba(var(--br),.6),rgba(160,110,255,.5));border-color:transparent}
@@ -166,3 +166,21 @@ body[data-theme="sakura"]{--a:#ffd3e4;--a2:#fff5fa;--b:#ffb3d1;--b2:#ffd9e8;--ar
 .q3-fa{display:flex;gap:6px;flex:none}.q3-b{width:38px;height:38px;border-radius:13px;border:0;background:rgba(255,255,255,.09);color:#fff;font-size:16px}.q3-b:first-child{background:linear-gradient(135deg,rgba(var(--br),.55),rgba(160,110,255,.5))}
 .st-r.stat{position:relative;background:linear-gradient(135deg,rgba(var(--ar),.7),rgba(var(--br),.7))!important}
 .st-tx{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);max-width:70px;padding:1px 7px;border-radius:99px;background:#241338;border:1px solid rgba(var(--ar),.5);font-style:normal;font-size:9.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ملصقات متحركة */
+.stk-art svg [class^=an-]{transform-box:fill-box;transform-origin:50% 55%}
+.an-b{animation:anB 1.3s cubic-bezier(.3,.7,.4,1) infinite}@keyframes anB{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-9px) scale(.97,1.04)}55%{transform:translateY(0) scale(1.05,.94)}}
+.an-f{animation:anF 2.6s ease-in-out infinite}@keyframes anF{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-7px) rotate(1.5deg)}}
+.an-p{animation:anP 1.1s ease-in-out infinite}@keyframes anP{0%,100%{transform:scale(1)}15%{transform:scale(1.1)}30%{transform:scale(.98)}45%{transform:scale(1.07)}}
+.an-p2{animation:anP 1.1s .35s ease-in-out infinite}
+.an-w{animation:anW 1.2s ease-in-out infinite}@keyframes anW{0%,100%{transform:rotate(-6deg) scale(1)}50%{transform:rotate(6deg) scale(1.05)}}
+.an-sh{animation:anSh .6s ease-in-out infinite}@keyframes anSh{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px) rotate(-1.5deg)}75%{transform:translateX(3px) rotate(1.5deg)}}
+.an-cry{animation:anCry 1.8s ease-in-out infinite}@keyframes anCry{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(4px) scale(1.03,.97)}}
+.an-sw{animation:anSw 2.4s ease-in-out infinite}@keyframes anSw{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+.an-sp{animation:anSp 2s ease-in-out infinite}@keyframes anSp{0%,100%{transform:rotate(-5deg) scale(1)}50%{transform:rotate(5deg) scale(1.08)}}
+.an-spin{animation:anSpin 9s linear infinite}@keyframes anSpin{to{transform:rotate(360deg)}}
+.an-rise{animation:anRise 3s ease-in infinite;opacity:0}@keyframes anRise{0%{transform:translateY(24px) scale(.6);opacity:0}20%{opacity:1}100%{transform:translateY(-34px) scale(1.1);opacity:0}}
+.an-tw{animation:anTw 1.6s ease-in-out infinite}@keyframes anTw{0%,100%{transform:scale(.3);opacity:.2}50%{transform:scale(1.15);opacity:1}}
+.an-st{animation:anSt 2.2s ease-in-out infinite}@keyframes anSt{0%,100%{opacity:.2;transform:translateY(4px)}50%{opacity:.95;transform:translateY(-4px)}}
+.an-fl{animation:anFl .5s ease-in-out infinite alternate}@keyframes anFl{from{transform:scale(1,1) rotate(-4deg)}to{transform:scale(.88,1.12) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.stk-art svg [class^=an-]{animation:none!important}}

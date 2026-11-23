@@ -184,7 +184,7 @@ async function notify(env, uid, n, pushKind) {
   await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home', tag: n.tag || '', from: n.from || '' });
 }
 const TOUCH = { heart: ['💓', 'لمسك', 'touch'], kiss: ['😘', 'أرسل لك قبلة', 'touch'], miss: ['🥺', 'اشتاق لك', 'touch'], morning: ['☀️', 'يقول لك صباح الخير', 'touch'], think: ['💭', 'يفكر فيك الآن', 'ping'] };
-const miniProf = async (env, id, withPhoto, showBirth) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, status: p.status || '', age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { wloc: p.wloc || null } : {}), ...(showBirth ? { birth: a.birth || '' } : {}) }; };
+const miniProf = async (env, id, withPhoto, showBirth) => { const p = await getProfile(env, id), a = await getAcc(env, id) || {}; return { id, login: p.login, name: p.name, gender: p.gender, bio: p.bio, status: p.status || '', sig: p.sig || '', age: p.age, ...(withPhoto ? { photo: p.photo } : { hasPhoto: !!p.photo }), role: a.role === 'admin' ? 'admin' : 'user', ...(withPhoto ? { wloc: p.wloc || null } : {}), ...(showBirth ? { birth: a.birth || '' } : {}) }; };
 
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), {
   status,
@@ -304,7 +304,7 @@ async function getProfile(env, uid) {
   const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind('usr_' + uid).first();
   let p = {}; try { p = r ? JSON.parse(r.v) : {}; } catch (e) {}
   const a = (await getAcc(env, uid)) || { id: uid, name: uid, login: uid };
-  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, fx: p.fx || null, role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
+  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, fx: p.fx || null, sig: p.sig || '', role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
 }
 async function putProfile(env, uid, p) {
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u')
@@ -622,6 +622,7 @@ export default {
         if ('gender' in b) n.gender = ['f', 'm'].includes(b.gender) ? b.gender : '';
         if ('birth' in b) { if (!validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); const ac = await getAcc(env, uid); ac.birth = String(b.birth); await saveAcc(env, ac); }
         else if ('age' in b) { const a = Math.floor(Number(b.age)); n.age = a >= 10 && a <= 100 ? a : 0; }
+        if ('sig' in b && accOf(request) && accOf(request).role === 'admin') n.sig = str(b.sig, 90);
         if ('theme' in b) n.theme = str(b.theme, 16);
         if ('wloc' in b) { const w = b.wloc; if (!w) n.wloc = null; else { const la = Number(w.lat), lo = Number(w.lon), nm = str(w.n, 40); if (!(la >= -90 && la <= 90 && lo >= -180 && lo <= 180) || !nm) return json({ error: 'bad_loc' }, 400); n.wloc = { n: nm, lat: Math.round(la * 100) / 100, lon: Math.round(lo * 100) / 100 }; } }
         if ('photo' in b) {
@@ -646,7 +647,16 @@ export default {
         const posts = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + id + '\\_%').first()).c || 0;
         const fr = (await frRows(env, id)).filter(r => r.st === 'ok').length;
         const st = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\' AND k > ?").bind('st\\_' + id + '\\_%', 'st_' + id + '_' + String(Date.now() - 864e5).padStart(13, '0')).first()).c || 0;
-        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, fx: pf.fx || null, founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', stats: full ? { posts, friends: fr, story: st > 0 } : null, now: Date.now() });
+        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, role: pf.role, fx: pf.fx || null, sig: pf.sig || '', pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', stats: full ? { posts, friends: fr, story: st > 0 } : null, now: Date.now() });
+      }
+      if (p === '/api/user/friends' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const me = uidOf(request), id = String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+        const rel = id === me ? 'self' : await relOf(env, me, id);
+        if (!id || (rel !== 'self' && rel !== 'ok')) return json({ items: [] });
+        const out = [];
+        for (const f of await frRows(env, id)) { if (f.st !== 'ok') continue; const o = other(f, id); if (o === me) continue; const pf = await getProfile(env, o); out.push({ id: o, name: pf.name, login: pf.login, hasPhoto: !!pf.photo, role: pf.role }); if (out.length >= 60) break; }
+        return json({ items: out });
       }
       if (p === '/api/msg' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
@@ -1285,6 +1295,16 @@ export default {
       }
 
       /* ---------- كلمة المرور الشخصية ---------- */
+      if (p === '/api/username' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request, 2000); } catch { return json({ error: 'bad_request' }, 400); }
+        const a = accOf(request), l = String(b.login || '').trim().toLowerCase();
+        if (!validLogin(l)) return json({ error: 'bad_user' }, 400);
+        if (l === a.login) return json({ ok: true, login: l });
+        const all = await listAccs(env);
+        if (all.some(x => x.login === l && x.id !== a.id) || ['admin', 'root', 'system', 'support'].includes(l)) return json({ error: 'user_taken' }, 409);
+        a.login = l; await saveAcc(env, a); return json({ ok: true, login: l });
+      }
       if (p === '/api/password' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }

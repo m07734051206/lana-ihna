@@ -43,6 +43,12 @@
   }
   function ringStart(kind) {
     ringStop(); if (window.__hkHeadless) return;
+    if (kind === 'in' && window.people && people.ringSound) {
+      const snd = people.ringSound(), v = () => { try { navigator.vibrate && navigator.vibrate([500, 220, 500, 220, 500]); } catch (e) { } };
+      if (!people.ringOn() || snd === 'none') { ringT = setInterval(v, 3000); v(); return; }
+      const go2 = () => { try { people.playSound(snd, Math.max(.6, people.vol())); } catch (e) { } v(); };
+      go2(); ringT = setInterval(go2, 2600); return;
+    }
     if (kind === 'in') {
       try { loadRing(); } catch (e) { }
       const vib = () => { try { navigator.vibrate && navigator.vibrate([500, 220, 500, 220, 500]); } catch (e) { } };
