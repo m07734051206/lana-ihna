@@ -2011,6 +2011,13 @@ jobs:
                 Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                   .putExtra("go", go).putExtra("kind", "msg").putExtra("title", title).putExtra("body", body).putExtra("google.message_id", "hk" + System.currentTimeMillis());
                 PendingIntent pi = PendingIntent.getActivity(c, 31, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                try {   // الضغط على الإشعار يفتح الفقاعة المصغّرة لا التطبيق كاملاً (إن كان إذن الظهور فوق التطبيقات ممنوحاً)
+                  if (android.provider.Settings.canDrawOverlays(c) && !"call".equals(d.get("kind"))) {
+                    Intent bi = new Intent(c, BubbleService.class).setAction("open").putExtra("title", title).putExtra("go", go).putExtra("body", body);
+                    String fx0 = d.get("frm"); if (fx0 != null) bi.putExtra("frm", fx0);
+                    pi = PendingIntent.getService(c, 32, bi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  }
+                } catch (Throwable t0) { }
                 NotificationCompat.Builder b = new NotificationCompat.Builder(c, ch)
                   .setSmallIcon(R.drawable.ic_stat_hekaya).setContentTitle(title).setContentText(body)
                   .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
@@ -2093,6 +2100,15 @@ jobs:
                 sw = dm.widthPixels; sh = dm.heightPixels; size = dp(60);
                 if (!can()) { stopSelf(); return START_NOT_STICKY; }
                 String a = i == null ? null : i.getAction();
+                if ("open".equals(a)) {
+                  String t = i.getStringExtra("title"); name = t == null ? "" : t;
+                  String g = i.getStringExtra("go"); go = (g == null || !g.matches("[a-z]{2,20}")) ? "pchat" : g;
+                  String fx = i.getStringExtra("frm"); bfrm = (fx != null && fx.matches("[A-Za-z0-9_-]{1,64}")) ? fx : "";
+                  if (!bfrm.isEmpty() && fpic.get(bfrm) == null) loadDirBg();
+                  chatOn = true; ensure(); if (!miniOn) openMini();
+                  h.removeCallbacks(tick); ticking = true; tick.run();
+                  return START_NOT_STICKY;
+                }
                 if ("msg".equals(a) && !appFg()) {
                   String t = i.getStringExtra("title"); name = t == null ? "" : t;
                   String g = i.getStringExtra("go"); go = (g == null || !g.matches("[a-z]{2,20}")) ? "pchat" : g;
