@@ -39,5 +39,5 @@
       <div class="more-sec"><h3>القادمة بعدها</h3></div>` + L.slice(1, 30).map(x => { const m = left(x.d); return `<div class="ev-row ${x.k}"><span class="ev-i">${x.ic}</span><span class="ev-t"><b>${esc(x.n)}</b><small>${fmt(x.d)}${x.h ? ' · ' + x.h + ' هـ' : ''}</small></span><span class="ev-l${m <= 7 ? ' near' : ''}">${lbl(m)}</span></div>`; }).join('');
   }
   $$('evF').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { F = b.dataset.k; paint(); } });
-  window.eventsPage = { open() { LIST = build(); paint(); } };
+  window.eventsPage = { open() { LIST = build(); paint(); }, list() { return build(); } };
 })();

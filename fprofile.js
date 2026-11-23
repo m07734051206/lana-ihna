@@ -52,6 +52,7 @@
       ${st ? `<div class="fp-stats"><div><b>${st.posts}</b><small>منشور</small></div><div><b>${st.friends}</b><small>صديق</small></div></div>` : '<p class="fp-lock">🔒 أضفه كصديق لترى منشوراته ومعلوماته.</p>'}
       <div class="fp-acts">${acts}</div>
       ${full ? '<div class="fp-sec" id="fpPostsH">المنشورات</div><div id="fpPosts"><div class="fd-more"><span class="fd-dots"><i></i><i></i><i></i></span></div></div>' : ''}</div>`;
+    try { window.q2 && q2.decorate(d, Object.assign({}, P, { fx: r.j.p.fx, founder: r.j.p.founder }), isMe); } catch (e) { }
     d.onclick = async e => {
       const b = e.target.closest('[data-fp]'); if (!b) { const lk = e.target.closest('[data-fl]'); if (lk) likePost(lk); return; } const a = b.dataset.fp;
       if (a === 'x') return close();

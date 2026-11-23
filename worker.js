@@ -248,6 +248,7 @@ async function listAccs(env) {
   for (const r of rs.results) { try { o.push(JSON.parse(r.v)); } catch (e) { } }
   return o;
 }
+async function founderOf(env) { const all = (await listAccs(env)).filter(a => a.role === 'admin' && effStatus(a) === 'active'); all.sort((x, y) => (x.created || 0) - (y.created || 0)); return all[0] || null; }
 const effStatus = a => (a.status === 'suspended' && a.until && a.until <= Date.now()) ? 'active' : (a.status || 'active');
 const pubAcc = a => { const { salt, hash, iso, hid, ...o } = a; return { ...o, status: effStatus(a) }; };
 let SEEDED = false;
@@ -303,7 +304,7 @@ async function getProfile(env, uid) {
   const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind('usr_' + uid).first();
   let p = {}; try { p = r ? JSON.parse(r.v) : {}; } catch (e) {}
   const a = (await getAcc(env, uid)) || { id: uid, name: uid, login: uid };
-  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
+  return { id: uid, login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, fx: p.fx || null, role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
 }
 async function putProfile(env, uid, p) {
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u')
@@ -316,7 +317,7 @@ async function login(request, env) {
   try { body = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
   const user = typeof body.user === 'string' ? body.user.trim().toLowerCase() : '';
   const pass = typeof body.pass === 'string' ? body.pass : '';
-  if (!/^[a-z0-9_]{1,24}$/.test(user) || pass.length < 1 || pass.length > 100) return json({ error: 'bad_request' }, 400);
+  if (!/^[a-z0-9_.]{1,24}$/.test(user) || pass.length < 1 || pass.length > 100) return json({ error: 'bad_request' }, 400);
 
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const t = now();
@@ -356,18 +357,22 @@ async function login(request, env) {
 }
 
 /* ---------- التسجيل (معطّل افتراضيًا ويفعّله المسؤول) ---------- */
+const validLogin = l => /^[a-z][a-z0-9._]{3,19}$/.test(l) && !l.includes('..') && !l.endsWith('.') && !l.includes('._') && !l.includes('_.');
 async function signup(request, env) {
   await ensureSeed(env);
   const cfg = await getCfg(env);
   if (!cfg.signup.open) return json({ error: 'signup_closed', note: cfg.signup.note || '' }, 403);
-  let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+  let b; try { b = await readBody(request, 240000); } catch { return json({ error: 'bad_request' }, 400); }
   const ip = 'su:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), t = now();
   const f = await env.DB.prepare('SELECT COUNT(*) AS c FROM login_fails WHERE ip = ? AND ts > ?').bind(ip, t - HOUR).first();
   if (f && f.c >= 5) return json({ error: 'locked', retry: 600 }, 429);
   await env.DB.prepare('INSERT INTO login_fails (ip, ts) VALUES (?, ?)').bind(ip, t).run();
   const name = String(b.name || '').replace(/[\u0000-\u001f]/g, ' ').trim(), login = String(b.user || '').trim().toLowerCase(), pass = String(b.pass || ''), birth = String(b.birth || '');
   if (name.length < 2 || name.length > 24) return json({ error: 'bad_name' }, 400);
-  if (!/^[a-z][a-z0-9_]{3,19}$/.test(login)) return json({ error: 'bad_user' }, 400);
+  if (!validLogin(login)) return json({ error: 'bad_user' }, 400);
+  const sgender = ['f', 'm'].includes(b.gender) ? b.gender : '';
+  if (!sgender) return json({ error: 'bad_gender' }, 400);
+  const sphoto = (typeof b.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.photo) && b.photo.length <= 160000) ? b.photo : '';
   if (!validBirth(birth)) return json({ error: 'bad_birth' }, 400);
   if (!strongPass(pass)) return json({ error: 'bad_pass' }, 400);
   const all = await listAccs(env);
@@ -375,6 +380,7 @@ async function signup(request, env) {
   const id = 'u' + randHex(4), salt = randHex(16);
   const acc = { id, login, name, birth, salt, hash: await pbk(pass, salt), role: 'user', status: cfg.signup.approve ? 'pending' : 'active', note: '', created: Date.now(), pages: [], partner: '', space: 'own' };
   await saveAcc(env, acc);
+  try { await putProfile(env, id, { name, gender: sgender, photo: sphoto, bio: '', status: '', cg: 0, done: false }); } catch (e) { }
   await logAct(env, 'نظام', 'تسجيل جديد: ' + login);
   return json({ ok: true, pending: acc.status === 'pending' });
 }
@@ -640,7 +646,7 @@ export default {
         const posts = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + id + '\\_%').first()).c || 0;
         const fr = (await frRows(env, id)).filter(r => r.st === 'ok').length;
         const st = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\' AND k > ?").bind('st\\_' + id + '\\_%', 'st_' + id + '_' + String(Date.now() - 864e5).padStart(13, '0')).first()).c || 0;
-        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo }, cover: full && cv ? cv.img : '', stats: full ? { posts, friends: fr, story: st > 0 } : null, now: Date.now() });
+        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, fx: pf.fx || null, founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', stats: full ? { posts, friends: fr, story: st > 0 } : null, now: Date.now() });
       }
       if (p === '/api/msg' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);
@@ -1172,6 +1178,84 @@ export default {
           r.ts = Date.now(); await kvPut(env, roomKey(id), r); return json({ ok: true });
         }
         return json({ error: 'not_found' }, 404);
+      }
+      /* ---------- المؤسس · الإضافات · المساعدة · البلاغات ---------- */
+      if (p === '/api/founder' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request);
+        const f = await founderOf(env); if (!f) return json({ founder: null });
+        const pf = await getProfile(env, f.id);
+        return json({ founder: { id: f.id, name: pf.name, login: f.login, photo: pf.photo || '', status: pf.status || '' }, me: f.id === uidOf(request), wa: await kvGet(env, 'app_wa', '') });
+      }
+      if (p === '/api/appcfg' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        const f = await founderOf(env); if (!f || f.id !== uidOf(request)) return json({ error: 'forbidden' }, 403);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const wa = String(b.wa || '').replace(/[^0-9]/g, '').slice(0, 16); await kvPut(env, 'app_wa', wa); return json({ ok: true, wa });
+      }
+      if (p === '/api/fx' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        const f = await founderOf(env); if (!f || f.id !== uidOf(request)) return json({ error: 'forbidden' }, 403);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const id = String(b.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20); if (!id || !(await getAcc(env, id))) return json({ error: 'not_found' }, 404);
+        const pf = await getProfile(env, id), n = { ...pf }; delete n.id; delete n.u; delete n.login; delete n.role; delete n.created; delete n.birth;
+        const x = b.fx || {}, E = (v, L) => L.includes(v) ? v : '';
+        n.fx = x.on ? { on: 1, aura: E(x.aura, ['gold', 'rose', 'aqua', 'violet', 'fire']), frame: E(x.frame, ['gold', 'neon', 'rainbow', 'crown']), name: E(x.name, ['shine', 'flow', 'neon']) } : null;
+        await putProfile(env, id, n); await logAct(env, 'مؤسس', 'إضافات الملف: ' + id + (n.fx ? ' تفعيل' : ' إيقاف'));
+        return json({ ok: true, fx: n.fx });
+      }
+      if (p === '/api/help' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
+        const me = uidOf(request), text = String(b.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, 1000), kind = ['support', 'bug', 'idea', 'other'].includes(b.kind) ? b.kind : 'support';
+        if (text.length < 3) return json({ error: 'empty' }, 400);
+        const l = await kvGet(env, 'help_msgs', []), t = Date.now();
+        if (l.filter(x => x.by === me && t - x.t < 3600000).length >= 5) return json({ error: 'rate' }, 429);
+        const mp = await getProfile(env, me), id = t.toString(36) + randHex(1), ent = { id, t, by: me, name: mp.name, login: mp.login, kind, text, st: 'open' };
+        l.unshift(ent); await kvPut(env, 'help_msgs', l.slice(0, 300));
+        const KN = { support: 'مساعدة', bug: 'مشكلة', idea: 'اقتراح', other: 'رسالة' };
+        for (const a of await listAccs(env)) if (a.role === 'admin' && effStatus(a) === 'active') await bg(notify(env, a.id, { k: 'help', from: me, hid: id, title: '🆘 ' + KN[kind] + ' من ' + mp.name + ' (@' + mp.login + ')', body: text.slice(0, 140), go: 'notifs' }, 'friend'));
+        return json({ ok: true });
+      }
+      if (p === '/api/help' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request); if (!isAdmin(request)) return json({ error: 'forbidden' }, 403);
+        return json({ items: await kvGet(env, 'help_msgs', []) });
+      }
+      if (p === '/api/report' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        let b; try { b = await readBody(request, 4000); } catch { return json({ error: 'bad_request' }, 400); }
+        const me = uidOf(request), type = ['user', 'post', 'chat'].includes(b.type) ? b.type : '', reason = ['spam', 'abuse', 'harass', 'fake', 'illegal', 'other'].includes(b.reason) ? b.reason : 'other';
+        const target = String(b.target || '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 60), note = String(b.note || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, 300);
+        if (!type || !target) return json({ error: 'bad_request' }, 400);
+        let offender = type === 'post' ? (/^po_([a-z0-9]+)_/.exec(target) || [])[1] || '' : target;
+        if (!offender || offender === me || !(await getAcc(env, offender))) return json({ error: 'bad_target' }, 400);
+        let snip = ''; if (type === 'post') { const po = await kvGet(env, target, null); if (!po) return json({ error: 'not_found' }, 404); snip = String(po.x || '').slice(0, 140); }
+        const l = await kvGet(env, 'reports', []), t = Date.now();
+        if (l.filter(x => x.by === me && t - x.t < 86400000).length >= 10) return json({ error: 'rate' }, 429);
+        if (l.some(x => x.by === me && x.target === target && x.type === type && x.st === 'open')) return json({ ok: true, dup: true });
+        const mp = await getProfile(env, me), op = await getProfile(env, offender), id = t.toString(36) + randHex(1);
+        const ent = { id, t, type, by: me, byName: mp.name, byLogin: mp.login, target, off: offender, offName: op.name, offLogin: op.login, reason, note, snip, st: 'open', act: '' };
+        l.unshift(ent); await kvPut(env, 'reports', l.slice(0, 500));
+        const TN = { user: 'حساب', post: 'منشور', chat: 'محادثة' };
+        for (const a of await listAccs(env)) if (a.role === 'admin' && effStatus(a) === 'active') await bg(notify(env, a.id, { k: 'report', from: me, rid: id, title: '🚩 بلاغ عن ' + TN[type] + ': ' + op.name, body: 'المُبلِّغ: ' + mp.name + ' · السبب: ' + ({ spam: 'إزعاج', abuse: 'إساءة', harass: 'تحرش', fake: 'انتحال', illegal: 'محتوى غير قانوني', other: 'آخر' }[reason]), go: 'notifs' }, 'friend'));
+        return json({ ok: true });
+      }
+      if (p === '/api/reports' && request.method === 'GET') {
+        if (!(await authed(request, env))) return deny(request); if (!isAdmin(request)) return json({ error: 'forbidden' }, 403);
+        return json({ items: await kvGet(env, 'reports', []) });
+      }
+      if (p === '/api/reports' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request); if (!isAdmin(request)) return json({ error: 'forbidden' }, 403);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const l = await kvGet(env, 'reports', []), r = l.find(x => x.id === b.id); if (!r) return json({ error: 'not_found' }, 404);
+        const act = String(b.act || ''), me = uidOf(request); let done = '';
+        const off = await getAcc(env, r.off);
+        if (act === 'dismiss') done = 'تم تجاهل البلاغ';
+        else if (act === 'warn') { await bg(notify(env, r.off, { k: 'ann', from: me, title: '⚠️ تنبيه من الإدارة', body: 'وصلنا بلاغ عن مخالفة لشروط الاستخدام. يرجى الالتزام بها لتجنّب تقييد حسابك.', go: 'notifs' }, 'friend')); done = 'تم إرسال تنبيه للمستخدم'; }
+        else if (act === 'delpost' && r.type === 'post') { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(r.target).run(); done = 'تم حذف المنشور'; }
+        else if ((act === 'suspend1' || act === 'suspend7') && off && off.role !== 'admin') { off.status = 'suspended'; off.until = Date.now() + (act === 'suspend1' ? 1 : 7) * 86400000; await saveAcc(env, off); done = act === 'suspend1' ? 'تم إيقاف الحساب يوماً' : 'تم إيقاف الحساب 7 أيام'; }
+        else return json({ error: 'bad_request' }, 400);
+        r.st = 'done'; r.act = done; r.by2 = me; r.t2 = Date.now(); await kvPut(env, 'reports', l); await logAct(env, 'بلاغ', done + ' · ' + r.offLogin);
+        return json({ ok: true, done });
       }
       if (p === '/api/notifs' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);

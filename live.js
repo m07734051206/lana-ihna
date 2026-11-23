@@ -109,7 +109,7 @@
     ['💭', 'على بالي', 'أرسلتم «أفكر فيك»', () => LV().tot.ping >= 1], ['💓', 'نبض', '5 لمسات', () => LV().tot.touch >= 5], ['🎬', 'سهرة سينما', 'شاهدتم معاً', () => LV().tot.cine >= 1], ['🎨', 'فنانان', '3 جولات رسم', () => LV().tot.draw >= 3]
   ];
   function mountMore() {
-    const m = document.getElementById('v-more'); if (!m || document.getElementById('lxMore')) return; const box = document.createElement('div'); box.id = 'lxMore';
+    return; const m = document.getElementById('v-more'); if (!m || document.getElementById('lxMore')) return; const box = document.createElement('div'); box.id = 'lxMore';
     const hero = m.querySelector('.mg-hero'); m.insertBefore(box, hero || m.children[1] || null);
     // بطاقات جديدة في المزيد
     const sec = document.createElement('div'); sec.innerHTML = '<div class="more-sec"><h3>نلعب ونشاهد معاً</h3></div><div class="more-grid"><button type="button" class="tile feat" data-go="cinema" style="--t:255,120,100"><span class="ti" style="font-size:24px">🎬</span><span><b>ليلة سينما</b><small>شاهدا معاً بتزامن</small></span></button><button type="button" class="tile feat" data-go="draw" style="--t:120,180,255"><span class="ti" style="font-size:24px">🎨</span><span><b>تحدّي الرسم</b><small>ارسم ويخمّن</small></span></button></div>';

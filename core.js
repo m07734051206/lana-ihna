@@ -345,20 +345,21 @@ $('lgSignBtn').onclick = async () => {
 };
 $('suBack').onclick = () => showSignup(false);
 $('suBirth').max = dayKey(new Date()).split('-').map((x, i) => i ? x.padStart(2, '0') : x).join('-');
-const SU_ERR = { signup_closed: 'إنشاء الحسابات معطّل حاليًا', bad_name: 'الاسم من حرفين إلى 24 حرفًا', bad_user: 'اسم المستخدم: 4 أحرف على الأقل (إنجليزي/أرقام/_) ويبدأ بحرف', bad_birth: 'تاريخ الميلاد غير صالح (العمر من 10 إلى 100)', bad_pass: 'كلمة السر: 8 خانات على الأقل وتجمع حروفًا وأرقامًا', user_taken: 'اسم المستخدم محجوز، جرّب غيره', locked: 'محاولات كثيرة، جرّب بعد قليل' };
+const SU_ERR = { signup_closed: 'إنشاء الحسابات معطّل حاليًا', bad_name: 'الاسم من حرفين إلى 24 حرفًا', bad_user: 'اسم المستخدم: 4–20 خانة، يبدأ بحرف إنجليزي، ويسمح بـ . و _ والأرقام (بدون نقطتين متتاليتين)', bad_gender: 'اختر الجنس', bad_birth: 'تاريخ الميلاد غير صالح (العمر من 10 إلى 100)', bad_pass: 'كلمة السر: 8 خانات على الأقل وتجمع حروفًا وأرقامًا', user_taken: 'اسم المستخدم محجوز، جرّب غيره', locked: 'محاولات كثيرة، جرّب بعد قليل' };
 let suBusy = false;
 $('suForm').addEventListener('submit', async e => {
   e.preventDefault(); if (suBusy) return;
   const err = m => { $('suErr').textContent = m || ''; };
   const name = $('suName').value.trim(), user = $('suUser').value.trim().toLowerCase(), birth = $('suBirth').value, pass = $('suPass').value;
   if (!name || !user || !birth || !pass) return err('عبّئ كل الحقول');
-  if (user.length < 4) return err(SU_ERR.bad_user); if (pass.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(pass) || !/[0-9٠-٩]/.test(pass)) return err(SU_ERR.bad_pass);
+  const sg = window.q2 ? q2.signup : {}; if (!sg.gender) return err(SU_ERR.bad_gender);
+  if (!/^[a-z][a-z0-9._]{3,19}$/.test(user) || user.includes('..') || user.endsWith('.') || user.includes('._') || user.includes('_.')) return err(SU_ERR.bad_user); if (pass.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(pass) || !/[0-9٠-٩]/.test(pass)) return err(SU_ERR.bad_pass);
   if (pass !== $('suPass2').value) return err('كلمتا السر غير متطابقتين');
   suBusy = true; err(''); $('suGo').disabled = true;
   try {
-    const r = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, user, birth, pass }) });
+    const r = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, user, birth, pass, gender: sg.gender, photo: sg.photo || '' }) });
     let j = {}; try { j = await r.json(); } catch (x) {}
-    if (r.ok) { showSignup(false); $('lgUser').value = user; $('lgPass').value = ''; $('suForm').reset(); lgErr(''); $('lgOk').textContent = j.pending ? '✅ تم إنشاء حسابك وهو بانتظار موافقة المسؤول' : '✅ تم إنشاء حسابك. سجّل دخولك الآن'; }
+    if (r.ok) { showSignup(false); $('lgUser').value = user; $('lgPass').value = ''; $('suForm').reset(); if (window.q2) { q2.signup.photo = ''; q2.signup.gender = ''; } try { $('suPhV').textContent = '📷'; document.querySelectorAll('#suGn button').forEach(x => x.classList.remove('on')); } catch (e) {} lgErr(''); $('lgOk').textContent = j.pending ? '✅ تم إنشاء حسابك وهو بانتظار موافقة المسؤول' : '✅ تم إنشاء حسابك. سجّل دخولك الآن'; }
     else err(SU_ERR[j.error] || 'تعذّر إنشاء الحساب، جرّب لاحقًا');
   } catch (x) { err('ما كدرنا نوصل للسيرفر… تأكد من الإنترنت'); }
   suBusy = false; $('suGo').disabled = false;

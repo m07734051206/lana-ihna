@@ -1,0 +1,342 @@
+/* قمران · الحزمة الجديدة: القائمة ☰ · المزيد · الإعدادات · المساعدة · البلاغات · المؤسس · التسجيل */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tk = () => { try { return getToken(); } catch (e) { return ''; } };
+  const H = () => ({ authorization: 'Bearer ' + tk(), 'content-type': 'application/json' });
+  async function api(p, body) { try { const r = await fetch(p, body ? { method: 'POST', headers: H(), body: JSON.stringify(body) } : { headers: H() }); let j = null; try { j = await r.json(); } catch (e) { } return { ok: r.ok, s: r.status, j }; } catch (e) { return { ok: false, s: 0, j: null }; } }
+  const say = m => { try { toast(m); } catch (e) { } };
+  const me = () => { try { return (window.people && people.me()) || {}; } catch (e) { return {}; } };
+  const isAdm = () => { try { return !!acct.isAdmin(); } catch (e) { return false; } };
+  const av = (id, cls, u) => { try { return people.avatar(id, cls || 'pav', u); } catch (e) { return ''; } };
+  const loggedIn = () => document.body.classList.contains('in');
+
+  /* ---------- نوافذ ---------- */
+  function ov(id, cls, html) { const o = $(id); if (o) o.remove(); const d = document.createElement('div'); d.id = id; d.className = 'q2-ov ' + cls; d.innerHTML = html; document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on')); return d; }
+  function shut(id) { const d = $(id); if (!d) return; d.classList.remove('on'); setTimeout(() => { if (d.isConnected && !d.classList.contains('on')) d.remove(); }, 220); }
+  const LO = $('lockBtn') ? $('lockBtn').onclick : null; // دالة تسجيل الخروج الأصلية
+  const logout = () => { shut('q2Menu'); if (LO) LO(); };
+
+  /* ---------- العناصر المشتركة ---------- */
+  const TILES = [
+    ['profile', '👤', 'ملفي', '189,140,255'], ['asal', '👧', 'عسل', '255,200,140'], ['weather', '🌤', 'الطقس', '90,170,255'],
+    ['occ', '🎉', 'المناسبات', '255,190,90'], ['couple', '💞', 'أنا وحبيبي', '255,143,184'], ['miles', '🏆', 'مسار أيامنا', '244,215,159'],
+    ['cinema', '🎬', 'السينما', '255,120,100'], ['settings', '⚙️', 'الإعدادات', '143,166,255'], ['help', '🆘', 'المساعدة', '95,208,255']
+  ];
+  const tileHtml = (t, cls) => `<button type="button" class="${cls}" data-q2="${t[0]}" style="--t:${t[3]}"><span class="q2-ti">${t[1]}</span><b>${t[2]}</b></button>`;
+  function act(a) {
+    if (a === 'occ') return occHub();
+    if (a === 'help') return helpPage();
+    if (a === 'logout') return logout();
+    if (a === 'adm') return go('admin');
+    if (a === 'notifs') return go('notifs');
+    if (a === 'themes') return themesSheet();
+    go(a);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-q2]'); if (!b) return;
+    const a = b.dataset.q2; const inMenu = b.closest('#q2Menu');
+    if (inMenu) { shut('q2Menu'); setTimeout(() => act(a), 140); } else act(a);
+  });
+
+  /* ---------- زر القائمة ☰ ---------- */
+  const lock = $('lockBtn');
+  if (lock) {
+    lock.innerHTML = '<span class="q2-burger" aria-hidden="true"><i></i><i></i><i></i></span>';
+    lock.setAttribute('aria-label', 'القائمة'); lock.title = 'القائمة'; lock.classList.add('q2-bb');
+    lock.onclick = e => { if (e) e.stopPropagation(); $('q2Menu') ? shut('q2Menu') : openMenu(); };
+  }
+  function openMenu() {
+    const u = me(), tiles = TILES.slice();
+    const d = ov('q2Menu', 'q2-menu', `<div class="q2-bg" data-close></div><div class="q2-panel">
+      <div class="q2-grab"></div>
+      <button type="button" class="q2-mecard" data-q2="profile"><span class="q2-mav">${u.id ? av(u.id, 'pav', u) : '👤'}</span><span><b>${esc(u.name || 'حسابي')}</b><small dir="ltr">@${esc(u.login || '')}</small></span><i>‹</i></button>
+      <div class="q2-mgrid">${tiles.filter(t => t[0] !== 'profile').map(t => tileHtml(t, 'q2-mt')).join('')}${isAdm() ? tileHtml(['adm', '🛡', 'الإدارة', '255,110,150'], 'q2-mt') : ''}${tileHtml(['notifs', '🔔', 'الإشعارات', '255,220,120'], 'q2-mt')}</div>
+      <button type="button" class="q2-logout" data-q2="logout"><span>⎋</span>تسجيل الخروج</button></div>`);
+    d.querySelector('.q2-bg').addEventListener('click', () => shut('q2Menu'));
+  }
+
+  /* ---------- المزيد ---------- */
+  function renderMore() {
+    const v = $('v-more'); if (!v) return; const u = me();
+    v.innerHTML = `<div class="page-head"><div><h2 class="gold">المزيد</h2><p>كل شيء في مكان واحد</p></div></div>
+      <button type="button" class="q2-mecard big" data-q2="profile"><span class="q2-mav">${u.id ? av(u.id, 'pav', u) : '👤'}</span><span><b>${esc(u.name || 'حسابي')}</b><small dir="ltr">@${esc(u.login || '')}</small></span><i>‹</i></button>
+      <div class="q2-tiles">${TILES.filter(t => t[0] !== 'profile').map(t => tileHtml(t, 'q2-tile')).join('')}</div>
+      <button type="button" class="q2-logout wide" data-q2="logout"><span>⎋</span>تسجيل الخروج</button>
+      <div class="about"><div class="orn">♡</div><span>قمران يجمعنا 🌙</span></div>`;
+  }
+  renderMore();
+
+  /* ---------- الثيمات الجديدة ---------- */
+  try {
+    [['ocean', 'محيط', '#4cc9f0'], ['emerald', 'زمرد', '#34d399'], ['sunset', 'غروب', '#ff7a59'], ['cherry', 'كرز', '#ff3d6e'], ['mocha', 'موكا', '#d4a373'], ['aurora', 'شفق', '#7cf3c8'], ['graphite', 'غرافيت', '#a8b3c7'], ['sakura', 'ساكورا', '#ffb3d1']].forEach(t => { if (!THEMES.some(x => x[0] === t[0])) THEMES.push(t); });
+  } catch (e) { }
+  function themesSheet() {
+    const c = cfg(), d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet"><div class="q2-grab"></div><h3>🎨 الثيمات</h3><p class="q2-sub">اختر ألوان التطبيق كله</p>
+      <div class="q2-thg">${THEMES.map(([k, n, col]) => `<button type="button" class="q2-th${c.theme === k ? ' on' : ''}" data-th="${k}"><i style="background:radial-gradient(circle at 30% 28%,#fff9,${col} 62%)"></i><b>${n}</b></button>`).join('')}</div></div>`);
+    d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
+    d.onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; const c2 = cfg(); c2.theme = b.dataset.th; saveCfg(c2); applyCfg(); d.querySelectorAll('.q2-th').forEach(x => x.classList.toggle('on', x === b)); try { renderSettings(); } catch (er) { } };
+  }
+
+  /* ---------- الإعدادات ---------- */
+  function setupSettings() {
+    const v = $('v-settings'); if (!v || v.dataset.q2) return; v.dataset.q2 = 1;
+    const kids = [...v.children]; // [head, t, g, t, g, t, g]
+    kids.slice(1, 5).forEach(x => x.classList.add('q2-hide'));
+    const h = kids[0];
+    h.insertAdjacentHTML('afterend', `<div class="q2-setl"><button type="button" data-q2="themes"><span class="q2-si" style="--t:255,143,184">🎨</span><span><b>الثيمات</b><small>ألوان وأجواء التطبيق</small></span><i>‹</i></button>
+      <button type="button" data-q2="help"><span class="q2-si" style="--t:95,208,255">🆘</span><span><b>المساعدة</b><small>تواصل · شروط · خصوصية</small></span><i>‹</i></button></div>`);
+  }
+  setupSettings();
+  /* الصوت يُثبَّت تلقائياً هادئاً حسب جنس المساعد */
+  function syncVoice() {
+    try { const b = store.get('botcfg', null) || {}; const v = b.gender === 'f' ? 'Kore' : 'Charon'; const c = cfg(); if (c.voice !== v) { c.voice = v; saveCfg(c); } } catch (e) { }
+  }
+  syncVoice(); setInterval(syncVoice, 15000);
+
+  /* ---------- المناسبات + أعياد الميلاد ---------- */
+  const SUG = {
+    dn: ['أجواء روحانية: دعاء، صلة أرحام، وقراءة قرآن', 'يوم هادئ للتأمل والزيارة'],
+    wt: ['يوم وطني: ارفع العلم وشاركه مع أحبابك', 'مناسبة للفخر بالوطن والتجمّع العائلي'],
+    gl: ['فرصة لرسالة لطيفة أو هدية صغيرة', 'يوم يستحق مفاجأة بسيطة وصورة تذكارية']
+  };
+  const DAYN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function nextBirthdays() {
+    const out = [], t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    try { Object.entries(PEOPLE).forEach(([k, p]) => { if (p.hidden || !p.m || !p.d) return; let d = new Date(t0.getFullYear(), p.m - 1, p.d); if (d < t0) d = new Date(t0.getFullYear() + 1, p.m - 1, p.d); out.push({ d, ic: '🎂', n: 'عيد ميلاد ' + p.name, k: 'bd', age: d.getFullYear() - p.y }); }); } catch (e) { }
+    return out.sort((a, b) => a.d - b.d);
+  }
+  function occHub() {
+    let L = []; try { L = (window.eventsPage && eventsPage.list && eventsPage.list()) || []; } catch (e) { }
+    const B = nextBirthdays(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const left = d => Math.round((d - t0) / 864e5);
+    const all = L.concat(B).sort((a, b) => a.d - b.d), f = all[0];
+    const sug = f ? (f.k === 'bd' ? ['هدية مميزة، كعكة، ومفاجأة مع رسالة حب', 'جهّز فيديو أو ألبوم ذكريات يفرّحه'][f.age % 2] : (SUG[f.k] || SUG.gl)[f.d.getDate() % 2]) : '';
+    const n = f ? left(f.d) : 0;
+    const card = f ? `<div class="q2-next"><div class="q2-ring" style="--p:${Math.max(6, Math.min(100, 100 - n * 100 / 60))}"><span>${f.ic}</span></div>
+      <div class="q2-nx"><small>المناسبة القادمة · تقريباً</small><b>${esc(f.n)}</b><em>${n === 0 ? 'اليوم 🎉' : n === 1 ? 'غداً' : 'بعد ' + n + ' يوم'} · ${DAYN[f.d.getDay()]}</em><p>💡 ${esc(sug)}</p></div></div>` : '';
+    const rows = all.slice(1, 7).map(x => `<div class="q2-orow"><span>${x.ic}</span><b>${esc(x.n)}</b><small>${left(x.d)} يوم</small></div>`).join('');
+    const d = ov('q2Pg', 'q2-pg', `<div class="q2-pgh"><button type="button" class="q2-back" data-close aria-label="رجوع">‹</button><h2>المناسبات</h2></div>
+      <div class="q2-pgb">${card}
+      <div class="q2-two"><button type="button" data-oc="events" style="--t:255,190,90"><span>🎉</span><b>المناسبات</b><small>دينية · وطنية · عالمية</small></button><button type="button" data-oc="bd" style="--t:255,127,174"><span>🎂</span><b>أعياد الميلاد</b><small>عدّ تنازلي لكل صديق</small></button></div>
+      ${rows ? `<div class="q2-sec">القادمة بعدها</div><div class="q2-olist">${rows}</div>` : ''}</div>`);
+    d.querySelector('.q2-back').onclick = () => shut('q2Pg');
+    d.onclick = e => { const b = e.target.closest('[data-oc]'); if (b) { shut('q2Pg'); setTimeout(() => go(b.dataset.oc), 120); } };
+  }
+
+  /* ---------- المساعدة ---------- */
+  const WA = { n: '' };
+  const waIcon = '<svg viewBox="0 0 64 64" width="38" height="38" aria-hidden="true"><defs><linearGradient id="q2wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5df08f"/><stop offset="1" stop-color="#16a34a"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="url(#q2wg)"/><path d="M32 13.5a18.4 18.4 0 0 0-15.8 27.8L13.6 50.5l9.4-2.5A18.4 18.4 0 1 0 32 13.5z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M25.8 24.4c-.6-.9-1.3-.8-1.8-.8-.9.1-2.2 1.2-2.4 2.7-.4 2.5 1.3 5.6 4 8.6 3 3.2 6.4 5 8.8 5.2 1.6.1 3.1-1 3.5-2.3.2-.7.2-1.3 0-1.5-.3-.3-3-1.6-3.5-1.8-.5-.2-.9-.1-1.2.3l-1.5 1.8c-.3.4-.7.4-1.1.2-2.2-1-4-2.4-5.3-4.6-.2-.4-.2-.7.1-1l1.2-1.5c.3-.4.3-.8.1-1.2z" fill="#fff"/></svg>';
+  async function loadWA() { if (!tk()) return; const r = await api('/api/founder'); if (r.ok && r.j) { WA.n = r.j.wa || ''; if (r.j.founder) { FND.f = r.j.founder; FND.me = !!r.j.me; FND.ok = 1; } } }
+  function helpPage() {
+    const founder = FND.me;
+    const d = ov('q2Pg', 'q2-pg help', `<div class="q2-pgh"><button type="button" class="q2-back" data-close aria-label="رجوع">‹</button><h2>المساعدة</h2></div>
+      <div class="q2-pgb">
+        <div class="q2-hhero"><div class="q2-hico">🛟</div><h3>نحن هنا لمساعدتك</h3><p>اكتب لنا مباشرة داخل التطبيق أو تواصل عبر واتساب، وسنرد عليك بأسرع وقت.</p></div>
+        <div class="q2-card"><h4>✉️ تواصل مع المسؤول</h4>
+          <div class="q2-kinds" id="q2Kinds"><button type="button" class="on" data-k="support">🙋 مساعدة</button><button type="button" data-k="bug">🐞 مشكلة</button><button type="button" data-k="idea">💡 اقتراح</button><button type="button" data-k="other">💬 أخرى</button></div>
+          <textarea id="q2HelpTx" maxlength="1000" rows="4" placeholder="اكتب رسالتك أو طلبك هنا…"></textarea>
+          <div class="q2-hf"><small id="q2HelpN">0 / 1000</small><button type="button" class="btn" id="q2HelpGo">إرسال للمسؤول</button></div>
+        </div>
+        <button type="button" class="q2-wa" id="q2Wa"><span class="q2-waic">${waIcon}</span><span><b>تواصل عبر واتساب</b><small>محادثة مباشرة وسريعة</small></span><i>‹</i></button>
+        ${founder ? `<div class="q2-card slim"><h4>📱 رقم واتساب (للمؤسس فقط)</h4><div class="q2-wrow"><input id="q2WaIn" dir="ltr" inputmode="numeric" placeholder="مثال: 9647XXXXXXXXX" value="${esc(WA.n)}"><button type="button" class="btn sm" id="q2WaSave">حفظ</button></div><small class="q2-sub">الرقم بصيغة دولية بدون + أو أصفار.</small></div>` : ''}
+        <div class="q2-sec">السياسات والشروط</div>
+        <div class="q2-pol">${Object.entries(window.Q2_POL || {}).map(([k, p]) => `<button type="button" data-pol="${k}"><span>${p.ic}</span><b>${p.t}</b><i>‹</i></button>`).join('')}</div>
+      </div>`);
+    let kind = 'support';
+    d.querySelector('.q2-back').onclick = () => shut('q2Pg');
+    d.querySelector('#q2Kinds').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; d.querySelectorAll('#q2Kinds button').forEach(x => x.classList.toggle('on', x === b)); };
+    const tx = d.querySelector('#q2HelpTx'); tx.oninput = () => { d.querySelector('#q2HelpN').textContent = tx.value.length + ' / 1000'; };
+    d.querySelector('#q2HelpGo').onclick = async () => {
+      const t = tx.value.trim(); if (t.length < 3) return say('اكتب رسالتك أولاً'); const b = d.querySelector('#q2HelpGo'); b.disabled = true;
+      const r = await api('/api/help', { kind, text: t }); b.disabled = false;
+      if (r.ok) { tx.value = ''; d.querySelector('#q2HelpN').textContent = '0 / 1000'; say('✅ وصلت رسالتك للمسؤول'); } else say(r.s === 429 ? 'أرسلت رسائل كثيرة، جرّب بعد قليل' : 'تعذّر الإرسال، جرّب لاحقاً');
+    };
+    d.querySelector('#q2Wa').onclick = () => openWA();
+    const ws = d.querySelector('#q2WaSave'); if (ws) ws.onclick = async () => { const r = await api('/api/appcfg', { wa: d.querySelector('#q2WaIn').value }); if (r.ok) { WA.n = r.j.wa; say('تم حفظ الرقم'); } else say('تعذّر الحفظ'); };
+    d.addEventListener('click', e => { const b = e.target.closest('[data-pol]'); if (b) polPage(b.dataset.pol); });
+  }
+  function openWA() {
+    if (!WA.n) return say('رقم واتساب لم يُضبط بعد');
+    const u = 'https://wa.me/' + WA.n;
+    try { if (window.HkCall && HkCall.openUrl && HkCall.openUrl(u)) return; } catch (e) { }
+    try { location.href = u; } catch (e) { }
+  }
+  function polPage(k) {
+    const p = (window.Q2_POL || {})[k]; if (!p) return;
+    const d = ov('q2Pol', 'q2-pg pol', `<div class="q2-pgh"><button type="button" class="q2-back" data-close aria-label="رجوع">‹</button><h2>${p.t}</h2></div>
+      <div class="q2-pgb"><div class="q2-doc"><div class="q2-dh">${p.h}</div><div class="q2-dt">${p.ic} ${p.t}</div>${p.p.map(x => `<h5>${x[0]}</h5><p>${x[1]}</p>`).join('')}<div class="q2-df">${p.f}</div></div></div>`);
+    d.querySelector('.q2-back').onclick = () => shut('q2Pol');
+  }
+
+  /* ---------- البلاغات ---------- */
+  const REASONS = [['spam', '📢 إزعاج'], ['abuse', '🤬 إساءة'], ['harass', '⚠️ تحرّش'], ['fake', '🎭 انتحال'], ['illegal', '🚫 محتوى غير قانوني'], ['other', '… أخرى']];
+  const TYPEN = { user: 'الحساب', post: 'المنشور', chat: 'المحادثة' };
+  function report(type, target) {
+    let reason = 'spam';
+    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet"><div class="q2-grab"></div><h3>🚩 إبلاغ عن ${TYPEN[type] || ''}</h3><p class="q2-sub">اختر السبب، وسيراجع المسؤول البلاغ.</p>
+      <div class="q2-rs" id="q2Rs">${REASONS.map((r, i) => `<button type="button" class="${i ? '' : 'on'}" data-r="${r[0]}">${r[1]}</button>`).join('')}</div>
+      <textarea id="q2RpTx" maxlength="300" rows="3" placeholder="تفاصيل إضافية (اختياري)"></textarea>
+      <button type="button" class="btn" id="q2RpGo" style="width:100%;margin-top:10px">إرسال البلاغ</button></div>`);
+    d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
+    d.querySelector('#q2Rs').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; reason = b.dataset.r; d.querySelectorAll('#q2Rs button').forEach(x => x.classList.toggle('on', x === b)); };
+    d.querySelector('#q2RpGo').onclick = async () => {
+      const b = d.querySelector('#q2RpGo'); b.disabled = true;
+      const r = await api('/api/report', { type, target, reason, note: d.querySelector('#q2RpTx').value });
+      b.disabled = false;
+      if (r.ok) { shut('q2Sh'); say(r.j && r.j.dup ? 'سبق أن أبلغت عن هذا' : '✅ تم إرسال البلاغ، شكراً لك'); } else say(r.s === 429 ? 'تجاوزت حد البلاغات اليوم' : 'تعذّر إرسال البلاغ');
+    };
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-q2rep]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const [t, ...r] = b.dataset.q2rep.split(':'); report(t, r.join(':'));
+  }, true);
+
+  /* زر الإبلاغ داخل المحادثة */
+  function chatRepBtn() {
+    const a = document.querySelector('#v-pchat .ch-acts'); if (!a || a.querySelector('#q2PcRep')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ico'; b.id = 'q2PcRep'; b.title = 'إبلاغ'; b.setAttribute('aria-label', 'إبلاغ'); b.textContent = '🚩';
+    b.onclick = () => { let id = ''; try { id = people.otherId(); } catch (e) { } if (id) report('chat', id); else say('افتح محادثة أولاً'); };
+    a.insertBefore(b, a.firstChild);
+  }
+
+  /* ---------- لوحة بلاغات النظام + رسائل المساعدة (للمسؤولين) ---------- */
+  const RN = { spam: 'إزعاج', abuse: 'إساءة', harass: 'تحرّش', fake: 'انتحال', illegal: 'محتوى غير قانوني', other: 'أخرى' };
+  const KN = { support: '🙋 مساعدة', bug: '🐞 مشكلة', idea: '💡 اقتراح', other: '💬 رسالة' };
+  const tm = t => new Date(t).toLocaleString('ar-IQ-u-nu-latn', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  async function adminPanel(tab) {
+    if (!isAdm()) return;
+    tab = tab || 'reports';
+    const d = ov('q2Pg', 'q2-pg adm', `<div class="q2-pgh"><button type="button" class="q2-back" data-close aria-label="رجوع">‹</button><h2>النظام المساعد</h2></div>
+      <div class="q2-tabs"><button type="button" data-at="reports" class="${tab === 'reports' ? 'on' : ''}">🚩 بلاغات النظام</button><button type="button" data-at="help" class="${tab === 'help' ? 'on' : ''}">🆘 رسائل المساعدة</button></div>
+      <div class="q2-pgb" id="q2AdmB"><div class="fd-more"><span class="fd-dots"><i></i><i></i><i></i></span></div></div>`);
+    d.querySelector('.q2-back').onclick = () => shut('q2Pg');
+    d.querySelector('.q2-tabs').onclick = e => { const b = e.target.closest('[data-at]'); if (b) adminPanel(b.dataset.at); };
+    const body = d.querySelector('#q2AdmB');
+    if (tab === 'reports') {
+      const r = await api('/api/reports'); const L = (r.j && r.j.items) || [];
+      body.innerHTML = L.length ? L.map(x => `<div class="q2-rep ${x.st}"><div class="q2-rh"><span class="q2-tag">${x.type === 'post' ? '📝 منشور' : x.type === 'chat' ? '💬 محادثة' : '👤 حساب'}</span><small>${tm(x.t)}</small></div>
+        <div class="q2-rl"><span>المُبلِّغ</span><b>${esc(x.byName)} <em dir="ltr">@${esc(x.byLogin)}</em></b></div>
+        <div class="q2-rl"><span>المُبلَّغ عنه</span><b>${esc(x.offName)} <em dir="ltr">@${esc(x.offLogin)}</em></b></div>
+        <div class="q2-rl"><span>السبب</span><b>${RN[x.reason] || x.reason}</b></div>
+        ${x.note ? `<p class="q2-rn">${esc(x.note)}</p>` : ''}${x.snip ? `<p class="q2-rq">«${esc(x.snip)}»</p>` : ''}
+        ${x.st === 'open' ? `<div class="q2-ra" data-rid="${x.id}"><button type="button" data-ra="warn">⚠️ تنبيه</button>${x.type === 'post' ? '<button type="button" data-ra="delpost">🗑 حذف المنشور</button>' : ''}<button type="button" data-ra="suspend1">⏸ إيقاف يوم</button><button type="button" data-ra="suspend7">⛔ إيقاف 7 أيام</button><button type="button" data-ra="dismiss">✓ تجاهل</button><button type="button" data-ra="view">👁 فتح الحساب</button></div>` : `<div class="q2-done">✔ ${esc(x.act || 'تمت المعالجة')}</div>`}
+      </div>`).join('') : '<div class="fd-empty">لا توجد بلاغات 🎉</div>';
+      body.onclick = async e => {
+        const b = e.target.closest('[data-ra]'); if (!b) return; const wrap = b.closest('[data-rid]'); const x = L.find(y => y.id === wrap.dataset.rid);
+        if (b.dataset.ra === 'view') { if (x && window.fprof) { shut('q2Pg'); fprof.open(x.off); } return; }
+        if (b.dataset.ra !== 'dismiss' && !confirm('تأكيد الإجراء؟')) return;
+        wrap.querySelectorAll('button').forEach(z => z.disabled = true);
+        const r2 = await api('/api/reports', { id: wrap.dataset.rid, act: b.dataset.ra });
+        if (r2.ok) { say('✅ ' + r2.j.done); adminPanel('reports'); } else { say('تعذّر تنفيذ الإجراء'); wrap.querySelectorAll('button').forEach(z => z.disabled = false); }
+      };
+    } else {
+      const r = await api('/api/help'); const L = (r.j && r.j.items) || [];
+      body.innerHTML = L.length ? L.map(x => `<div class="q2-rep"><div class="q2-rh"><span class="q2-tag">${KN[x.kind] || '💬'}</span><small>${tm(x.t)}</small></div>
+        <div class="q2-rl"><span>المرسل</span><b>${esc(x.name)} <em dir="ltr">@${esc(x.login)}</em></b></div><p class="q2-rn big">${esc(x.text)}</p>
+        <div class="q2-ra"><button type="button" data-hv="${esc(x.by)}">👁 فتح الحساب</button><button type="button" data-hc="${esc(x.by)}">💬 مراسلة</button></div></div>`).join('') : '<div class="fd-empty">لا توجد رسائل</div>';
+      body.onclick = e => {
+        const v = e.target.closest('[data-hv]'); if (v && window.fprof) { shut('q2Pg'); fprof.open(v.dataset.hv); return; }
+        const c = e.target.closest('[data-hc]'); if (c && window.friends) { shut('q2Pg'); friends.openChat(c.dataset.hc); }
+      };
+    }
+  }
+  function admBox() {
+    const v = $('v-notifs'); if (!v) return; let b = $('q2NtAdm');
+    if (!isAdm()) { if (b) b.remove(); return; }
+    if (b) return; b = document.createElement('div'); b.id = 'q2NtAdm'; b.className = 'q2-ntadm';
+    b.innerHTML = '<button type="button" data-aa="reports"><span>🚩</span><b>بلاغات النظام</b><small>بلاغات الحسابات والمنشورات والمحادثات</small></button><button type="button" data-aa="help"><span>🆘</span><b>رسائل المساعدة</b><small>طلبات المستخدمين للمسؤول</small></button>';
+    b.onclick = e => { const x = e.target.closest('[data-aa]'); if (x) adminPanel(x.dataset.aa); };
+    const h = v.querySelector('.page-head'); h ? h.insertAdjacentElement('afterend', b) : v.prepend(b);
+  }
+
+  /* ---------- المؤسس ---------- */
+  const FND = { f: null, me: false, ok: 0 };
+  function founderId() { return FND.f ? FND.f.id : ''; }
+  async function founderRow() {
+    if (!FND.ok) await loadWA(); const f = FND.f; if (!f) return '';
+    return `<button type="button" class="q2-fnd" data-fprof="${esc(f.id)}"><span class="q2-fglow"></span><span class="q2-fav">${av(f.id, 'pav', { id: f.id, name: f.name, photo: f.photo })}</span><span class="q2-ft"><b class="q2n-shine">${esc(f.name)}</b><small dir="ltr">@${esc(f.login)}</small><em>👑 مؤسس قمران</em></span><i>✦</i></button>`;
+  }
+  const FXO = { aura: [['gold', '🟡 ذهبي'], ['rose', '🌸 وردي'], ['aqua', '🌊 أزرق'], ['violet', '🔮 بنفسجي'], ['fire', '🔥 ناري']], frame: [['gold', '🥇 ذهبي'], ['neon', '💠 نيون'], ['rainbow', '🌈 قوس قزح'], ['crown', '👑 تاج']], name: [['shine', '✨ لامع'], ['flow', '🌊 متدرّج'], ['neon', '💡 نيون']] };
+  function fxSheet(id, name, cur) {
+    const s = Object.assign({ on: 0, aura: 'gold', frame: 'gold', name: 'shine' }, cur || {});
+    const row = (k, t) => `<div class="q2-fxr"><small>${t}</small><div data-fk="${k}">${FXO[k].map(o => `<button type="button" data-v="${o[0]}" class="${s[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div></div>`;
+    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet"><div class="q2-grab"></div><h3>✨ إضافات المؤسس</h3><p class="q2-sub">لـ ${esc(name)} — تظهر في ملفه عند فتحه</p>
+      <label class="q2-sw"><span>تفعيل الإضافات</span><input type="checkbox" id="q2FxOn" ${s.on ? 'checked' : ''}><i></i></label>
+      ${row('aura', 'الإضاءة')}${row('frame', 'الإطار')}${row('name', 'تأثير الاسم')}
+      <button type="button" class="btn" id="q2FxGo" style="width:100%;margin-top:12px">حفظ</button></div>`);
+    d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
+    d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; s[k] = b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    d.querySelector('#q2FxGo').onclick = async () => {
+      s.on = d.querySelector('#q2FxOn').checked ? 1 : 0; const r = await api('/api/fx', { id, fx: s });
+      if (r.ok) { shut('q2Sh'); say(s.on ? '✅ تم تفعيل الإضافات' : 'تم إيقاف الإضافات'); if (window.fprof) fprof.open(id); } else say('تعذّر الحفظ');
+    };
+  }
+  function decorate(d, P, isMe) {
+    if (!d || !P) return;
+    const h = d.querySelector('.fp-body h2');
+    if (P.founder && h && !h.querySelector('.q2-crown')) h.insertAdjacentHTML('beforeend', ' <span class="q2-crown" title="مؤسس قمران">👑</span>');
+    const fx = P.fx;
+    if (fx && fx.on) {
+      d.classList.add('q2fx'); d.dataset.aura = fx.aura || 'gold'; d.dataset.frame = fx.frame || 'gold';
+      if (h) h.classList.add('q2n-' + (fx.name || 'shine'));
+      const a = d.querySelector('.fp-av'); if (a) { a.classList.add('q2-frame'); if (fx.frame === 'crown') a.insertAdjacentHTML('afterbegin', '<b class="q2-fcrown">👑</b>'); }
+      const c = d.querySelector('.fp-cover'); if (c) c.insertAdjacentHTML('beforeend', '<span class="q2-aura"></span><span class="q2-spark"></span>');
+    }
+    if (FND.me) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-fxb'; b.textContent = '✨ إضافات المؤسس'; b.onclick = () => fxSheet(P.id, P.name, fx); acts.appendChild(b); } }
+    if (!isMe) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-repb'; b.dataset.q2rep = 'user:' + P.id; b.textContent = '🚩 إبلاغ'; acts.appendChild(b); } }
+  }
+
+  /* ---------- التسجيل وتسجيل الدخول ---------- */
+  const SU = { photo: '', gender: '' };
+  function setupSignup() {
+    const f = $('suForm'); if (!f || f.dataset.q2) return; f.dataset.q2 = 1;
+    const logo = f.querySelector('.lg-logo');
+    logo.insertAdjacentHTML('afterend', `<label class="q2-suph" aria-label="صورة الملف الشخصي"><input type="file" id="suPhoto" accept="image/*" hidden><span id="suPhV">📷</span><small>صورة الملف (اختيارية)</small></label>`);
+    const name = $('suName').closest('.lg-f');
+    name.insertAdjacentHTML('afterend', `<div class="lg-f"><span>الجنس</span><div class="q2-seg" id="suGn"><button type="button" data-g="m">👨 ذكر</button><button type="button" data-g="f">👩 أنثى</button></div></div>`);
+    const un = $('suUser'); un.placeholder = 'مثال: ali.hassan_9'; un.maxLength = 20;
+    un.closest('.lg-f').insertAdjacentHTML('beforeend', '<small class="q2-hint" id="suUnH">يبدأ بحرف إنجليزي، ويسمح بـ . و _ و الأرقام (4–20)</small>');
+    $('suPass').closest('.lg-f').insertAdjacentHTML('beforeend', '<div class="q2-str" id="suStr"><i></i><i></i><i></i><i></i></div>');
+    $('suPhoto').onchange = e => {
+      const fl = e.target.files && e.target.files[0]; if (!fl) return; const im = new Image(), u = URL.createObjectURL(fl);
+      im.onload = () => { const c = document.createElement('canvas'), s = 256, r = Math.min(im.width, im.height); c.width = c.height = s; c.getContext('2d').drawImage(im, (im.width - r) / 2, (im.height - r) / 2, r, r, 0, 0, s, s); SU.photo = c.toDataURL('image/jpeg', .82); $('suPhV').innerHTML = `<img src="${SU.photo}" alt="">`; URL.revokeObjectURL(u); };
+      im.onerror = () => { URL.revokeObjectURL(u); say('تعذّر قراءة الصورة'); }; im.src = u;
+    };
+    $('suGn').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; SU.gender = b.dataset.g; $('suGn').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    $('suPass').addEventListener('input', () => { const v = $('suPass').value; let sc = 0; if (v.length >= 8) sc++; if (/[A-Za-z؀-ۿ]/.test(v) && /[0-9٠-٩]/.test(v)) sc++; if (v.length >= 11) sc++; if (/[^A-Za-z0-9؀-ۿ]/.test(v)) sc++; const s = $('suStr'); s.dataset.s = sc; [...s.children].forEach((x, i) => x.classList.toggle('on', i < sc)); });
+    un.addEventListener('input', () => { un.value = un.value.toLowerCase().replace(/[^a-z0-9._]/g, ''); const ok = validUser(un.value); $('suUnH').classList.toggle('bad', !!un.value && !ok); });
+    [['suPass', 'suPass'], ['suPass2', 'suPass2']].forEach(([a]) => { const i = $(a), w = i.closest('.lg-in'); if (!w.querySelector('.lg-eye')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lg-eye'; b.textContent = '👁'; b.onclick = () => { i.type = i.type === 'password' ? 'text' : 'password'; }; w.appendChild(b); } });
+  }
+  const validUser = l => /^[a-z][a-z0-9._]{3,19}$/.test(l) && !l.includes('..') && !l.endsWith('.') && !l.includes('._') && !l.includes('_.');
+  setupSignup();
+
+  /* ---------- الصفحة الرئيسية ---------- */
+  let lastHome = 0;
+  function homeRefresh() { if (Date.now() - lastHome < 2500) return; lastHome = Date.now(); try { window.feed && feed.home && feed.home(); } catch (e) { } }
+  document.addEventListener('click', e => { const b = e.target.closest('#nav [data-nav="home"]'); if (b && document.querySelector('#v-home.on')) { lastHome = 0; homeRefresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+
+  /* ---------- ربط go ---------- */
+  const g0 = window.go;
+  if (typeof g0 === 'function') {
+    window.go = function (name) {
+      if (name === 'draw') name = 'more';
+      const r = g0.call(this, name);
+      try {
+        if (name === 'home') setTimeout(homeRefresh, 80);
+        if (name === 'more') renderMore();
+        if (name === 'settings') setupSettings();
+        if (name === 'notifs') setTimeout(admBox, 60);
+        if (name === 'pchat') setTimeout(chatRepBtn, 60);
+      } catch (e) { }
+      return r;
+    };
+  }
+
+  /* عند الدخول: حمّل المؤسس وإعدادات الواتساب */
+  let booted = 0;
+  setInterval(() => { if (loggedIn() && !booted) { booted = 1; loadWA(); renderMore(); setupSettings(); } if (!loggedIn()) booted = 0; }, 1500);
+
+  window.q2 = { founderId, founderRow, decorate, report, openMenu, adminPanel, helpPage, occHub, themesSheet, fxSheet, validUser, signup: SU };
+})();

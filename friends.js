@@ -207,7 +207,7 @@
   function openChat(id) { try { people().openWith(id); } catch (e) { } window.go('pchat'); }
 
   /* ---------- مركز الإشعارات ---------- */
-  const NIC = { share: '🗂', ann: '📢', cine: '🎬', msg: '💬', touch: '💓', ping: '💭', friend: '👥', accept: '🎉', partner: '💞' };
+  const NIC = { share: '🗂', ann: '📢', cine: '🎬', msg: '💬', touch: '💓', ping: '💭', friend: '👥', accept: '🎉', partner: '💞', help: '🆘', report: '🚩' };
   function paintNotifs() {
     const b = $$('ntBody'); if (!b) return;
     document.querySelectorAll('#ntFilt button').forEach(x => x.classList.toggle('on', x.dataset.f === F.filter));
@@ -226,6 +226,7 @@
   });
   function openNotif(n) {
     if (!n.r) { n.r = 1; F.unread = Math.max(0, F.unread - 1); if (n.k === 'msg') delete F.mu[n.from]; api('/api/notifs', n.k === 'msg' ? { readMsg: n.from } : { read: n.id }); paintBadges(); }
+    if (n.k === 'help' || n.k === 'report') { return window.q2 && q2.adminPanel(n.k === 'help' ? 'help' : 'reports'); }
     if (n.k === 'share') { F.tab = 'list'; lsSet('lana_frtab', 'list'); window.go('friends'); return; }
     if (n.k === 'cine') { window.go('movies'); window.cinema && cinema.openRoom(n.room); return; }
     if (n.k === 'msg') return openChat(n.from);

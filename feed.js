@@ -4,9 +4,9 @@
   const $$ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
-  const TABS = [['friends', '👥 الأصدقاء'], ['videos', '🎥 فيديوهات'], ['news', '📰 أخبار'], ['series', '📺 مسلسلات'], ['comedy', '😂 كوميديا'], ['saved', '🔖 المحفوظات']];
-  const TIDEAS = { videos: ['أغاني عراقية', 'طبخ', 'مباريات', 'أنمي', 'مقالب', 'سيارات'], news: ['أخبار العراق', 'أخبار رياضة', 'أخبار تقنية', 'أخبار العالم', 'الطقس'], series: ['مسلسلات كورية', 'مسلسلات تركية', 'مسلسلات عراقية', 'مسلسلات رمضان', 'أنمي مدبلج'], comedy: ['مقالب', 'ستاند اب', 'كوميديا عراقية'], friends: [] };
-    const S = { tab: (t => ['friends', 'videos', 'news', 'series', 'comedy', 'saved'].includes(t) ? t : 'friends')(ls.get('fd_tab', 'friends')), q: '', auto: ls.get('fd_auto', '1') === '1', dub: ls.get('fd_dub', '1') === '1', saved: new Set(), likes: {}, seen: new Set(), src: {}, busy: false, gen: 0, vids: {} };
+  const TABS = [['mix', '✨ الكل'], ['friends', '👥 الأصدقاء'], ['videos', '🎥 فيديوهات'], ['news', '📰 أخبار'], ['series', '📺 مسلسلات'], ['comedy', '😂 كوميديا'], ['saved', '🔖 المحفوظات']];
+  const TIDEAS = { videos: ['أغاني عراقية', 'طبخ', 'مباريات', 'أنمي', 'مقالب', 'سيارات'], news: ['أخبار العراق', 'أخبار رياضة', 'أخبار تقنية', 'أخبار العالم', 'الطقس'], series: ['مسلسلات كورية', 'مسلسلات تركية', 'مسلسلات عراقية', 'مسلسلات رمضان', 'أنمي مدبلج'], comedy: ['مقالب', 'ستاند اب', 'كوميديا عراقية'], friends: [], mix: [] };
+    const S = { tab: (t => ['mix', 'friends', 'videos', 'news', 'series', 'comedy', 'saved'].includes(t) ? t : 'mix')(ls.get('fd_tab', 'mix')), q: '', auto: ls.get('fd_auto', '1') === '1', dub: ls.get('fd_dub', '1') === '1', saved: new Set(), likes: {}, seen: new Set(), src: {}, busy: false, gen: 0, vids: {} };
   try { S.likes = JSON.parse(ls.get('fd_likes', '{}')) || {}; } catch (e) { }
   const token = () => { try { return getToken(); } catch (e) { return ''; } };
   async function api(path, body) {
@@ -59,6 +59,12 @@
     if (S.q) { const ql = S.q.toLowerCase(); P.filter = x => ((x.x || '') + ' ' + (x.name || '')).toLowerCase().includes(ql); return [P, mkSrc('search', n => `/api/feed?q=${encodeURIComponent(S.q)}&dub=${S.dub ? 1 : 0}&page=${encodeURIComponent(n)}`)]; }
     const C = mkSrc('comedy', n => '/api/feed?mode=comedy&page=' + encodeURIComponent(n)), V = mkSrc('videos', n => '/api/feed?mode=videos&page=' + encodeURIComponent(n));
     const N = mkSrc('news', n => `/api/feed?q=${encodeURIComponent('أخبار العراق اليوم عاجل')}&dub=0&page=${encodeURIComponent(n)}`), T = mkSrc('series', n => `/api/feed?q=${encodeURIComponent('مسلسلات عربية ومدبلجة جديدة حلقة كاملة')}&dub=1&page=${encodeURIComponent(n)}`);
+    if (S.tab === 'mix') {
+      const pick = a => a[Math.floor(Math.random() * a.length)];
+      const NQ = ['أخبار العراق اليوم عاجل', 'أخبار العالم الآن', 'أخبار رياضة اليوم', 'أخبار تقنية جديدة', 'نشرة الأخبار'], TQ = ['مسلسلات عربية حلقة كاملة', 'مسلسلات تركية مدبلجة', 'مسلسلات كورية مترجمة', 'مسلسلات عراقية', 'أنمي مدبلج حلقة'];
+      const N2 = mkSrc('news', n => `/api/feed?q=${encodeURIComponent(pick(NQ))}&dub=0&page=${encodeURIComponent(n)}`), T2 = mkSrc('series', n => `/api/feed?q=${encodeURIComponent(pick(TQ))}&dub=1&page=${encodeURIComponent(n)}`);
+      return [P, N2, T2, V];
+    }
     return { friends: [P], videos: [V], news: [N], series: [T], comedy: [C] }[S.tab] || [];
   }
   function pull(src) {
@@ -106,15 +112,14 @@
     const h = $$('fdHead'); if (!h) return;
     const ideas = S.q ? '' : (TIDEAS[S.tab] || []).length ? '<div class="fd-idea">' + TIDEAS[S.tab].map(i => `<button type="button" data-idea="${esc(i)}">${esc(i)}</button>`).join('') + '</div>' : '';
     const sub = S.q ? `<div class="fd-sub"><span>نتائج «${esc(S.q)}»</span><button type="button" data-fd="dub" class="${S.dub ? 'on' : ''}">🗣 معرّب</button><button type="button" data-fd="clr">✕ مسح</button></div>` : `<div class="fd-chips">${TABS.map(c => `<button type="button" data-fc="${c[0]}" class="${!S.q && S.tab === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}</div>`;
-    h.innerHTML = `<div class="fd-stick"><form class="fd-sr" id="fdForm"><input id="fdQ" type="search" enterkeyhint="search" placeholder="ابحث عن صديق، منشور، مسلسل، فيديو…" value="${esc(S.q)}" autocomplete="off"><button type="submit" aria-label="بحث">بحث</button></form>${sub}</div>
-    ${!S.q && S.tab === 'friends' ? '<div class="st-bar hm" id="hmStories"></div>' : ''}${ideas}
-    ${!S.q && S.tab === 'friends' ? '<button type="button" class="fd-comp" data-fd="new"><span class="fd-cav" id="fdCav"></span><span>بماذا تفكر؟ شارك أصدقاءك…</span><i>✍️</i></button>' : ''}`;
+    h.innerHTML = `${!S.q && (S.tab === 'friends' || S.tab === 'mix') ? '<button type="button" class="fd-comp q2-comp" data-fd="new"><span class="fd-cav" id="fdCav"></span><span>بماذا تفكر؟ شارك أصدقاءك…</span><i>✍️</i></button>' : ''}<div class="fd-stick"><form class="fd-sr" id="fdForm"><input id="fdQ" type="search" enterkeyhint="search" placeholder="ابحث عن صديق، منشور، مسلسل، فيديو…" value="${esc(S.q)}" autocomplete="off"><button type="submit" aria-label="بحث">بحث</button></form>${sub}</div>
+    ${!S.q && (S.tab === 'friends' || S.tab === 'mix') ? '<div class="st-bar hm" id="hmStories"></div>' : ''}${ideas}`;
     const cv = $$('fdCav'); try { if (cv && window.people && people.me) cv.innerHTML = people.avatar(people.me().id, 'pav'); } catch (e) { }
     try { window.friends && friends.paintStories && friends.paintStories(); } catch (e) { }
   }
   function foot(it) {
     const sv = S.saved.has(it.id);
-    if (it.k === 'p') return `<div class="fd-ft"><button type="button" class="fd-lk${it.me ? ' on' : ''}" data-plk="${it.id}">${it.me ? '❤️' : '🤍'} <b>${it.lk || ''}</b></button><button type="button" data-cm="${it.id}">💬 <b>${it.cm || ''}</b></button><button type="button" class="fd-sv${sv ? ' on' : ''}" data-sv="${it.id}">${sv ? '🔖' : '📑'}</button>${it.mine ? `<button type="button" data-pdel="${it.id}">🗑</button>` : ''}</div>`;
+    if (it.k === 'p') return `<div class="fd-ft"><button type="button" class="fd-lk${it.me ? ' on' : ''}" data-plk="${it.id}">${it.me ? '❤️' : '🤍'} <b>${it.lk || ''}</b></button><button type="button" data-cm="${it.id}">💬 <b>${it.cm || ''}</b></button><button type="button" class="fd-sv${sv ? ' on' : ''}" data-sv="${it.id}">${sv ? '🔖' : '📑'}</button>${it.mine ? `<button type="button" data-pdel="${it.id}">🗑</button>` : `<button type="button" data-q2rep="post:${it.id}" aria-label="إبلاغ">🚩</button>`}</div>`;
     const lk = S.likes[it.id];
     return `<div class="fd-ft"><button type="button" class="fd-lk${lk ? ' on' : ''}" data-lk="${it.id}">${lk ? '❤️' : '🤍'} إعجاب</button><button type="button" data-open="${it.id}">⤢ فتح</button><button type="button" class="fd-sv${sv ? ' on' : ''}" data-sv="${it.id}">${sv ? '🔖 محفوظ' : '📑 حفظ'}</button></div>`;
   }
@@ -221,7 +226,8 @@
     if (!q) { box.innerHTML = ''; return; }
     const fl = ((window.friends && friends.list()) || []).filter(f => (f.name || '').toLowerCase().includes(q.toLowerCase()) || (f.login || '').toLowerCase().includes(q.toLowerCase()));
     const row = (u, tag) => `<button type="button" class="fd-ppl" data-fprof="${u.id}"><span class="fd-cav">${(() => { try { return people.avatar(u.id, 'pav', u); } catch (e) { return ''; } })()}</span><span class="fd-nm"><b>${esc(u.name)}</b><small>@${esc(u.login || '')}</small></span><em>${tag}</em></button>`;
-    const draw = rest => { if (g !== spGen) return; const seen = new Set(fl.map(f => f.id)); const more = (rest || []).filter(u => !seen.has(u.id)); const all = fl.map(f => row(f, '✓ صديق')).concat(more.map(u => row(u, u.rel === 'out' ? 'تم الإرسال' : u.rel === 'in' ? 'طلب وارد' : '➕ إضافة'))); box.innerHTML = all.length ? `<div class="fd-pplh">👤 الأشخاص</div>${all.join('')}` : ''; };
+    const fx = window.q2 ? await q2.founderRow() : ''; if (g !== spGen) return;
+    const draw = rest => { if (g !== spGen) return; const seen = new Set(fl.map(f => f.id)); const more = (rest || []).filter(u => !seen.has(u.id)); const fid = window.q2 ? q2.founderId() : ''; const all = fl.filter(f => f.id !== fid).map(f => row(f, '✓ صديق')).concat(more.filter(u => u.id !== fid).map(u => row(u, u.rel === 'out' ? 'تم الإرسال' : u.rel === 'in' ? 'طلب وارد' : '➕ إضافة'))); box.innerHTML = fx + (all.length ? `<div class="fd-pplh">👤 الأشخاص</div>${all.join('')}` : ''); };
     draw([]);
     if (q.length >= 2) { const r = await api('/api/users/search?q=' + encodeURIComponent(q)); if (r.ok && r.j && r.j.users) draw(r.j.users); }
   }
@@ -267,5 +273,5 @@
   async function init() { const r = await api('/api/saved'); (r.j.items || []).forEach(x => S.saved.add(x.id)); reload(); last = Date.now(); }
   function tick() { if (!home.classList.contains('on')) { stopAuto(); return; } if (!document.body.classList.contains('in')) return; if (first) { first = false; init(); } if (Date.now() - lastSt > 45000) { lastSt = Date.now(); try { window.friends && friends.loadStories(); } catch (e) { } } }
   setInterval(tick, 1200);
-  window.feed = { reload, stop: stopAuto };
+  window.feed = { reload, stop: stopAuto, home() { if (S.tab === 'saved' || S.q || true) { S.q = ''; if (S.tab !== 'mix') { S.tab = 'mix'; ls.set('fd_tab', 'mix'); } } reload(); last = Date.now(); } };
 })();
