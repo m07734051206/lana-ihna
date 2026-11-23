@@ -2451,7 +2451,7 @@ jobs:
                 backB.setVisibility(View.VISIBLE); callB.setVisibility(View.VISIBLE); ttl.setText(peerName.isEmpty() ? "المحادثة" : peerName);
                 android.graphics.Bitmap bm = fpic.get(id); if (bm != null) { hav.setImageBitmap(bm); hav.setVisibility(View.VISIBLE); } else hav.setVisibility(View.GONE);
                 host.removeAllViews();
-                LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0C0620, 0xFF190A31}));
                 sc = new android.widget.ScrollView(this); sc.setFillViewport(true);
                 list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); list.setPadding(dp(10), dp(8), dp(10), dp(8));
                 sc.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2486,66 +2486,99 @@ jobs:
                 col.addView(stkPan, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 host.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                try { String cj = getSharedPreferences("hk_auth", Context.MODE_PRIVATE).getString("mini_th_" + id, ""); if (!cj.isEmpty()) render(new org.json.JSONObject(cj)); } catch (Throwable t2) { }
               } catch (Throwable t) { }
             }
 
             private void render(org.json.JSONObject o) throws Exception {
               org.json.JSONArray it = o.getJSONArray("items"); String me = o.optString("me"); if (!me.isEmpty()) myId = me;
+              try { if (!peer.isEmpty() && it.length() > 0) { String raw = o.toString(); if (raw.length() < 60000) getSharedPreferences("hk_auth", Context.MODE_PRIVATE).edit().putString("mini_th_" + peer, raw).apply(); } } catch (Throwable e1) { }
               StringBuilder sg = new StringBuilder(); sg.append(it.length());
               if (it.length() > 0) sg.append(it.getJSONObject(it.length() - 1).optString("id"));
               if (sg.toString().equals(lastSig)) return; lastSig = sg.toString();
               list.removeAllViews();
               int from = Math.max(0, it.length() - 20);
+              long prevT = 0;
               for (int i = from; i < it.length(); i++) {
                 org.json.JSONObject m = it.getJSONObject(i); if (m.optInt("del", 0) == 1) continue;
                 boolean mine = me.equals(m.optString("from"));
                 String t = m.optString("text", ""); boolean stk = m.has("st"); String art = stk ? artShow(m.optString("st", "")) : null; if (art != null) t = art; if (t.isEmpty()) t = m.has("aud") ? "🎤 رسالة صوتية" : m.has("vid") ? "🎥 فيديو" : stk ? "🎟 ملصق" : m.has("img") ? "📷 صورة" : "";
                 if (t.isEmpty()) continue;
+                long tt = m.optLong("t", 0);
+                if (tt > 0 && (prevT == 0 || tt - prevT > 3600000L)) {
+                  TextView dy = mk(new java.text.SimpleDateFormat("EEE d MMM · h:mm a", new java.util.Locale("ar")).format(new java.util.Date(tt)), 11, 0x88FFFFFF); dy.setGravity(Gravity.CENTER);
+                  LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); dl.topMargin = dp(10); dl.bottomMargin = dp(4); list.addView(dy, dl);
+                }
+                if (tt > 0) prevT = tt;
                 boolean bigStk = art != null; boolean txtStk = bigStk && art.length() > 0 && Character.isLetter(art.codePointAt(0));
-                TextView b = mk(t, bigStk ? (txtStk ? 28 : 52) : stk ? 20 : 14, txtStk ? 0xFFFFD36E : Color.WHITE); b.setGravity(Gravity.START);
+                LinearLayout wrap = new LinearLayout(this); wrap.setOrientation(LinearLayout.VERTICAL);
+                TextView b = mk(t, bigStk ? (txtStk ? 30 : 56) : stk ? 20 : 15, txtStk ? 0xFFFFD36E : Color.WHITE); b.setGravity(Gravity.START); b.setLineSpacing(0, 1.12f);
                 if (txtStk) b.setTypeface(Typeface.DEFAULT_BOLD);
-                GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(dp(16));
-                if (bigStk) bg.setColor(0x00000000); else if (stk) bg.setColor(0x33FFB347); else if (mine) bg.setColors(new int[]{0xFF8E52D6, 0xFF6A3FC0}); else bg.setColor(0xFF241743);
-                b.setBackground(bg); b.setPadding(dp(12), dp(7), dp(12), dp(7)); b.setMaxWidth(dp(270));
+                GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF9A58E6, 0xFF6236C4});
+                float r = dp(20), q = dp(6);
+                if (bigStk) { bg.setColor(0x00000000); }
+                else if (stk) bg.setColor(0x33FFB347);
+                else if (mine) { bg.setColors(new int[]{0xFFA35DEB, 0xFF6A3FC0}); bg.setCornerRadii(new float[]{r, r, r, r, r, r, q, q}); }
+                else { bg.setColor(0xFF2A1A4D); bg.setCornerRadii(new float[]{r, r, r, r, q, q, r, r}); }
+                wrap.setBackground(bg); wrap.setPadding(dp(14), dp(8), dp(14), dp(6));
+                wrap.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                if (!bigStk && tt > 0) { TextView tm = mk(new java.text.SimpleDateFormat("h:mm", java.util.Locale.US).format(new java.util.Date(tt)) + (mine ? "  ✓✓" : ""), 10, 0x99FFFFFF); tm.setGravity(Gravity.END); wrap.addView(tm, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)); }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.gravity = mine ? Gravity.START : Gravity.END; lp.topMargin = dp(4); list.addView(b, lp);
+                lp.gravity = mine ? Gravity.START : Gravity.END; lp.topMargin = dp(3); lp.setMarginStart(dp(mine ? 0 : 40)); lp.setMarginEnd(dp(mine ? 40 : 0)); list.addView(wrap, lp);
               }
               sc.post(new Runnable() { public void run() { sc.fullScroll(View.FOCUS_DOWN); } });
             }
 
             private static final String[][] ART = {
-              {"💖","🌙😍","😘","💌","🌸","أحبك","🎈","اشتقتلك"},
+              {"💖","😍","💕","😘","💌","🌸","🎈","أحبك"},
               {"🌙😊","🌙😴","🌙😘","🌙😢","🌙🤔","🌙😎","⭐😊","⭐😍"},
               {"😎☀️","صباحو","🌙😴","تصبح على خير","☕","☁️😢","⭐😴","☀️😊"},
               {"🔥😎","🌙😎","⚡","💖😎","⭐😎","☁️😊","🍕","🔥😊"},
               {"🌙😢","☁️😢","💔","⭐🤔","🌙🤔","🌙😴","💤💖","☀️😢"},
-              {"🎁","🎂","🎈","مبروك","🌟😍","🌷","كل عام وانتم بخير","🥳💖"},
+              {"🎁","🎂","🎈","مبروك","⭐😍","🌸","كل عام وانتم بخير","🥳"},
               {"🍕","☕💖","🍰","🍕😍","☕😴","🎂","🍕😎","☕😎"},
               {"تمام","أكيد","دقيقة","شكراً","آسف","وينك؟","تعال","هههه"},
               {"😂","😉","🥳","😎","👍"},
               {"😭","😍","😡","😮","😳","🤔","😴","😘"}
             };
+            private static final String[][] BART = {
+              {"😂","😭","😍","😡","😮","😴","😎","😘","😳","🤔","🥳","😉"},
+              {"💖","😍","💕","😘","💌","🌸","🎈","أحبك"},
+              {"🌙😊","🌙😴","🌙😘","🌙😢","🌙🤔","🌙😎","⭐😊","⭐😍"},
+              {"😎☀️","صباحو","🌙😴","تصبح على خير","☕","صباح الخير"},
+              {"🎁","🎂","🎈","مبروك","⭐😍","🌸","كل عام وانتم بخير","🥳"},
+              {"تمام","أكيد","دقيقة","شكراً","آسف","وينك؟","تعال","هههه"},
+              {"👍","🌙😎","😎","⭐😊","🌙😢","💔"}
+            };
             /** يحوّل معرّف الملصق المرسوم a<قسم>_<رقم> إلى إيموجي كبير أو نص. */
             private static String artShow(String id) {
               try {
-                if (id == null || !id.matches("a\\d{1,2}_\\d{1,2}")) return null;
+                if (id == null || !id.matches("[ab]\\d{1,2}_\\d{1,2}")) return null;
                 String[] p = id.substring(1).split("_"); int c = Integer.parseInt(p[0]), k = Integer.parseInt(p[1]);
-                return (c < ART.length && k < ART[c].length) ? ART[c][k] : "🎟";
+                String[][] T = id.charAt(0) == 'b' ? BART : ART;
+                return (c < T.length && k < T[c].length) ? T[c][k] : "🎟";
               } catch (Throwable t) { return null; }
             }
 
             /** ترتيب الملصقات في لوحة الفقاعة: وجوه أولاً ثم بقية الأقسام. */
             private String[] stickerIds() {
-              java.util.ArrayList<String> o = new java.util.ArrayList<>(); int[] order = {8, 9, 0, 1, 2, 3, 4, 5, 6};
-              for (int c : order) if (c < ART.length) for (int k = 0; k < ART[c].length; k++) { String sh = ART[c][k]; if (sh != null && sh.length() > 0 && !Character.isLetter(sh.codePointAt(0))) o.add("a" + c + "_" + k); }
+              java.util.ArrayList<String> o = new java.util.ArrayList<>();
+              for (int c = 0; c < BART.length; c++) for (int k = 0; k < BART[c].length; k++) { String sh = BART[c][k]; if (sh != null && sh.length() > 0 && !Character.isLetter(sh.codePointAt(0))) o.add("b" + c + "_" + k); }
               return o.toArray(new String[0]);
             }
 
             private void startCallFromMini() {
               try {
-                if (peer == null || peer.isEmpty() || !peer.matches("[A-Za-z0-9_-]{1,64}")) return;
+                if (peer == null || peer.isEmpty() || !peer.matches("[A-Za-z0-9_.-]{1,40}")) return;
+                final String who = peer, nm = peerName == null ? "" : peerName;
+                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                  closeMini(); startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("hekaya://call/start?id=" + who)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)); return;
+                }
+                CallEngine.avatar = fpic.get(who);
+                Intent cs = new Intent(this, CallService.class).setAction(CallService.ACT_OUT).putExtra("peer", who).putExtra("name", nm).putExtra("video", false);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(cs); else startService(cs);
                 closeMini();
-                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("hekaya://call/start?id=" + peer)).setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                startActivity(new Intent().setClassName(this, "app.hekaya.two.InCallActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
               } catch (Throwable t) { openApp(); }
             }
 
