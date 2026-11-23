@@ -457,8 +457,9 @@
     const recent = () => { try { return JSON.parse(localStorage.getItem('qm_stk_rec') || '[]'); } catch (e) { return []; } };
     const stkGrid = () => {
       const cats = ART(), rec = recent();
-      const tabs = [['rec', '⏱']].concat(cats.map((c, i) => [String(i), c[0]])).concat([['old', '🎟']]);
-      if (ctab === 'rec' && !rec.length) ctab = cats.length ? '0' : 'old';
+      const ord = [8, 9, 0, 1, 2, 3, 4, 5, 6, 7].filter(i => cats[i]);
+      const tabs = [['rec', '⏱']].concat(ord.map(i => [String(i), cats[i][0]])).concat([['old', '🎟']]);
+      if (ctab === 'rec' && !rec.length) ctab = cats.length ? '8' : 'old';
       let ids, title;
       if (ctab === 'rec') { ids = rec; title = 'الأخيرة'; } else if (ctab === 'old') { ids = STK.map(s => s[0]); title = 'كلاسيك'; } else { const c = cats[+ctab] || [0, '', []]; ids = c[2].map(x => x[0]); title = c[0] + ' ' + c[1]; }
       return `<div class="hub-stt">${tabs.map(t => `<button type="button" class="${t[0] === ctab ? 'on' : ''}" data-sc="${t[0]}">${t[1]}</button>`).join('')}</div><div class="hub-st2">${title}</div><div class="hub-stk art">${ids.map(i => `<button type="button" data-st="${i}">${stkHtml(i)}</button>`).join('')}</div>`;

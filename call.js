@@ -279,6 +279,7 @@
   /* ---------- فتح من إشعار المكالمة (رد / عرض) ---------- */
   function clearNotifs() { try { const PN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications; PN && PN.removeAllDeliveredNotifications && PN.removeAllDeliveredNotifications(); } catch (e) { } }
   async function fromLink(url) {
+    const ms = /^hekaya:\/\/call\/start\?id=([A-Za-z0-9_-]+)/.exec(String(url || '')); if (ms) { setTimeout(() => { try { start(ms[1], false); } catch (e) { } }, 1000); return; }
     const m = /^hekaya:\/\/call\/(accept|ring)\?id=([a-z0-9]+)/.exec(String(url || '')); if (!m) return;
     if (NCALL() && !window.__hkHeadless) return;
     const want = m[1] === 'accept'; let n = 0;
