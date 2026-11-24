@@ -2285,6 +2285,8 @@ jobs:
             private org.json.JSONObject chats = new org.json.JSONObject();
             private int mode = 0; private String peer = "", peerName = "", bfrm = "", myId = "";
             private FrameLayout host; private TextView ttl; private View backB, callB; private LinearLayout stkPan; private ImageView hav, pic;
+            private final java.util.HashMap<String, org.json.JSONObject> ffx = new java.util.HashMap<String, org.json.JSONObject>();
+            private TextView subT; private GradientDrawable hdBg; private android.animation.ValueAnimator nameAn, ringAn;
             public static String pendingImg, pendingMode, pendingPeer;
             private org.json.JSONArray storyUsers = new org.json.JSONArray();
             private final java.util.HashMap<String, String> fhash = new java.util.HashMap<>();
@@ -2328,7 +2330,7 @@ jobs:
                 GradientDrawable g = new GradientDrawable(); g.setColor(0xFF0A0618); mini.setBackground(g);
                 LinearLayout hd = new LinearLayout(this); hd.setOrientation(LinearLayout.HORIZONTAL); hd.setGravity(Gravity.CENTER_VERTICAL);
                 GradientDrawable hg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF3B1C7A, 0xFF1F1048, 0xFF2D1660}); hg.setCornerRadii(new float[]{0, 0, 0, 0, dp(26), dp(26), dp(26), dp(26)});
-                hd.setBackground(hg); hd.setPadding(dp(10), sbH, dp(10), 0); try { hd.setElevation(dp(8)); } catch (Throwable e0) { }
+                hdBg = hg; hd.setBackground(hg); hd.setPadding(dp(10), sbH, dp(10), 0); try { hd.setElevation(dp(8)); } catch (Throwable e0) { }
                 backB = icb("back", 38, 0x22FFFFFF, new Runnable() { public void run() { showList(); } }); backB.setVisibility(View.GONE);
                 LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(38), dp(38)); bl.setMarginEnd(dp(8)); hd.addView(backB, bl);
                 hav = new ImageView(this); hav.setScaleType(ImageView.ScaleType.CENTER_CROP); circ(hav); hav.setVisibility(View.GONE);
@@ -2337,7 +2339,7 @@ jobs:
                 LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(42), dp(42)); hl.setMarginEnd(dp(10)); hd.addView(ring, hl);
                 LinearLayout tc = new LinearLayout(this); tc.setOrientation(LinearLayout.VERTICAL); tc.setGravity(Gravity.CENTER_VERTICAL);
                 ttl = mk("قمران", 17, Color.WHITE); ttl.setTypeface(Typeface.DEFAULT_BOLD); ttl.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); ttl.setSingleLine(true); ttl.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                tc.addView(ttl); TextView sub = mk("🌙 قمران يجمعنا", 11, 0x99FFFFFF); sub.setGravity(Gravity.START); tc.addView(sub);
+                tc.addView(ttl); TextView sub = mk("🌙 قمران يجمعنا", 11, 0x99FFFFFF); sub.setGravity(Gravity.START); tc.addView(sub); subT = sub;
                 hd.addView(tc, new LinearLayout.LayoutParams(0, dp(52), 1f));
                 callB = icb("call", 40, 1, new Runnable() { public void run() { startCallFromMini(); } }); callB.setVisibility(View.GONE);
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(40), dp(40)); clp.setMarginEnd(dp(8)); hd.addView(callB, clp);
@@ -2367,7 +2369,7 @@ jobs:
               fids.clear();
               for (int i = 0; i < a.length(); i++) {
                 org.json.JSONObject o = a.getJSONObject(i); String id = o.optString("id"); if (id.isEmpty()) continue;
-                fids.add(id); fname.put(id, o.optString("name", ""));
+                fids.add(id); fname.put(id, o.optString("name", "")); { org.json.JSONObject fxo = o.optJSONObject("fx"); if (fxo != null) ffx.put(id, fxo); else ffx.remove(id); }
                 String ph = o.optString("photo", ""); int k = ph.indexOf("base64,");
                 String hk = ph.length() + ":" + ph.hashCode();
                 if (k > 0 && !hk.equals(fhash.get(id))) { fhash.put(id, hk); try { byte[] bb = android.util.Base64.decode(ph.substring(k + 7), 0); android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options(); op.inSampleSize = 2; android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(bb, 0, bb.length, op); if (bm != null) fpic.put(id, bm); } catch (Throwable t) { } }
@@ -2417,7 +2419,7 @@ jobs:
             private void showList() {
               try {
                 mode = 0; peer = ""; bfrm = ""; lastSig = "";
-                backB.setVisibility(View.GONE); callB.setVisibility(View.GONE); hav.setVisibility(View.GONE); ((View) hav.getTag()).setVisibility(View.GONE); ttl.setText("قمران");
+                backB.setVisibility(View.GONE); callB.setVisibility(View.GONE); hav.setVisibility(View.GONE); ((View) hav.getTag()).setVisibility(View.GONE); ttl.setText("قمران"); clearFx();
                 host.removeAllViews();
                 android.widget.ScrollView s = new android.widget.ScrollView(this);
                 listCol = new LinearLayout(this); listCol.setOrientation(LinearLayout.VERTICAL); listCol.setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -2461,10 +2463,75 @@ jobs:
               }
             }
 
+            private int[] fxCols(String k) {
+              if ("shine".equals(k)) return new int[]{0xFFFFE29A, 0xFFFFFFFF, 0xFFFFB347, 0xFFFFE29A};
+              if ("flow".equals(k)) return new int[]{0xFFFF7AB8, 0xFFA06EFF, 0xFF5FD0FF, 0xFF5DF0A0, 0xFFFF7AB8};
+              if ("holo".equals(k)) return new int[]{0xFFFF6EC4, 0xFF7873F5, 0xFF4ADE80, 0xFFFDE047, 0xFFFF6EC4};
+              if ("fire".equals(k)) return new int[]{0xFFFFE082, 0xFFFF9800, 0xFFFF3D00, 0xFFFF9800, 0xFFFFE082};
+              if ("gold".equals(k)) return new int[]{0xFFFFF2B0, 0xFFFFC857, 0xFFB8801A, 0xFFFFE08A, 0xFFFFF2B0};
+              if ("neon".equals(k)) return new int[]{0xFF00FFFF, 0xFF0088FF, 0xFF00FFFF};
+              if ("rainbow".equals(k)) return new int[]{0xFFFF5555, 0xFFFFCC33, 0xFF55FF55, 0xFF33CCFF, 0xFFAA55FF, 0xFFFF5555};
+              if ("crown".equals(k)) return new int[]{0xFFFFE29A, 0xFFC78A1C, 0xFFFFE29A};
+              return null;
+            }
+            private int[] fxTheme(String k) {
+              if ("royal".equals(k)) return new int[]{0xFF5A3A0B, 0xFF2A1A05, 0xFF4A2F08};
+              if ("sakura".equals(k)) return new int[]{0xFF7A2A57, 0xFF3A1230, 0xFF6A2450};
+              if ("ocean".equals(k)) return new int[]{0xFF0B3F73, 0xFF08213F, 0xFF0E4C80};
+              if ("galaxy".equals(k)) return new int[]{0xFF2B1A6B, 0xFF120B33, 0xFF3B1F86};
+              if ("emerald".equals(k)) return new int[]{0xFF0F5A44, 0xFF082B22, 0xFF0E6B50};
+              if ("sunset".equals(k)) return new int[]{0xFF8A3A1F, 0xFF3A1226, 0xFF7A2A45};
+              if ("mono".equals(k)) return new int[]{0xFF3A3A44, 0xFF121216, 0xFF2A2A32};
+              return null;
+            }
+            private String fxTitle(String k) {
+              if ("legend".equals(k)) return "🏆 أسطورة قمران"; if ("star".equals(k)) return "⭐ نجم قمران"; if ("vip".equals(k)) return "💎 VIP";
+              if ("prince".equals(k)) return "🤴 أمير القمر"; if ("queen".equals(k)) return "👸 أميرة القمر"; return null;
+            }
+            private void clearFx() {
+              try {
+                if (nameAn != null) { nameAn.cancel(); nameAn = null; } if (ringAn != null) { ringAn.cancel(); ringAn = null; }
+                ttl.getPaint().setShader(null); ttl.setShadowLayer(0, 0, 0, 0); ttl.setTextColor(Color.WHITE);
+                GradientDrawable rg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFFD23F, 0xFFFF5F8F, 0xFF8A5CFF}); rg.setShape(GradientDrawable.OVAL); ((View) hav.getTag()).setBackground(rg);
+                hdBg.setColors(new int[]{0xFF3B1C7A, 0xFF1F1048, 0xFF2D1660}); subT.setText("🌙 قمران يجمعنا"); ttl.invalidate();
+              } catch (Throwable t) { }
+            }
+            /** مزامنة إضافات المؤسس مع ترويسة الفقاعة: إطار الصورة، تأثير الاسم، الشارة، اللقب، لون الترويسة */
+            private void applyFx(String id) {
+              clearFx(); final org.json.JSONObject fx = ffx.get(id); if (fx == null) return;
+              try {
+                String nm = fx.optString("name", ""), fr = fx.optString("frame", ""), rn = fx.optString("ring", ""), th = fx.optString("theme", ""), bd = fx.optString("badge", ""), ti = fx.optString("title", "");
+                if (!bd.isEmpty()) ttl.setText(ttl.getText() + " " + bd);
+                String tt = fxTitle(ti); if (tt != null) subT.setText(tt);
+                int[] tc = fxTheme(th); if (tc != null) hdBg.setColors(tc);
+                final int[] nc = fxCols(nm);
+                if ("neon".equals(nm)) ttl.setShadowLayer(dp(8), 0, 0, 0xFFB5F9FF);
+                else if (nc != null) {
+                  final float w = Math.max(dp(60), ttl.getPaint().measureText(ttl.getText().toString()));
+                  final android.graphics.LinearGradient lg = new android.graphics.LinearGradient(0, 0, w, 0, nc, null, android.graphics.Shader.TileMode.MIRROR);
+                  ttl.getPaint().setShader(lg);
+                  nameAn = android.animation.ValueAnimator.ofFloat(0f, 1f); nameAn.setDuration(3200); nameAn.setRepeatCount(android.animation.ValueAnimator.INFINITE); nameAn.setInterpolator(new android.view.animation.LinearInterpolator());
+                  nameAn.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(android.animation.ValueAnimator a) { try { android.graphics.Matrix m = new android.graphics.Matrix(); m.setTranslate(((Float) a.getAnimatedValue()) * w * 2f, 0); lg.setLocalMatrix(m); ttl.invalidate(); } catch (Throwable e) { } } });
+                  nameAn.start();
+                }
+                final int[] fc = fxCols(!fr.isEmpty() ? fr : (!rn.isEmpty() ? "gold" : ""));
+                if (fc != null) {
+                  final View rv = (View) hav.getTag();
+                  final GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setGradientType(GradientDrawable.SWEEP_GRADIENT); g.setColors(fc); rv.setBackground(g);
+                  if (!"neon".equals(fr) && !"crown".equals(fr)) {
+                    final int n = fc.length; final int[] last = new int[]{-1};
+                    ringAn = android.animation.ValueAnimator.ofInt(0, 59); ringAn.setDuration(4800); ringAn.setRepeatCount(android.animation.ValueAnimator.INFINITE); ringAn.setInterpolator(new android.view.animation.LinearInterpolator());
+                    ringAn.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(android.animation.ValueAnimator a) { try { int s = ((Integer) a.getAnimatedValue()) * n / 60; if (s == last[0]) return; last[0] = s; int[] c2 = new int[n]; for (int i = 0; i < n; i++) c2[i] = fc[(i + s) % n]; g.setColors(c2); rv.invalidate(); } catch (Throwable e) { } } });
+                    ringAn.start();
+                  }
+                }
+              } catch (Throwable t) { }
+            }
+
             private void openThread(String id, String nm) {
               try {
                 mode = 1; peer = id; peerName = (nm == null || nm.isEmpty()) ? nameOf(id) : nm; lastSig = ""; bfrm = id;
-                backB.setVisibility(View.VISIBLE); callB.setVisibility(View.VISIBLE); ttl.setText(peerName.isEmpty() ? "المحادثة" : peerName);
+                backB.setVisibility(View.VISIBLE); callB.setVisibility(View.VISIBLE); ttl.setText(peerName.isEmpty() ? "المحادثة" : peerName); applyFx(id);
                 android.graphics.Bitmap bm = fpic.get(id); if (bm != null) { hav.setImageBitmap(bm); hav.setVisibility(View.VISIBLE); ((View) hav.getTag()).setVisibility(View.VISIBLE); } else { hav.setVisibility(View.GONE); ((View) hav.getTag()).setVisibility(View.GONE); }
                 host.removeAllViews();
                 LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0C0620, 0xFF190A31}));
