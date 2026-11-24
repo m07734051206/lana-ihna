@@ -60,13 +60,6 @@
 .q2fx[data-ptheme=ocean]{--ar:80,210,255;--br:60,130,255;--q2a:80,210,255;background-image:radial-gradient(120% 60% at 50% 0,rgba(60,170,255,.25),transparent 60%),linear-gradient(180deg,#071d33,#0a1030 45%)!important}
 .q2fx[data-ptheme=galaxy]{--ar:170,120,255;--br:255,110,200;--q2a:170,120,255;background-image:radial-gradient(60% 30% at 20% 10%,rgba(255,110,200,.25),transparent),radial-gradient(60% 40% at 85% 25%,rgba(110,120,255,.3),transparent),linear-gradient(180deg,#120a2e,#0a0618 50%)!important}
 .q2fx[data-ptheme=emerald]{--ar:80,230,160;--br:30,170,120;--q2a:80,230,160;background-image:radial-gradient(120% 60% at 50% 0,rgba(60,220,150,.22),transparent 60%),linear-gradient(180deg,#06231b,#08121f 45%)!important}
-.q2fx[data-bgfx=stars]{background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 12%,#fff,transparent),radial-gradient(2px 2px at 40% 40%,#ffe9a8,transparent),radial-gradient(1.5px 1.5px at 88% 55%,#fff,transparent),radial-gradient(1.5px 1.5px at 22% 70%,#fff,transparent),radial-gradient(2px 2px at 60% 82%,#ffe9a8,transparent);background-size:300px 300px;animation:q4St 30s linear infinite}
-@keyframes q4St{to{background-position:300px 600px}}
-.q2fx[data-bgfx=aurora]{background-image:linear-gradient(120deg,rgba(60,255,180,.18),rgba(120,80,255,.2),rgba(255,80,200,.16),rgba(60,255,180,.18));background-size:300% 300%;animation:q4Au 12s ease-in-out infinite}
-@keyframes q4Au{50%{background-position:100% 100%}}
-.q2fx[data-bgfx=hearts]{background-image:radial-gradient(circle at 15% 25%,rgba(255,90,140,.22) 0 14px,transparent 15px),radial-gradient(circle at 80% 40%,rgba(255,90,140,.18) 0 20px,transparent 21px),radial-gradient(circle at 40% 80%,rgba(255,130,170,.2) 0 12px,transparent 13px);background-size:260px 260px;animation:q4St 40s linear infinite}
-.q2fx[data-bgfx=snow]{background-image:radial-gradient(2px 2px at 10% 20%,#fff,transparent),radial-gradient(3px 3px at 50% 50%,rgba(255,255,255,.8),transparent),radial-gradient(2px 2px at 85% 75%,#fff,transparent),radial-gradient(2px 2px at 30% 90%,rgba(255,255,255,.8),transparent);background-size:240px 240px;animation:q4Sn 14s linear infinite}
-@keyframes q4Sn{to{background-position:60px 480px}}
 .q4-fxtop{display:flex;align-items:center;gap:12px;margin-bottom:8px}.q4-fxtop h3{margin:0}.q4-fxtop .q2-sub{margin:2px 0 0}
 .q4-fxav{width:58px!important;height:58px!important;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-size:24px;flex:0 0 auto;box-shadow:0 0 0 3px rgba(255,210,90,.8)}
 .q4-fxr{padding:12px;margin:8px 0;border-radius:20px;background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.08)}
@@ -180,3 +173,94 @@ body.kc-open #kCmdBtn.kc-top{transform:scale(1.15)!important}
 /* زر عسل: أنعم وأقل توهجاً */
 #kCmdBtn{box-shadow:0 0 0 2px rgba(255,214,90,.22),0 4px 10px rgba(0,0,0,.4),inset 0 -3px 6px rgba(160,90,0,.3)!important}
 @keyframes kyl2{0%,100%{box-shadow:0 0 0 2px rgba(255,214,90,.22),0 4px 10px rgba(0,0,0,.4)}50%{box-shadow:0 0 0 4px rgba(255,214,90,.1),0 4px 12px rgba(0,0,0,.45)}}
+
+/* ===== تحديث 36 (ج): الإطار، الأشكال، الحركات ===== */
+/* لا إطار ثابت للصورة: الحالة فقط، والإطارات من إضافات المؤسس */
+.fp2 .fp-av,.q2fx .fp-av,.q2fx[data-frame=none] .fp-av{padding:0!important;background:none!important;animation:none!important;box-shadow:0 14px 34px -8px rgba(0,0,0,.6)!important}
+.fp2 .fp-av .pav,.fp2 .fp-av img{border:0!important}
+.fp2 .fp-av.has,.q2fx .fp-av.has,.q2fx[data-frame=none] .fp-av.has{padding:4px!important;background:conic-gradient(from 210deg,#ffd23f,#ff5f8f,#8a5cff,#3fd0ff,#ffd23f)!important}
+.fp2 .fp-av.has .pav,.fp2 .fp-av.has img{border:3px solid #140a24!important}
+.q2fx[data-frame=gold] .fp-av,.q2fx[data-frame=neon] .fp-av,.q2fx[data-frame=rainbow] .fp-av,.q2fx[data-frame=crown] .fp-av{padding:5px!important;position:relative}
+.q2fx[data-frame=gold] .fp-av{background:conic-gradient(#fff2b0,#ffc857,#b8801a,#ffe08a,#fff2b0)!important;box-shadow:0 0 26px rgba(255,200,90,.6)!important}
+.q2fx[data-frame=neon] .fp-av{background:#0ff!important;box-shadow:0 0 10px #0ff,0 0 28px #0ff,0 0 54px rgba(0,255,255,.45)!important}
+.q2fx[data-frame=rainbow] .fp-av{background:conic-gradient(#f55,#fc3,#5f5,#3cf,#a5f,#f55)!important;box-shadow:0 0 24px rgba(160,120,255,.5)!important}
+.q2fx[data-frame=crown] .fp-av{background:linear-gradient(145deg,#ffe29a,#c78a1c)!important;box-shadow:0 0 26px rgba(255,200,80,.75)!important}
+.q2fx[data-frame=gold] .fp-av::before,.q2fx[data-frame=rainbow] .fp-av::before{content:"";position:absolute;inset:0;border-radius:inherit;background:inherit;animation:q4Spin 6s linear infinite;will-change:transform}
+.q2fx[data-frame=gold] .fp-av,.q2fx[data-frame=rainbow] .fp-av{overflow:hidden}
+.q2fx[data-frame=gold] .fp-av .pav,.q2fx[data-frame=gold] .fp-av img,.q2fx[data-frame=rainbow] .fp-av .pav,.q2fx[data-frame=rainbow] .fp-av img{position:relative;z-index:1}
+.q2fx[data-frame=gold] .fp-av .pav,.q2fx[data-frame=gold] .fp-av img,.q2fx[data-frame=neon] .fp-av .pav,.q2fx[data-frame=neon] .fp-av img,.q2fx[data-frame=rainbow] .fp-av .pav,.q2fx[data-frame=rainbow] .fp-av img,.q2fx[data-frame=crown] .fp-av .pav,.q2fx[data-frame=crown] .fp-av img{border:3px solid #140a24!important}
+.q2fx[data-frame=crown] .fp-av::after{content:"👑";position:absolute;top:-22px;left:50%;transform:translateX(-50%) rotate(-8deg);font-size:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));z-index:3}
+/* شكل الصورة */
+.q2fx[data-shape=squircle] .fp-av,.q2fx[data-shape=squircle] .fp-av .pav,.q2fx[data-shape=squircle] .fp-av img,.q2fx[data-shape=squircle] .fp-av::before{border-radius:32%!important}
+.q2fx[data-shape=hex] .fp-av,.q2fx[data-shape=hex] .fp-av .pav,.q2fx[data-shape=hex] .fp-av img{border-radius:0!important;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
+.q2fx[data-shape=heart] .fp-av,.q2fx[data-shape=heart] .fp-av .pav,.q2fx[data-shape=heart] .fp-av img{border-radius:0!important;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 92C10 62 0 42 0 26 0 11 12 2 25 2c12 0 21 7 25 16C54 9 63 2 75 2c13 0 25 9 25 24 0 16-10 36-50 66z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 92C10 62 0 42 0 26 0 11 12 2 25 2c12 0 21 7 25 16C54 9 63 2 75 2c13 0 25 9 25 24 0 16-10 36-50 66z'/%3E%3C/svg%3E") center/contain no-repeat}
+.q2fx[data-shape] .q4-rg{display:none}
+/* حركة الغلاف */
+.q4-cov{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.q4c-wave i{position:absolute;left:-60px;bottom:-6px;width:calc(100% + 240px);height:70px;background:radial-gradient(ellipse at 50% 100%,rgba(255,255,255,.24) 0 42%,transparent 44%) 0 0/120px 70px repeat-x;animation:q4Wv 7s linear infinite;will-change:transform}
+.q4c-wave i:nth-child(2){bottom:-20px;opacity:.55;animation-duration:11s;animation-direction:reverse}
+@keyframes q4Wv{to{transform:translateX(120px)}}
+.q4c-grid i{position:absolute;left:-80px;right:-80px;bottom:0;height:150%;background:linear-gradient(rgba(255,255,255,.28) 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,rgba(255,255,255,.28) 1px,transparent 1px) 0 0/32px 100%;transform:perspective(220px) rotateX(58deg);transform-origin:50% 100%;-webkit-mask:linear-gradient(transparent,#000 75%);mask:linear-gradient(transparent,#000 75%);animation:q4Gr 2.4s linear infinite;will-change:transform}
+.q4c-grid i:nth-child(2){display:none}
+@keyframes q4Gr{to{transform:perspective(220px) rotateX(58deg) translateY(32px)}}
+.q4c-rays i{position:absolute;left:50%;top:100%;width:560px;height:560px;margin:-280px;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.17) 0 8deg,transparent 8deg 20deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);animation:q4Spin 45s linear infinite;will-change:transform}
+.q4c-rays i:nth-child(2){display:none}
+/* حركة الدخول */
+.q2fx[data-entry=zoom] .fp-body{animation:q4Ez .7s cubic-bezier(.2,1,.3,1) both}
+.q2fx[data-entry=rise] .fp-body{animation:q4Er .7s cubic-bezier(.2,1,.3,1) both}
+.q2fx[data-entry=flip] .fp-body{animation:q4Ef .8s cubic-bezier(.2,1,.3,1) both}
+@keyframes q4Ez{from{transform:scale(.78);opacity:0}}@keyframes q4Er{from{transform:translateY(46px);opacity:0}}@keyframes q4Ef{from{transform:perspective(700px) rotateY(75deg);opacity:0}}
+/* خلفيات متحركة بطبقة مستقلة (بلا إعادة رسم) */
+#fpView.q2fx[data-bgfx]{isolation:isolate}
+#fpView.q2fx[data-bgfx]::before,.q4-pv.q2fx[data-bgfx]::before{content:"";position:fixed;z-index:-1;left:0;right:0;top:-320px;bottom:0;pointer-events:none;will-change:transform}
+.q4-pv.q2fx[data-bgfx]::before{position:absolute}
+.q2fx[data-bgfx=stars]::before{--tile:300px;background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 12%,#fff,transparent),radial-gradient(2px 2px at 40% 40%,#ffe9a8,transparent),radial-gradient(1.5px 1.5px at 88% 55%,#fff,transparent),radial-gradient(1.5px 1.5px at 22% 70%,#fff,transparent),radial-gradient(2px 2px at 60% 82%,#ffe9a8,transparent);background-size:300px 300px;animation:q4Ty 30s linear infinite}
+.q2fx[data-bgfx=hearts]::before{--tile:260px;background-image:radial-gradient(circle at 15% 25%,rgba(255,90,140,.22) 0 14px,transparent 15px),radial-gradient(circle at 80% 40%,rgba(255,90,140,.18) 0 20px,transparent 21px),radial-gradient(circle at 40% 80%,rgba(255,130,170,.2) 0 12px,transparent 13px);background-size:260px 260px;animation:q4Ty 40s linear infinite}
+.q2fx[data-bgfx=snow]::before{--tile:240px;background-image:radial-gradient(2px 2px at 10% 20%,#fff,transparent),radial-gradient(3px 3px at 50% 50%,rgba(255,255,255,.8),transparent),radial-gradient(2px 2px at 85% 75%,#fff,transparent),radial-gradient(2px 2px at 30% 90%,rgba(255,255,255,.8),transparent);background-size:240px 240px;animation:q4Ty 14s linear infinite}
+.q2fx[data-bgfx=aurora]::before{left:-100%;right:-100%;top:0;background-image:linear-gradient(120deg,rgba(60,255,180,.2),rgba(120,80,255,.22),rgba(255,80,200,.18),rgba(60,255,180,.2));animation:q4Au2 14s ease-in-out infinite alternate}
+@keyframes q4Ty{to{transform:translateY(var(--tile))}}@keyframes q4Au2{to{transform:translateX(33%)}}
+/* أداء الحركات */
+.q2n-fire{animation:none!important}
+.q4-fly i,.q4-rg,.fp-sig.sg b{will-change:transform,opacity}
+.fp-sig.sg b{will-change:auto}
+/* ===== معاينة الإضافات والتوقيع ===== */
+.q4-pvs{position:sticky;top:-6px;z-index:6;margin:0 -4px 8px;padding:6px 4px 8px;background:#1c1030;box-shadow:0 10px 14px -8px rgba(0,0,0,.6)}
+.q4-pvw{border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+.q4-pv{position:relative;overflow:hidden;height:158px;pointer-events:none;isolation:isolate;background:linear-gradient(180deg,#140a24,#0d0618)}
+.q4-pv .fp-cover{height:62px!important;border-radius:0!important}
+.q4-pv .fp-cover:after{height:50px!important}
+.q4-pv .fp-body{margin-top:-30px!important;padding:0 10px 6px!important;gap:1px!important}
+.q4-pv .fp-av{width:58px!important;height:58px!important}
+.q4-pv .fp-av .pav,.q4-pv .fp-av img{font-size:26px!important}
+.q4-pv h2{font-size:16px!important;margin:2px 0 0!important}
+.q4-pv .fp-un{font-size:11px}.q4-pv .fp-bio{font-size:11px;margin:2px 0!important;padding:5px 10px!important}
+.q4-pv .q4-title{margin:2px 0;padding:2px 10px;font-size:11px}
+.q4-dsc{margin-top:6px;padding:8px 12px;border-radius:14px;background:rgba(255,200,90,.1);border:1px solid rgba(255,200,90,.28);display:grid;gap:2px}
+.q4-dsc b{font-size:13.5px;color:#ffd77a}.q4-dsc span{font-size:12px;opacity:.82;line-height:1.5}
+.q4-gh{margin:16px 2px 2px;font-size:13px;opacity:.75;font-weight:800}
+.q4-pvs .q4-sgp{min-height:72px;border-radius:20px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);margin:0}
+.q4-fxo{display:flex;flex-wrap:wrap;gap:7px}
+.q4-fxo button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;border-radius:99px;padding:7px 13px;font:inherit;font-size:13px;transition:transform .15s,background .15s}
+.q4-fxo button:active{transform:scale(.94)}
+.q4-fxo button.on{background:linear-gradient(135deg,#ffe29a,#f2ac1a);color:#3b2200;border-color:transparent;font-weight:800;box-shadow:0 4px 12px -4px rgba(255,190,60,.7)}
+/* ===== التوقيع: تأثيرات وبطاقات وزخارف ===== */
+.sg-r{display:flex;align-items:center;justify-content:center;gap:10px}.sg-a-r .sg-r{justify-content:flex-start}
+.sg-r u{text-decoration:none;font-size:calc(var(--sgs,24px)*.8);flex:none}
+.fp-sig.sg-b-glass{background:rgba(255,255,255,.08)!important;backdrop-filter:blur(14px);border-color:rgba(255,255,255,.28)!important}
+.fp-sig.sg-b-solid{background:linear-gradient(135deg,color-mix(in srgb,var(--sgc2) 55%,#1a0d2b),color-mix(in srgb,var(--sgc2) 20%,#1a0d2b))!important}
+.fp-sig.sg-b-none{background:none!important;border-color:transparent!important;box-shadow:none!important}
+.fp-sig.sg-b-ticket{background:radial-gradient(circle at 0 50%,#140a24 9px,transparent 10px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,#140a24 9px,transparent 10px) right/51% 100% no-repeat,linear-gradient(135deg,color-mix(in srgb,var(--sgc2) 25%,transparent),rgba(255,255,255,.04))!important;border-style:dashed!important;border-radius:14px!important}
+.sg-d-stars i{height:12px;background:none;width:auto;text-align:center}.sg-d-stars i::before{content:"✦  ✧  ✦  ✧  ✦";color:var(--sgc2);font-size:10px;letter-spacing:4px}
+.sg-e-rainbow b{background:linear-gradient(90deg,#ff5f8f,#ffc857,#5df0a0,#5fd0ff,#b48cff,#ff5f8f)!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;animation:q4Sh 4s linear infinite!important}
+.sg-e-type b{display:inline-block;animation:sgTy 5s steps(26) infinite!important}@keyframes sgTy{0%{clip-path:inset(0 0 0 100%)}60%,100%{clip-path:inset(0 0 0 0)}}
+.sg-e-float b{animation:sgFl 3.6s ease-in-out infinite!important;display:inline-block}@keyframes sgFl{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.sg-e-float{filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
+/* ===== زر عسل داخل الشريط العلوي ===== */
+#kCmdBtn.kc-in{position:static!important;margin:0!important;width:44px!important;height:44px!important;flex:0 0 auto;display:grid!important;grid-template-rows:1fr auto;justify-items:center;align-items:center;padding:3px 0 4px!important;overflow:hidden;transform:none!important}
+#kCmdBtn:not(.kc-in){width:46px!important;height:46px!important;display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;padding:3px 0 4px;overflow:hidden}
+#kCmdBtn{background:linear-gradient(160deg,#ffe58a,#ffbd2e 60%,#e89a00)!important;border:1.5px solid #fff3b8!important;box-shadow:0 3px 8px rgba(0,0,0,.35),inset 0 -2px 4px rgba(150,80,0,.3)!important;animation:none!important;color:#4a2a00}
+#kCmdBtn .ka{display:grid;place-items:center;line-height:0;margin-top:1px}
+#kCmdBtn .ka svg{width:23px;height:23px}
+#kCmdBtn small{font-size:5.4px;line-height:1;font-weight:800;white-space:nowrap;max-width:40px;overflow:hidden;text-overflow:clip;color:#4a2a00;letter-spacing:0}
+#kCmdBtn::after{display:none!important}
+body.kc-open #kCmdBtn.kc-in{transform:scale(1.06)!important}

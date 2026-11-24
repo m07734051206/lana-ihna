@@ -1222,9 +1222,10 @@ export default {
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
         const id = String(b.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20); if (!id || !(await getAcc(env, id))) return json({ error: 'not_found' }, 404);
         const pf = await getProfile(env, id), n = { ...pf }; delete n.id; delete n.u; delete n.login; delete n.role; delete n.created; delete n.birth;
+        const str = (x, max) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
         const g = b.sg || {}, E = (v, L) => L.includes(v) ? v : L[0];
         n.sig = str(b.sig, 90);
-        n.sg = n.sig && b.sg ? { f: E(g.f, ['ruqaa', 'naskh', 'kufi', 'thuluth', 'hand']), c: E(g.c, ['gold', 'rose', 'aqua', 'violet', 'mint', 'white']), e: E(g.e, ['none', 'glow', 'shine', 'wave', 'neon']), a: E(g.a, ['c', 'r']), d: E(g.d, ['line', 'none', 'dots', 'wave']), s: Math.max(16, Math.min(34, parseInt(g.s, 10) || 24)) } : null;
+        n.sg = n.sig && b.sg ? { f: E(g.f, ['ruqaa', 'naskh', 'kufi', 'thuluth', 'hand']), c: E(g.c, ['gold', 'rose', 'aqua', 'violet', 'mint', 'white']), e: E(g.e, ['none', 'glow', 'shine', 'wave', 'neon', 'rainbow', 'type', 'float']), a: E(g.a, ['c', 'r']), d: E(g.d, ['line', 'none', 'dots', 'wave', 'stars']), s: Math.max(16, Math.min(34, parseInt(g.s, 10) || 24)), o: E(g.o, ['none', 'stars', 'moon', 'rose', 'butterfly', 'crown', 'heart']), b: E(g.b, ['soft', 'glass', 'solid', 'none', 'ticket']), q: g.q ? 1 : 0 } : null;
         await putProfile(env, id, n); await logAct(env, ad.name || 'مسؤول', 'توقيع الملف: ' + id);
         return json({ ok: true });
       }
@@ -1235,7 +1236,7 @@ export default {
         const id = String(b.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20); if (!id || !(await getAcc(env, id))) return json({ error: 'not_found' }, 404);
         const pf = await getProfile(env, id), n = { ...pf }; delete n.id; delete n.u; delete n.login; delete n.role; delete n.created; delete n.birth;
         const x = b.fx || {}, E = (v, L) => L.includes(v) ? v : '';
-        const nf = { aura: E(x.aura, ['gold', 'rose', 'aqua', 'violet', 'fire']), frame: E(x.frame, ['gold', 'neon', 'rainbow', 'crown']), name: E(x.name, ['shine', 'flow', 'neon', 'holo', 'fire']), bg: E(x.bg, ['stars', 'aurora', 'hearts', 'snow']), badge: E(x.badge, ['💎', '🌟', '🔥', '💫', '🦋', '👑']), theme: E(x.theme, ['royal', 'sakura', 'ocean', 'galaxy', 'emerald', 'sunset', 'mono']), ring: E(x.ring, ['orbit', 'pulse', 'spark']), fly: E(x.fly, ['petals', 'embers', 'bubbles', 'fireflies']), title: E(x.title, ['legend', 'star', 'vip', 'prince', 'queen']), card: E(x.card, ['glass', 'gold', 'holo']) };
+        const nf = { aura: E(x.aura, ['gold', 'rose', 'aqua', 'violet', 'fire']), frame: E(x.frame, ['gold', 'neon', 'rainbow', 'crown']), name: E(x.name, ['shine', 'flow', 'neon', 'holo', 'fire']), bg: E(x.bg, ['stars', 'aurora', 'hearts', 'snow']), badge: E(x.badge, ['💎', '🌟', '🔥', '💫', '🦋', '👑']), theme: E(x.theme, ['royal', 'sakura', 'ocean', 'galaxy', 'emerald', 'sunset', 'mono']), ring: E(x.ring, ['orbit', 'pulse', 'spark']), fly: E(x.fly, ['petals', 'embers', 'bubbles', 'fireflies']), title: E(x.title, ['legend', 'star', 'vip', 'prince', 'queen']), card: E(x.card, ['glass', 'gold', 'holo']), entry: E(x.entry, ['zoom', 'rise', 'flip']), shape: E(x.shape, ['squircle', 'hex', 'heart']), cov: E(x.cov, ['wave', 'grid', 'rays']) };
         n.fx = Object.values(nf).some(Boolean) ? { on: 1, ...nf } : null;
         await putProfile(env, id, n); await logAct(env, 'مؤسس', 'إضافات الملف: ' + id + (n.fx ? ' تفعيل' : ' إيقاف'));
         return json({ ok: true, fx: n.fx });

@@ -2264,7 +2264,8 @@ const kid = (() => {
   }
   let cmdEl = null;
 const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 5c10.5 0 19 7.4 19 16.6S34.500 38 24 38c-2 0-3.900-.3-5.700-.8L9.500 42l2.200-8C8 31 5 26.700 5 21.600 5 12.400 13.500 5 24 5z" fill="#fff6d6" stroke="#8a5a00" stroke-width="2.200" stroke-linejoin="round"/><path d="M24 12.500l2.300 5 5.400.6-4 3.700 1.100 5.400-4.800-2.700-4.800 2.700 1.100-5.400-4-3.700 5.400-.6z" fill="#f5a300" stroke="#b36b00" stroke-width="1.200" stroke-linejoin="round"/></svg>', CMDX = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M14 14l20 20M34 14L14 34" stroke="#6b3d00" stroke-width="5" stroke-linecap="round"/></svg>';
-  const cmdIcon = o => { const kb = document.getElementById('kCmdBtn'); if (kb) kb.innerHTML = o ? CMDX : CMDI; };
+  const CMDF = '<svg viewBox="0 0 48 48" width="23" height="23" aria-hidden="true"><path d="M8 22c0-10 7-16 16-16s16 6 16 16c0 3-1 5-2 7H10c-1-2-2-4-2-7z" fill="#5a3320"/><circle cx="24" cy="27" r="13" fill="#ffd9b8"/><path d="M11 23c3-7 9-10 14-10 6 0 10 4 12 9-4-3-9-4-14-3-5 1-9 2-12 4z" fill="#5a3320"/><circle cx="10" cy="13" r="5" fill="#ff7ab8" stroke="#c23a7c" stroke-width="1.2"/><circle cx="38" cy="13" r="5" fill="#ff7ab8" stroke="#c23a7c" stroke-width="1.2"/><circle cx="19" cy="28" r="1.8" fill="#3b2012"/><circle cx="29" cy="28" r="1.8" fill="#3b2012"/><circle cx="15.500" cy="32" r="2.200" fill="#ff9aa8" opacity=".7"/><circle cx="32.500" cy="32" r="2.200" fill="#ff9aa8" opacity=".7"/><path d="M20.500 33.500q3.500 3 7 0" stroke="#b5483a" stroke-width="1.500" fill="none" stroke-linecap="round"/></svg>';
+  const cmdIcon = o => { const kb = document.getElementById('kCmdBtn'); if (kb) kb.innerHTML = o ? `<span class="ka">${CMDX}</span><small>إغلاق</small>` : `<span class="ka">${CMDF}</span><small>إعدادات عسل</small>`; };
   function closeCmd() { const el = cmdEl; if (!el) return; cmdEl = null; document.body.classList.remove('kc-open'); cmdIcon(0); el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 280); }
   const CMDS = [['come', '🏃‍♀️ تعالي'], ['go', '🚶‍♀️ اذهبي'], ['sing', '🎤 غنّي'], ['song', '🎵 أغنية'], ['baba', '💬 راسلي بابا'], ['play', '🧸 العبي'], ['story', '📖 حكاية'], ['joke', '😂 نكتة'], ['dance', '💃 ارقصي'], ['hug', '🤗 حضن'], ['kiss', '😘 بوسة'], ['wr', '👗 الخزانة'], ['mute', '🔇 كتم'], ['unmute', '🔊 صوت']];
   const herePresent = () => K.vis && !hiddenNow() && K.x > -40 && K.x < innerWidth + 40;
@@ -2276,7 +2277,7 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
     love: ['💗 مشاعر', [['hug', '🤗 حضن'], ['kiss', '😘 بوسة'], ['baba', '💬 راسلي بابا']]]
   };
   function kcPlace(el, list, back) {
-    const b = document.getElementById('kCmdBtn'), r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, top = b.classList.contains('kc-top');
+    const b = document.getElementById('kCmdBtn'), r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, top = b.classList.contains('kc-in');
     const n = list.length, box = el.querySelector('.kc-arc');
     box.innerHTML = list.map((c, i) => {
       let x, y;
@@ -2288,7 +2289,7 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
     requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on')));
   }
   function openCmd() {
-    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'arc' + (document.getElementById('kCmdBtn').classList.contains('kc-top') ? ' top' : '');
+    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'arc' + (document.getElementById('kCmdBtn').classList.contains('kc-in') ? ' top' : '');
     el.innerHTML = '<div class="kc-arc"></div>';
     document.body.appendChild(el); document.body.classList.add('kc-open'); cmdIcon(1);
     requestAnimationFrame(() => el.classList.add('on')); kcMain2(el);
@@ -2297,6 +2298,7 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
       if (c === 'back') { kcMain2(el); return; }
       if (c.startsWith('g:')) { const g = GRP[c.slice(2)]; const own = herePresent(); const L = g[1].filter(x => x[0] !== 'goher' || !own).slice(); L.unshift(['back', '↩ رجوع', 1]); el.querySelector('.kc-arc').classList.remove('on'); setTimeout(() => kcPlace(el, L), 120); return; }
       closeCmd();
+      if (c === 'asalset') { try { window.q2.asalSheet(); } catch (e) { } return; }
       if (c === 'asaloff' || c === 'asalon') { const on = c === 'asalon'; KD.on = on; saveK(); arrive(curView()); toast(on ? 'رجعت ' + KD.name + ' 🌼' : KD.name + ' استراحت — فعّلها من هنا متى شئت'); return; }
       if (c === 'write') { kcWrite(); return; }
       if (c === 'go') c = 'goRand'; runCmd(c);
@@ -2304,7 +2306,7 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
   }
   function kcMain2(el) {
     const muted = KD.voice === false || !KD.snd, box = el.querySelector('.kc-arc'); box.classList.remove('on');
-    const L = KD.on === false ? [['asalon', '✨ تفعيل ' + KD.name]] : [['g:mv', GRP.mv[0]], ['g:fun', GRP.fun[0]], ['g:love', GRP.love[0]], ['write', '⌨️ كتابة'], ['wr', '👗 الخزانة'], [muted ? 'unmute' : 'mute', muted ? '🔊 صوت' : '🔇 كتم'], ['asaloff', '⏻ إيقاف ' + KD.name]];
+    const L = KD.on === false ? [['asalon', '✨ تفعيل ' + KD.name]] : [['g:mv', GRP.mv[0]], ['g:fun', GRP.fun[0]], ['g:love', GRP.love[0]], ['write', '⌨️ كتابة'], ['wr', '👗 الخزانة'], [muted ? 'unmute' : 'mute', muted ? '🔊 صوت' : '🔇 كتم'], ['asalset', '⚙️ إعدادات'], ['asaloff', '⏻ إيقاف ' + KD.name]];
     setTimeout(() => kcPlace(el, L), 100);
   }
   function kcWrite() {
@@ -2355,12 +2357,10 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
     const b = document.createElement('button'); b.type = 'button'; b.id = 'kCmdBtn'; b.setAttribute('aria-label', 'حديث مع ' + KD.name); cmdIcon(0);
     b.addEventListener('click', () => { if (cmdEl) closeCmd(); else openCmd(); }); document.body.appendChild(b);
     /* يلتصق بجانب اسم «قمران» في الشريط العلوي، وإلا يطفو على الحافة */
-    let HOME = null; addEventListener('resize', () => { HOME = null; });
-    const place = () => { try { const br = document.querySelector('.topbar .brand'), r = br && br.getBoundingClientRect(), vis = r && r.width > 20 && r.height > 8 && br.offsetParent !== null && !document.body.classList.contains('asal-fs');
-      if (vis && !HOME && r.top >= 0 && r.top < 90) HOME = { x: Math.max(8, r.left - 40), y: r.top + r.height / 2 - 16 };
-      if (vis && HOME) { b.classList.add('kc-top'); b.style.left = HOME.x + 'px'; b.style.top = HOME.y + 'px'; b.style.right = 'auto'; }
-      else if (b.classList.contains('kc-top')) { b.classList.remove('kc-top'); b.style.left = b.style.top = b.style.right = ''; } } catch (e) { } };
-    place(); setTimeout(place, 400); setInterval(place, 900); addEventListener('resize', place);
+    const place = () => { try { if (!b.querySelector('.ka')) cmdIcon(0); const tb = document.querySelector('.topbar'), r = tb && tb.getBoundingClientRect(), vis = r && r.height > 20 && tb.offsetParent !== null && !document.body.classList.contains('asal-fs');
+      if (vis) { if (b.parentNode !== tb) { b.style.cssText = ''; tb.insertBefore(b, document.getElementById('bellBtn') || tb.children[1] || null); } b.classList.add('kc-in'); b.classList.add('ico'); }
+      else if (b.parentNode !== document.body) { document.body.appendChild(b); b.classList.remove('kc-in'); b.classList.remove('ico'); } } catch (e) { } };
+    place(); setTimeout(place, 300); setInterval(place, 800); addEventListener('resize', place);
   })();
   requestAnimationFrame(frame);
   loadReal();
