@@ -623,8 +623,7 @@ export default {
         if ('birth' in b) { if (!validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); const ac = await getAcc(env, uid); ac.birth = String(b.birth); await saveAcc(env, ac); }
         else if ('age' in b) { const a = Math.floor(Number(b.age)); n.age = a >= 10 && a <= 100 ? a : 0; }
         if ('fv' in b) n.fv = ['all', 'friends', 'me'].includes(b.fv) ? b.fv : 'friends';
-        if ('sig' in b) n.sig = str(b.sig, 90);
-        if ('sg' in b) { const g = b.sg || {}, E = (v, L) => L.includes(v) ? v : L[0]; n.sg = b.sg ? { f: E(g.f, ['ruqaa', 'naskh', 'kufi', 'thuluth', 'hand']), c: E(g.c, ['gold', 'rose', 'aqua', 'violet', 'mint', 'white']), e: E(g.e, ['none', 'glow', 'shine', 'wave', 'neon']), a: E(g.a, ['c', 'r']), d: E(g.d, ['line', 'none', 'dots', 'wave']), s: Math.max(16, Math.min(34, parseInt(g.s, 10) || 24)) } : null; }
+        if (false) { const g = b.sg || {}, E = (v, L) => L.includes(v) ? v : L[0]; n.sg = b.sg ? { f: E(g.f, ['ruqaa', 'naskh', 'kufi', 'thuluth', 'hand']), c: E(g.c, ['gold', 'rose', 'aqua', 'violet', 'mint', 'white']), e: E(g.e, ['none', 'glow', 'shine', 'wave', 'neon']), a: E(g.a, ['c', 'r']), d: E(g.d, ['line', 'none', 'dots', 'wave']), s: Math.max(16, Math.min(34, parseInt(g.s, 10) || 24)) } : null; }
         if ('theme' in b) n.theme = str(b.theme, 16);
         if ('wloc' in b) { const w = b.wloc; if (!w) n.wloc = null; else { const la = Number(w.lat), lo = Number(w.lon), nm = str(w.n, 40); if (!(la >= -90 && la <= 90 && lo >= -180 && lo <= 180) || !nm) return json({ error: 'bad_loc' }, 400); n.wloc = { n: nm, lat: Math.round(la * 100) / 100, lon: Math.round(lo * 100) / 100 }; } }
         if ('photo' in b) {
@@ -1216,6 +1215,18 @@ export default {
         const f = await founderOf(env); if (!f || f.id !== uidOf(request)) return json({ error: 'forbidden' }, 403);
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
         const wa = String(b.wa || '').trim().replace(/^.*wa\.me\//i, '').replace(/[^A-Za-z0-9._@]/g, '').slice(0, 40) || '55rg'; await kvPut(env, 'app_wa', wa); return json({ ok: true, wa });
+      }
+      if (p === '/api/sig' && request.method === 'POST') {
+        if (!(await authed(request, env))) return deny(request);
+        const ad = accOf(request); if (!ad || ad.role !== 'admin') return json({ error: 'forbidden' }, 403);
+        let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
+        const id = String(b.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20); if (!id || !(await getAcc(env, id))) return json({ error: 'not_found' }, 404);
+        const pf = await getProfile(env, id), n = { ...pf }; delete n.id; delete n.u; delete n.login; delete n.role; delete n.created; delete n.birth;
+        const g = b.sg || {}, E = (v, L) => L.includes(v) ? v : L[0];
+        n.sig = str(b.sig, 90);
+        n.sg = n.sig && b.sg ? { f: E(g.f, ['ruqaa', 'naskh', 'kufi', 'thuluth', 'hand']), c: E(g.c, ['gold', 'rose', 'aqua', 'violet', 'mint', 'white']), e: E(g.e, ['none', 'glow', 'shine', 'wave', 'neon']), a: E(g.a, ['c', 'r']), d: E(g.d, ['line', 'none', 'dots', 'wave']), s: Math.max(16, Math.min(34, parseInt(g.s, 10) || 24)) } : null;
+        await putProfile(env, id, n); await logAct(env, ad.name || 'مسؤول', 'توقيع الملف: ' + id);
+        return json({ ok: true });
       }
       if (p === '/api/fx' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);

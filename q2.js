@@ -91,7 +91,7 @@
       <label class="q2-acph"><input type="file" id="acPh" accept="image/*" hidden><span id="acPv">${av(u.id, 'pav', u)}</span><small>اضغط لتغيير الصورة</small></label>
       <label class="pf-f"><span>الاسم</span><input id="acNm" maxlength="24" value="${esc(u.name || '')}"></label>
       <label class="pf-f"><span>اسم المستخدم</span><input id="acUn" dir="ltr" maxlength="20" value="${esc(u.login || '')}"></label>
-      <button type="button" class="q4-sgb" id="acSgo"><i>✒</i><span><b>توقيعي</b><small>اكتب توقيعاً بخط وألوان وتأثير يظهر في ملفك</small></span><em>‹</em></button>
+      ${adm ? `<button type="button" class="q4-sgb" id="acSgo"><i>✒</i><span><b>توقيعي</b><small>خط وألوان وتأثير يظهر في ملفك</small></span><em>‹</em></button>` : ''}
       <div class="pf-f"><span>👥 من يرى قائمة أصدقائك؟</span><div class="q4-fxo" id="acFv">${[['all', '🌍 الجميع'], ['friends', '👫 أصدقائي فقط'], ['me', '🔒 أنا فقط']].map(o => `<button type="button" data-fv="${o[0]}" class="${(u.fv || 'friends') === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div></div>
       <button type="button" class="btn" id="acSave">حفظ التغييرات</button>
       <h4 class="q2-h4">🔑 كلمة المرور</h4>
@@ -104,7 +104,7 @@
     $('acPh').onchange = e => { const fl = e.target.files && e.target.files[0]; if (!fl) return; const im = new Image(), url = URL.createObjectURL(fl);
       im.onload = () => { const c = document.createElement('canvas'), z = 256, r = Math.min(im.width, im.height); c.width = c.height = z; c.getContext('2d').drawImage(im, (im.width - r) / 2, (im.height - r) / 2, r, r, 0, 0, z, z); photo = c.toDataURL('image/jpeg', .82); URL.revokeObjectURL(url); $('acPv').innerHTML = `<img class="pav" src="${photo}" alt="">`; };
       im.onerror = () => say('تعذّر قراءة الصورة'); im.src = url; };
-    $('acSgo').onclick = () => { shut('q2Sh'); sigSheet(); };
+    if ($('acSgo')) $('acSgo').onclick = () => { shut('q2Sh'); sigSheet(); };
     $('acPw').onclick = async () => { const o = $('acOld').value, n = $('acNew').value; if (!o) return err('اكتب كلمة المرور الحالية'); if (n.length < 8 || !/[A-Za-z؀-ۿ]/.test(n) || !/[0-9٠-٩]/.test(n)) return err('الجديدة: 8 خانات على الأقل وتجمع حروفًا وأرقامًا'); const r = await api('/api/password', { old: o, new: n }); if (r.ok) { say('تم تغيير كلمة المرور ✓'); $('acOld').value = $('acNew').value = ''; err(''); } else err(r.j && r.j.error === 'wrong_old' ? 'كلمة المرور الحالية غير صحيحة' : 'تعذّر التغيير'); };
     $('acSave').onclick = async () => {
       const b = {}, nm = $('acNm').value.trim(), un = $('acUn').value.trim().toLowerCase(); if (!nm) return err('اكتب الاسم'); if (nm !== u.name) b.name = nm; if (photo) b.photo = photo; if (fv !== (u.fv || 'friends')) b.fv = fv;
@@ -121,10 +121,10 @@
     const t = (P && P.sig || '').trim(); if (!t) return ''; const g = Object.assign({}, SG0, P.sg || {});
     return `<div class="fp-sig sg sg-f-${g.f} sg-c-${g.c} sg-e-${g.e} sg-a-${g.a} sg-d-${g.d}" dir="auto" style="--sgs:${+g.s || 24}px"><b>${esc(t)}</b><i></i></div>`;
   }
-  function sigSheet() {
-    const u = me(), S = Object.assign({}, SG0, u.sg || {}); let txt = u.sig || '';
+  function sigSheet(tg) {
+    const u = tg || me(), S = Object.assign({}, SG0, u.sg || {}); let txt = u.sig || '';
     const opt = (k, L, fmt) => `<div class="q4-fxo" data-sk="${k}">${L.map(o => `<button type="button" data-v="${o[0]}" class="${S[k] === o[0] ? 'on' : ''}" ${fmt ? `style="${fmt(o)}"` : ''}>${fmt ? '' : o[1]}</button>`).join('')}</div>`;
-    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div><h3>✒ توقيعي</h3><p class="q2-sub">يظهر في ملفك الشخصي لمن يحق له رؤيته. غيّره متى شئت.</p>
+    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div><h3>✒ ${tg ? 'توقيع ' + esc(u.name || '') : 'توقيعي'}</h3><p class="q2-sub">${tg ? 'يكتبه المسؤول ويظهر في ملف هذا المستخدم.' : 'يظهر في ملفك الشخصي.'}</p>
       <div class="q4-sgp" id="sgPrev"></div>
       <label class="pf-f"><span>النص</span><input id="sgTx" maxlength="90" value="${esc(txt)}" placeholder="مثال: أحبّ فأبقى · قمران يجمعنا"></label>
       <div class="q4-fxr"><div class="q4-fxh"><i>🔤</i><div><b>الخط</b></div></div>${opt('f', SGF)}</div>
@@ -138,7 +138,7 @@
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
     $('sgTx').oninput = e => { txt = e.target.value; paint(); }; $('sgSz').oninput = e => { S.s = +e.target.value; paint(); };
     d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S[b.parentElement.dataset.sk] = b.dataset.v; paint(); };
-    const save = async rm => { const r = await api('/api/profile', rm ? { sig: '', sg: null } : { sig: txt.trim(), sg: S }); if (r.ok && r.j) { try { people.setMe(r.j.me); } catch (e) { } shut('q2Sh'); say(rm ? 'تم حذف التوقيع' : 'تم حفظ التوقيع ✓'); } else $('sgErr').textContent = 'ما انحفظ، جرّب مرة ثانية'; };
+    const save = async rm => { const r = await api('/api/sig', { id: u.id, sig: rm ? '' : txt.trim(), sg: rm ? null : S }); if (r.ok) { if (tg && window.fprof) fprof.open(u.id); else try { await people.reload(); } catch (e) { } shut('q2Sh'); say(rm ? 'تم حذف التوقيع' : 'تم حفظ التوقيع ✓'); } else $('sgErr').textContent = 'ما انحفظ، جرّب مرة ثانية'; };
     $('sgGo').onclick = () => { if (!txt.trim()) return $('sgErr').textContent = 'اكتب نص التوقيع أولاً'; save(false); }; $('sgRm').onclick = () => save(true);
   }
   function asalSheet() {
@@ -388,6 +388,7 @@
       const c = d.querySelector('.fp-cover'); if (c && (fx.aura || fx.bg)) c.insertAdjacentHTML('beforeend', (fx.aura ? '<span class="q2-aura"></span>' : '') + '<span class="q2-spark"></span>');
     }
     if (FND.me) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-fxb'; b.textContent = '✨ إضافات المؤسس'; b.onclick = () => fxSheet(P.id, P.name, P.fx); acts.appendChild(b); } }
+    if (isAdm() && !isMe) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = '✒ كتابة توقيع'; b.onclick = () => sigSheet({ id: P.id, name: P.name, sig: P.sig, sg: P.sg }); acts.appendChild(b); } }
     if (!isMe) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-repb'; b.dataset.q2rep = 'user:' + P.id; b.textContent = '🚩 إبلاغ'; acts.appendChild(b); } }
   }
 
