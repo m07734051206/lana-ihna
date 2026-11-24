@@ -2276,18 +2276,19 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
     love: ['💗 مشاعر', [['hug', '🤗 حضن'], ['kiss', '😘 بوسة'], ['baba', '💬 راسلي بابا']]]
   };
   function kcPlace(el, list, back) {
-    const b = document.getElementById('kCmdBtn'), r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const n = list.length, R = Math.min(150, Math.max(118, innerWidth * .36)), sp = Math.min(150, (n - 1) * 34), box = el.querySelector('.kc-arc');
+    const b = document.getElementById('kCmdBtn'), r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, top = b.classList.contains('kc-top');
+    const n = list.length, box = el.querySelector('.kc-arc');
     box.innerHTML = list.map((c, i) => {
-      const t = ((n === 1 ? 0 : -sp / 2 + i * sp / (n - 1))) * Math.PI / 180;
-      let x = cx - R * Math.cos(t), y = cy + R * Math.sin(t); y = Math.max(80, Math.min(innerHeight - 90, y)); x = Math.max(34, x);
+      let x, y;
+      if (top) { const R = Math.min(134, Math.max(108, innerWidth * .34)), sp = Math.min(.9, (n - 1) * .15), a = (.5 - sp / 2 + (n === 1 ? sp / 2 : i / (n - 1) * sp)) * Math.PI; x = cx - Math.cos(a) * R; y = cy + Math.sin(a) * R + 4; x = Math.max(34, Math.min(innerWidth - 46, x)); }
+      else { const R = Math.min(150, Math.max(118, innerWidth * .36)), sp = Math.min(150, (n - 1) * 34), t = ((n === 1 ? 0 : -sp / 2 + i * sp / (n - 1))) * Math.PI / 180; x = cx - R * Math.cos(t); y = cy + R * Math.sin(t); y = Math.max(80, Math.min(innerHeight - 90, y)); x = Math.max(34, x); }
       const k = c[1].indexOf(' ');
-      return `<button type="button" class="kc-o${c[2] ? ' sub' : ''}" data-c="${c[0]}" style="left:${x - 28}px;top:${y - 28}px;--dx:${cx - x}px;--dy:${cy - y}px;--d:${i * 45}ms"><i>${c[1].slice(0, k)}</i><span>${eh(c[1].slice(k + 1))}</span></button>`;
+      return `<button type="button" class="kc-o${c[2] ? ' sub' : ''}" data-c="${c[0]}" style="left:${x - 22}px;top:${y - 22}px;--dx:${cx - x}px;--dy:${cy - y}px;--d:${i * 40}ms"><i>${c[1].slice(0, k)}</i><span>${eh(c[1].slice(k + 1))}</span></button>`;
     }).join('');
     requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on')));
   }
   function openCmd() {
-    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'arc';
+    closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'arc' + (document.getElementById('kCmdBtn').classList.contains('kc-top') ? ' top' : '');
     el.innerHTML = '<div class="kc-arc"></div>';
     document.body.appendChild(el); document.body.classList.add('kc-open'); cmdIcon(1);
     requestAnimationFrame(() => el.classList.add('on')); kcMain2(el);
@@ -2353,6 +2354,9 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
   (function mountCmdBtn() {
     const b = document.createElement('button'); b.type = 'button'; b.id = 'kCmdBtn'; b.setAttribute('aria-label', 'حديث مع ' + KD.name); cmdIcon(0);
     b.addEventListener('click', () => { if (cmdEl) closeCmd(); else openCmd(); }); document.body.appendChild(b);
+    /* يلتصق بجانب اسم «قمران» في الشريط العلوي، وإلا يطفو على الحافة */
+    const place = () => { try { const br = document.querySelector('.topbar .brand'), r = br && br.getBoundingClientRect(), ok = r && r.width > 20 && r.height > 8 && r.top >= -2 && r.top < 90 && br.offsetParent !== null; if (ok && !document.body.classList.contains('asal-fs')) { const cx = r.left - 24, cy = r.top + r.height / 2; b.classList.add('kc-top'); b.style.left = Math.max(8, cx - 16) + 'px'; b.style.top = (cy - 16) + 'px'; b.style.right = 'auto'; } else if (b.classList.contains('kc-top')) { b.classList.remove('kc-top'); b.style.left = b.style.top = b.style.right = ''; } } catch (e) { } };
+    place(); setInterval(place, 700); addEventListener('resize', place);
   })();
   requestAnimationFrame(frame);
   loadReal();

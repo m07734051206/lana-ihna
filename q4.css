@@ -162,3 +162,16 @@ body.kc-open #kCmdBtn{transform:scale(1.08)!important;background:radial-gradient
 .fd-c{content-visibility:auto;contain-intrinsic-size:auto 340px}
 html.q4-bg *,html.q4-bg *::before,html.q4-bg *::after{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){.q4-fly,.q4-rg{display:none}}
+/* زر عسل — مصغّر بجانب الاسم */
+#kCmdBtn{width:36px!important;height:36px!important;border-width:1.5px!important;box-shadow:0 0 0 3px rgba(255,200,40,.25),0 5px 12px rgba(245,163,0,.5),inset 0 -3px 6px rgba(160,90,0,.3)!important;animation:none!important}
+#kCmdBtn svg{width:19px;height:19px}
+#kCmdBtn.kc-top{width:32px!important;height:32px!important;z-index:96}
+#kCmdBtn.kc-top svg{width:17px;height:17px}
+#kCmdBtn.kc-top:not(:active){animation:kyl2 3.2s ease-in-out infinite!important}
+@keyframes kyl2{0%,100%{box-shadow:0 0 0 3px rgba(255,200,40,.25),0 5px 12px rgba(245,163,0,.5)}50%{box-shadow:0 0 0 6px rgba(255,200,40,.1),0 6px 16px rgba(245,163,0,.7)}}
+body.kc-open #kCmdBtn.kc-top{transform:scale(1.15)!important}
+#kCmd .kc-o{width:44px!important;height:44px!important}
+#kCmd .kc-o i{font-size:21px}
+#kCmd.top .kc-o span{top:calc(100% + 3px);right:50%;transform:translateX(50%);font-size:11px;background:rgba(40,22,0,.85)!important}
+#kCmd.arc.top{background:rgba(10,4,24,.62)}
+#kCmdBtn::after{width:8px!important;height:8px!important;border-width:1.5px!important}
