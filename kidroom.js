@@ -2355,8 +2355,12 @@ const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"
     const b = document.createElement('button'); b.type = 'button'; b.id = 'kCmdBtn'; b.setAttribute('aria-label', 'حديث مع ' + KD.name); cmdIcon(0);
     b.addEventListener('click', () => { if (cmdEl) closeCmd(); else openCmd(); }); document.body.appendChild(b);
     /* يلتصق بجانب اسم «قمران» في الشريط العلوي، وإلا يطفو على الحافة */
-    const place = () => { try { const br = document.querySelector('.topbar .brand'), r = br && br.getBoundingClientRect(), ok = r && r.width > 20 && r.height > 8 && r.top >= -2 && r.top < 90 && br.offsetParent !== null; if (ok && !document.body.classList.contains('asal-fs')) { const cx = r.left - 24, cy = r.top + r.height / 2; b.classList.add('kc-top'); b.style.left = Math.max(8, cx - 16) + 'px'; b.style.top = (cy - 16) + 'px'; b.style.right = 'auto'; } else if (b.classList.contains('kc-top')) { b.classList.remove('kc-top'); b.style.left = b.style.top = b.style.right = ''; } } catch (e) { } };
-    place(); setInterval(place, 700); addEventListener('resize', place);
+    let HOME = null; addEventListener('resize', () => { HOME = null; });
+    const place = () => { try { const br = document.querySelector('.topbar .brand'), r = br && br.getBoundingClientRect(), vis = r && r.width > 20 && r.height > 8 && br.offsetParent !== null && !document.body.classList.contains('asal-fs');
+      if (vis && !HOME && r.top >= 0 && r.top < 90) HOME = { x: Math.max(8, r.left - 40), y: r.top + r.height / 2 - 16 };
+      if (vis && HOME) { b.classList.add('kc-top'); b.style.left = HOME.x + 'px'; b.style.top = HOME.y + 'px'; b.style.right = 'auto'; }
+      else if (b.classList.contains('kc-top')) { b.classList.remove('kc-top'); b.style.left = b.style.top = b.style.right = ''; } } catch (e) { } };
+    place(); setTimeout(place, 400); setInterval(place, 900); addEventListener('resize', place);
   })();
   requestAnimationFrame(frame);
   loadReal();

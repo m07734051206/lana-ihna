@@ -175,3 +175,8 @@ body.kc-open #kCmdBtn.kc-top{transform:scale(1.15)!important}
 #kCmd.top .kc-o span{top:calc(100% + 3px);right:50%;transform:translateX(50%);font-size:11px;background:rgba(40,22,0,.85)!important}
 #kCmd.arc.top{background:rgba(10,4,24,.62)}
 #kCmdBtn::after{width:8px!important;height:8px!important;border-width:1.5px!important}
+/* حرف الأفاتار بلا صورة في القوائم: توسيط */
+.q3-ow .pav.ini,.q3-fw .pav.ini,.fr-avw .pav.ini,.fr-av.ini{display:grid!important;place-items:center;text-align:center;font-size:20px;line-height:1;padding:0!important}
+/* زر عسل: أنعم وأقل توهجاً */
+#kCmdBtn{box-shadow:0 0 0 2px rgba(255,214,90,.22),0 4px 10px rgba(0,0,0,.4),inset 0 -3px 6px rgba(160,90,0,.3)!important}
+@keyframes kyl2{0%,100%{box-shadow:0 0 0 2px rgba(255,214,90,.22),0 4px 10px rgba(0,0,0,.4)}50%{box-shadow:0 0 0 4px rgba(255,214,90,.1),0 4px 12px rgba(0,0,0,.45)}}
