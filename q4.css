@@ -264,3 +264,53 @@ body.kc-open #kCmdBtn.kc-top{transform:scale(1.15)!important}
 #kCmdBtn small{font-size:5.4px;line-height:1;font-weight:800;white-space:nowrap;max-width:40px;overflow:hidden;text-overflow:clip;color:#4a2a00;letter-spacing:0}
 #kCmdBtn::after{display:none!important}
 body.kc-open #kCmdBtn.kc-in{transform:scale(1.06)!important}
+
+/* ===== تحديث 38: أداء وسلاسة عامة ===== */
+button,a,[data-q2],.fr-row,.fd-c,.tile,[data-go],[data-chat]{touch-action:manipulation}
+body.fx .view.on{animation-duration:.24s}
+body.fx .view.on>.page-head,body.fx .view.on .stack>*,body.fx .view.on .more-grid>*,body.fx .view.on>.mg-hero,body.fx .view.on>.more-sec{animation-duration:.32s}
+body.fx .view.on .stack>*:nth-child(n+1),body.fx .view.on .more-grid>*:nth-child(n+1){animation-delay:.02s}
+.fr-row:active,.fd-c:active{transform:scale(.985);transition:transform .12s}
+.fr-row,.fd-c{transition:transform .18s,background .2s}
+img{image-rendering:auto}
+.fd-c img,.fr-avw img{content-visibility:auto}
+/* الوضع السلس */
+html.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.lite .q4-fly,html.lite .q4-cov i,html.lite .q4-rg,html.lite .q2-spark{display:none!important}
+html.lite #fpView.q2fx::before,html.lite .q2-aura,html.lite .q2fx[data-frame=gold] .fp-av::before,html.lite .q2fx[data-frame=rainbow] .fp-av::before{animation:none!important}
+html.lite .fp-sig.sg b,html.lite .q2n-shine,html.lite .q2n-flow,html.lite .q2n-holo{animation:none!important}
+html.lite *{scroll-behavior:auto!important}
+html.lite .fp-sig.sg-b-glass,html.lite .q2fx[data-pcard=glass] .fp-bio,html.lite .q2fx[data-pcard=glass] .fp-sig{background:rgba(44,28,66,.92)!important}
+/* ===== توقيع: إضافات 38 ===== */
+.fp-sig.sg-c-sunset{--sgc1:#ffe0a8;--sgc2:#ff5f8f}.fp-sig.sg-c-ocean{--sgc1:#bff0ff;--sgc2:#6b6bff}.fp-sig.sg-c-flame{--sgc1:#fff0a0;--sgc2:#ff4d2e}.fp-sig.sg-c-candy{--sgc1:#ffc9e6;--sgc2:#b48cff}
+.sg{--sgm:1}.sg-v-slow{--sgm:1.8}.sg-v-fast{--sgm:.55}
+.sg-e-shine b,.sg-e-rainbow b{animation-duration:calc(4s*var(--sgm))!important}
+.sg-e-wave b{animation-duration:calc(3s*var(--sgm))}.sg-e-float b{animation-duration:calc(3.6s*var(--sgm))!important}.sg-e-neon b{animation-duration:calc(2.4s*var(--sgm))}.sg-e-type b{animation-duration:calc(5s*var(--sgm))!important}
+.sg-f-bold b{font-family:Cairo,sans-serif;font-weight:900}.sg-f-serif b{font-family:'Amiri',serif;font-weight:700;font-style:italic}
+.sg-e-pulse b{display:inline-block;animation:sgPu calc(2.2s*var(--sgm)) ease-in-out infinite}@keyframes sgPu{50%{transform:scale(1.08)}}
+.sg-e-glitch b{position:relative;display:inline-block;animation:sgGl calc(3.2s*var(--sgm)) steps(1) infinite}
+@keyframes sgGl{0%,92%,100%{transform:none;text-shadow:none}93%{transform:translate(-2px,1px);text-shadow:2px 0 #ff2d6f,-2px 0 #2de2ff}96%{transform:translate(2px,-1px);text-shadow:-2px 0 #ff2d6f,2px 0 #2de2ff}}
+.sg-e-sparkle .sg-r::before,.sg-e-sparkle .sg-r::after{content:"✦";color:var(--sgc2);font-size:12px;position:absolute;animation:sgTw calc(1.8s*var(--sgm)) ease-in-out infinite}
+.sg-e-sparkle .sg-r{position:relative}.sg-e-sparkle .sg-r::before{top:-10px;right:12%}.sg-e-sparkle .sg-r::after{bottom:-10px;left:14%;animation-delay:.9s}
+@keyframes sgTw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.3)}}
+.sg-r-dashed{border-style:dashed!important}.sg-r-double{border-style:double!important;border-width:4px!important}.sg-r-none{border-color:transparent!important}
+.sg-r-glow{box-shadow:0 0 14px color-mix(in srgb,var(--sgc2) 70%,transparent),inset 0 0 12px color-mix(in srgb,var(--sgc2) 25%,transparent)!important}
+.sg-r-rainbow{border:2px solid transparent!important;background:linear-gradient(#1a0d2b,#1a0d2b) padding-box,linear-gradient(90deg,#ff5f8f,#ffc857,#5df0a0,#5fd0ff,#b48cff,#ff5f8f) border-box!important;background-size:100% 100%,250% 100%!important;animation:q4Sh calc(5s*var(--sgm)) linear infinite}
+.sg-h-soft b{filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}.sg-h-long b{filter:drop-shadow(2px 2px 0 rgba(0,0,0,.5)) drop-shadow(4px 4px 0 rgba(0,0,0,.28))}.sg-h-emboss b{filter:drop-shadow(1px 1px 0 rgba(255,255,255,.55)) drop-shadow(-1px -1px 0 rgba(0,0,0,.6))}
+/* ===== إضافات مؤسس: 38 ===== */
+.q2fx[data-pstat=glass] .fp-stats{background:rgba(255,255,255,.07);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.2);border-radius:20px}
+.q2fx[data-pstat=gold] .fp-stats{background:linear-gradient(135deg,rgba(255,214,120,.2),rgba(120,70,0,.15));border:1px solid rgba(255,214,120,.55);border-radius:20px;box-shadow:0 0 20px rgba(255,200,90,.22)}
+.q2fx[data-pstat=neon] .fp-stats{border:1.5px solid #0ff;border-radius:20px;box-shadow:0 0 12px rgba(0,255,255,.5),inset 0 0 12px rgba(0,255,255,.18)}
+.q2fx[data-pstat=neon] .fp-stats b{text-shadow:0 0 8px #0ff;color:#dfffff}
+.q2fx[data-pbtn=gradient] .fp-acts .btn:not(.ghost){background:linear-gradient(135deg,var(--a2,#ffd23f),var(--b,#ff5f8f))!important;box-shadow:0 8px 22px -8px rgba(255,95,143,.7)}
+.q2fx[data-pbtn=outline] .fp-acts .btn{background:transparent!important;border:1.5px solid rgba(255,214,120,.85)!important;color:#ffe29a!important}
+.q2fx[data-pbtn=glow] .fp-acts .btn:not(.ghost){box-shadow:0 0 18px rgba(255,200,90,.7)!important;animation:q4Pl2 2.6s ease-in-out infinite}
+@keyframes q4Pl2{50%{opacity:.82}}
+.q2fx[data-beam] .fp-av{--bm:255,214,120}.q2fx[data-beam=rose] .fp-av{--bm:255,120,180}.q2fx[data-beam=aqua] .fp-av{--bm:90,210,255}
+.q2fx[data-beam] .fp-body::before{content:"";position:absolute;left:50%;top:-150px;width:260px;height:260px;margin-left:-130px;background:conic-gradient(from 160deg at 50% 50%,transparent 0 12%,rgba(255,255,255,0) 12% 18%,rgba(var(--bm,255,214,120),.38) 25% 30%,transparent 38%);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);mask:radial-gradient(circle,#000 20%,transparent 70%);pointer-events:none;z-index:-1;animation:q4Spin 14s linear infinite;will-change:transform}
+.q2fx[data-beam=rose] .fp-body::before{--bm:255,120,180}.q2fx[data-beam=aqua] .fp-body::before{--bm:90,210,255}
+.q2fx[data-nfont=ruqaa] .fp-body h2{font-family:'Aref Ruqaa','Amiri',serif!important;font-size:32px!important}
+.q2fx[data-nfont=kufi] .fp-body h2{font-family:'Reem Kufi',Cairo,sans-serif!important;font-weight:800}
+.q2fx[data-nfont=thuluth] .fp-body h2{font-family:'Aref Ruqaa','Lateef',serif!important;font-style:italic;font-weight:700;font-size:32px!important}
+.q2fx[data-nfont=hand] .fp-body h2{font-family:Cairo,sans-serif!important;font-weight:300;letter-spacing:1.5px}
+html.lite .q2fx[data-beam] .fp-body::before,html.lite .q2fx[data-pbtn=glow] .fp-acts .btn{animation:none!important}

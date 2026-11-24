@@ -36,6 +36,7 @@
     if (a === 'account') return accountSheet();
     if (a === 'asalset') return asalSheet();
     if (a === 'ntfset') return notifSheet();
+    if (a === 'perf') return perfSheet();
     go(a);
   }
   document.addEventListener('click', e => {
@@ -115,27 +116,30 @@
   }
 
   /* ---------- التوقيع (يكتبه المسؤول للمستخدم) ---------- */
-  const SGF = [['ruqaa', 'رقعة', 'خط الرقعة المائل الأنيق'], ['naskh', 'نسخ', 'خط النسخ الواضح الهادئ'], ['kufi', 'كوفي', 'خط كوفي عصري بحروف قوية'], ['thuluth', 'ثلث', 'خط الثلث المائل الفخم'], ['hand', 'يد', 'خط خفيف يشبه الكتابة باليد']];
-  const SGC = [['gold', '#ffc857', 'ذهبي'], ['rose', '#ff7ab8', 'وردي'], ['aqua', '#5fd0ff', 'سماوي'], ['violet', '#b48cff', 'بنفسجي'], ['mint', '#5df0a0', 'نعناعي'], ['white', '#ffffff', 'أبيض لؤلؤي']];
-  const SGE = [['none', '— عادي', 'نص ثابت بلا حركة'], ['glow', '✨ توهج', 'هالة ناعمة حول الحروف بلون التوقيع'], ['shine', '💫 لمعان', 'لمعة تمرّ على النص باستمرار'], ['wave', '🌊 موج', 'يهتز النص صعوداً ونزولاً بخفة'], ['neon', '💡 نيون', 'يتوهج النص كلافتة نيون مضيئة تنبض'], ['rainbow', '🌈 قوس قزح', 'ألوان متدرجة تتحرك عبر الحروف'], ['type', '⌨️ كتابة', 'يظهر النص حرفاً حرفاً كأنه يُكتب الآن'], ['float', '🎈 طفو', 'يطفو النص بنعومة مع ظل متحرك']];
+  const SGF = [['ruqaa', 'رقعة', 'خط الرقعة المائل الأنيق'], ['naskh', 'نسخ', 'خط النسخ الواضح الهادئ'], ['kufi', 'كوفي', 'خط كوفي عصري بحروف قوية'], ['thuluth', 'ثلث', 'خط الثلث المائل الفخم'], ['hand', 'يد', 'خط خفيف يشبه الكتابة باليد'], ['bold', 'عريض', 'خط عريض قوي الحضور'], ['serif', 'فخم', 'خط أميري مائل بحضور كلاسيكي']];
+  const SGC = [['gold', '#ffc857', 'ذهبي'], ['rose', '#ff7ab8', 'وردي'], ['aqua', '#5fd0ff', 'سماوي'], ['violet', '#b48cff', 'بنفسجي'], ['mint', '#5df0a0', 'نعناعي'], ['white', '#ffffff', 'أبيض لؤلؤي'], ['sunset', 'linear-gradient(135deg,#ffb347,#ff5f8f)', 'تدرج غروب'], ['ocean', 'linear-gradient(135deg,#5fd0ff,#6b6bff)', 'تدرج محيط'], ['flame', 'linear-gradient(135deg,#ffd84d,#ff4d2e)', 'تدرج لهب'], ['candy', 'linear-gradient(135deg,#ff8fc4,#b48cff)', 'تدرج حلوى']];
+  const SGE = [['none', '— عادي', 'نص ثابت بلا حركة'], ['glow', '✨ توهج', 'هالة ناعمة حول الحروف بلون التوقيع'], ['shine', '💫 لمعان', 'لمعة تمرّ على النص باستمرار'], ['wave', '🌊 موج', 'يهتز النص صعوداً ونزولاً بخفة'], ['neon', '💡 نيون', 'يتوهج النص كلافتة نيون مضيئة تنبض'], ['rainbow', '🌈 قوس قزح', 'ألوان متدرجة تتحرك عبر الحروف'], ['type', '⌨️ كتابة', 'يظهر النص حرفاً حرفاً كأنه يُكتب الآن'], ['float', '🎈 طفو', 'يطفو النص بنعومة مع ظل متحرك'], ['sparkle', '🌟 تلألؤ', 'نجوم صغيرة تتلألأ حول النص'], ['glitch', '📺 تشويش', 'اهتزاز رقمي عصري بين حين وآخر'], ['pulse', '💓 نبض', 'يكبر النص ويصغر بنبض هادئ']];
   const SGD = [['line', '— خط', 'خط رفيع متدرج تحت النص'], ['dots', '··· نقاط', 'صف نقاط مزخرفة'], ['wave', '〰 موجة', 'خط متموّج'], ['stars', '✦ نجوم', 'نجوم صغيرة تفصل النص'], ['none', 'بدون', 'بلا فاصل']];
   const SGO = [['none', 'بدون', 'بلا زخرفة جانبية'], ['stars', '✨', 'نجمتان على جانبي التوقيع'], ['moon', '🌙', 'هلال على الجانبين'], ['rose', '🌹', 'وردة على الجانبين'], ['butterfly', '🦋', 'فراشة على الجانبين'], ['crown', '👑', 'تاج على الجانبين'], ['heart', '💗', 'قلب على الجانبين']];
   const SGB = [['soft', 'هادئة', 'بطاقة شفافة بحدود رقيقة بلون التوقيع'], ['glass', 'زجاج', 'بطاقة زجاجية ضبابية فخمة'], ['solid', 'ممتلئة', 'خلفية بلون التوقيع بتدرج غني'], ['ticket', 'تذكرة', 'بطاقة بحواف مثقوبة كتذكرة'], ['none', 'بدون', 'نص بلا بطاقة']];
-  const SG0 = { f: 'ruqaa', c: 'gold', e: 'shine', a: 'c', d: 'line', s: 24, o: 'none', b: 'soft', q: 0 };
+  const SGR = [['solid', 'عادية', 'حدود رقيقة بلون التوقيع'], ['dashed', 'منقطة', 'حدود منقطة أنيقة'], ['double', 'مزدوجة', 'إطار مزدوج كشهادة'], ['rainbow', 'قوس قزح', 'حدود بألوان متحركة'], ['glow', 'متوهجة', 'حدود مضيئة بهالة'], ['none', 'بدون', 'بلا حدود']];
+  const SGV = [['slow', '🐢 بطيئة', 'حركة هادئة'], ['mid', '🚶 متوسطة', 'السرعة الافتراضية'], ['fast', '⚡ سريعة', 'حركة نشطة']];
+  const SGH = [['none', 'بدون', 'نص بلا ظل'], ['soft', 'ناعم', 'ظل ناعم خلف الحروف'], ['long', 'طويل', 'ظل ممتد بعمق'], ['emboss', 'بارز', 'حروف بارزة كالنقش']];
+  const SG0 = { f: 'ruqaa', c: 'gold', e: 'shine', a: 'c', d: 'line', s: 24, o: 'none', b: 'soft', q: 0, r: 'solid', v: 'mid', h: 'none' };
   const ORN = { stars: '✨', moon: '🌙', rose: '🌹', butterfly: '🦋', crown: '👑', heart: '💗' };
   function sigHtml(P) {
     const t = (P && P.sig || '').trim(); if (!t) return ''; const g = Object.assign({}, SG0, P.sg || {}), o = ORN[g.o] ? `<u>${ORN[g.o]}</u>` : '';
-    return `<div class="fp-sig sg sg-f-${g.f} sg-c-${g.c} sg-e-${g.e} sg-a-${g.a} sg-d-${g.d} sg-b-${g.b}" dir="auto" style="--sgs:${+g.s || 24}px"><div class="sg-r">${o}<b>${g.q ? '❝ ' : ''}${esc(t)}${g.q ? ' ❞' : ''}</b>${o}</div><i></i></div>`;
+    return `<div class="fp-sig sg sg-f-${g.f} sg-c-${g.c} sg-e-${g.e} sg-a-${g.a} sg-d-${g.d} sg-b-${g.b} sg-r-${g.r} sg-v-${g.v} sg-h-${g.h}" dir="auto" style="--sgs:${+g.s || 24}px"><div class="sg-r">${o}<b data-t="${esc(t)}">${g.q ? '❝ ' : ''}${esc(t)}${g.q ? ' ❞' : ''}</b>${o}</div><i></i></div>`;
   }
   function sigSheet(tg) {
     const u = tg || me(), S = Object.assign({}, SG0, u.sg || {}); let txt = u.sig || '';
     const opt = (k, L, sw) => `<div class="q4-fxo" data-sk="${k}">${L.map(o => `<button type="button" data-v="${o[0]}" title="${o[2] || ''}" class="${S[k] === o[0] ? 'on' : ''}" ${sw ? `style="background:${o[1]};width:38px;min-width:38px;height:38px;padding:0;border-radius:50%"` : ''}>${sw ? '' : o[1]}</button>`).join('')}</div>`;
     const row = (ic, t, k, L, sw) => `<div class="q4-fxr"><div class="q4-fxh"><i>${ic}</i><div><b>${t}</b></div></div>${opt(k, L, sw)}</div>`;
-    const ALL = { f: SGF, c: SGC, e: SGE, d: SGD, o: SGO, b: SGB };
+    const ALL = { f: SGF, c: SGC, e: SGE, d: SGD, o: SGO, b: SGB, r: SGR, v: SGV, h: SGH };
     const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div><h3>✒ ${tg ? 'توقيع ' + esc(u.name || '') : 'توقيعي'}</h3><p class="q2-sub">${tg ? 'يكتبه المسؤول ويظهر في ملف هذا المستخدم' : 'يظهر في ملفك الشخصي'} — جرّب كل خيار وسترى النتيجة فوراً قبل الحفظ.</p>
       <div class="q4-pvs"><div class="q4-sgp" id="sgPrev"></div><div class="q4-dsc" id="sgDsc"><b>التوقيع</b><span>اكتب النص ثم اختر الخط والتأثير</span></div></div>
       <label class="pf-f"><span>النص</span><input id="sgTx" maxlength="90" value="${esc(txt)}" placeholder="مثال: أحبّ فأبقى · قمران يجمعنا"></label>
-      ${row('🔤', 'الخط', 'f', SGF)}${row('🎨', 'اللون', 'c', SGC, 1)}${row('✨', 'التأثير المتحرك', 'e', SGE)}${row('🖼', 'شكل البطاقة', 'b', SGB)}${row('🌹', 'زخرفة الجانبين', 'o', SGO)}${row('➖', 'الفاصل', 'd', SGD)}
+      ${row('🔤', 'الخط', 'f', SGF)}${row('🎨', 'اللون', 'c', SGC, 1)}${row('✨', 'التأثير المتحرك', 'e', SGE)}${row('🖼', 'شكل البطاقة', 'b', SGB)}${row('🌹', 'زخرفة الجانبين', 'o', SGO)}${row('➖', 'الفاصل', 'd', SGD)}${row('🔲', 'حدود البطاقة', 'r', SGR)}${row('🌑', 'ظل الحروف', 'h', SGH)}${row('⏱', 'سرعة الحركة', 'v', SGV)}
       <div class="q4-fxr"><div class="q4-fxh"><i>↔️</i><div><b>المحاذاة والاقتباس</b></div></div><div class="q4-fxo" data-sk="a">${[['c', 'وسط'], ['r', 'يمين']].map(o => `<button type="button" data-v="${o[0]}" class="${S.a === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}<button type="button" id="sgQ" class="${S.q ? 'on' : ''}">❝ علامتا اقتباس</button></div></div>
       <div class="q4-fxr"><div class="q4-fxh"><i>🔠</i><div><b>الحجم</b></div></div><input type="range" id="sgSz" min="16" max="34" value="${S.s}" style="width:100%"></div>
       <div class="q4-fxbar"><button type="button" class="btn ghost" id="sgRm">حذف التوقيع</button><button type="button" class="btn" id="sgGo">حفظ</button></div><div class="lg-err" id="sgErr"></div></div>`);
@@ -163,6 +167,19 @@
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh'); people.bindNotifSheet(d);
   }
 
+  /* ---------- الأداء ---------- */
+  const PERFK = 'qm_perf';
+  const perfMode = () => { try { return localStorage.getItem(PERFK) || 'auto'; } catch (e) { return 'auto'; } };
+  const isLow = () => { const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; return m <= 4 || c <= 4; };
+  const applyPerf = () => { const m = perfMode(); document.documentElement.classList.toggle('lite', m === 'lite' || (m === 'auto' && isLow())); };
+  applyPerf();
+  function perfSheet() {
+    const cur = perfMode(), O = [['auto', '🤖 تلقائي', 'يختار حسب قوة جهازك (الأجهزة الضعيفة تأخذ الوضع السلس)'], ['lite', '⚡ سلس', 'يوقف الضبابية والجزيئات والحركات الثقيلة — أسرع وأخف على البطارية'], ['full', '✨ كامل', 'كل الحركات والتأثيرات بأعلى جمال']];
+    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet"><div class="q2-grab"></div><h3>⚡ الأداء</h3><p class="q2-sub">إن شعرت ببطء أو تقطيع اختر «سلس».</p><div class="q4-fxo" id="pfO" style="display:grid;gap:8px">${O.map(o => `<button type="button" data-v="${o[0]}" class="${cur === o[0] ? 'on' : ''}" style="text-align:right;border-radius:18px;padding:12px 14px"><b>${o[1]}</b><br><small style="opacity:.75">${o[2]}</small></button>`).join('')}</div></div>`);
+    d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
+    d.querySelector('#pfO').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; try { localStorage.setItem(PERFK, b.dataset.v); } catch (x) { } applyPerf(); d.querySelectorAll('#pfO button').forEach(x => x.classList.toggle('on', x === b)); say('تم تطبيق وضع الأداء'); };
+  }
+
   /* ---------- الإعدادات ---------- */
   function setupSettings() {
     const v = $('v-settings'); if (!v || v.dataset.q2) return; v.dataset.q2 = 1;
@@ -172,6 +189,7 @@
     h.insertAdjacentHTML('afterend', `<div class="q2-setl"><button type="button" data-q2="account"><span class="q2-si" style="--t:189,140,255">👤</span><span><b>الحساب</b><small>الصورة · الاسم · اسم المستخدم · كلمة السر</small></span><i>‹</i></button>
       <button type="button" data-q2="ntfset"><span class="q2-si" style="--t:255,220,120">🔔</span><span><b>الإشعارات</b><small>أصوات المكالمات · الرسائل · النظام</small></span><i>‹</i></button>
       <button type="button" data-q2="asalset"><span class="q2-si" style="--t:255,170,210">🧚</span><span><b>عسل</b><small>تفعيل/تعطيل ظهورها وأوامرها وطلباتها</small></span><i>‹</i></button>
+      <button type="button" data-q2="perf"><span class="q2-si" style="--t:120,230,160">⚡</span><span><b>الأداء</b><small>سلس · كامل · تلقائي</small></span><i>‹</i></button>
       <button type="button" data-q2="themes"><span class="q2-si" style="--t:255,143,184">🎨</span><span><b>الثيمات</b><small>ألوان وأجواء التطبيق</small></span><i>‹</i></button>
       <button type="button" data-q2="help"><span class="q2-si" style="--t:95,208,255">🆘</span><span><b>المساعدة</b><small>تواصل · شروط · خصوصية</small></span><i>‹</i></button></div>`);
   }
@@ -358,10 +376,14 @@
     title: [['', '⛔ بدون', ''], ['legend', '🏆 أسطورة قمران', 'لقب ذهبي تحت الاسم'], ['star', '⭐ نجم قمران', 'لقب أزرق لامع'], ['vip', '💎 VIP', 'لقب بنفسجي مميز'], ['prince', '🤴 أمير القمر', 'لقب أخضر ملكي'], ['queen', '👸 أميرة القمر', 'لقب وردي أنيق']],
     card: [['', '⛔ بدون', ''], ['glass', '🧊 زجاجي', 'بطاقات النبذة والتوقيع بزجاج ضبابي'], ['gold', '🥇 ذهبي', 'بطاقات بحواف وتوهج ذهبي'], ['holo', '🌈 هولوغرام', 'بطاقات بألوان هولوغرامية متحركة']],
     bg: [['', '⛔ بدون', ''], ['stars', '⭐ نجوم', 'نجوم صغيرة تتحرك ببطء خلف الملف'], ['aurora', '🌌 شفق', 'شفق قطبي متموّج'], ['hearts', '💗 قلوب', 'قلوب ناعمة تنساب'], ['snow', '❄️ ثلج', 'ثلج خفيف يتساقط']],
+    stat: [['', '⛔ بدون', ''], ['glass', '🧊 زجاجي', 'أرقام الملف داخل شريط زجاجي'], ['gold', '🥇 ذهبي', 'شريط أرقام بحواف ذهبية'], ['neon', '💡 نيون', 'أرقام متوهجة كلافتة نيون']],
+    btn: [['', '⛔ بدون', ''], ['gradient', '🌈 متدرّج', 'أزرار الملف بتدرج لوني ناعم'], ['outline', '▫️ حدود', 'أزرار بحدود مضيئة فقط'], ['glow', '✨ توهج', 'أزرار متوهجة تنبض بلطف']],
+    beam: [['', '⛔ بدون', ''], ['gold', '🟡 ذهبي', 'شعاع ضوء ذهبي خلف الصورة'], ['rose', '🌸 وردي', 'شعاع وردي حالم'], ['aqua', '🌊 سماوي', 'شعاع سماوي منعش']],
+    font: [['', '⛔ بدون', ''], ['ruqaa', '✒ رقعة', 'اسمك بخط الرقعة'], ['kufi', '🔷 كوفي', 'اسمك بخط كوفي عصري'], ['thuluth', '📜 ثلث', 'اسمك بخط الثلث الفخم'], ['hand', '🖋 يد', 'اسمك بخط خفيف كأنه مكتوب باليد']],
     entry: [['', '⛔ بدون', ''], ['zoom', '🔍 تكبير', 'يظهر الملف بتكبير ناعم عند فتحه'], ['rise', '⬆️ صعود', 'يصعد الملف من الأسفل بنعومة'], ['flip', '🔄 قلب', 'يظهر الملف بدوران ثلاثي الأبعاد']]
   };
-  const FXG = [['🎨 المظهر العام', ['theme', 'cov', 'bg', 'aura']], ['🖼 الصورة', ['frame', 'ring', 'shape']], ['🔤 الاسم والألقاب', ['name', 'badge', 'title']], ['🪟 البطاقات والحركات', ['card', 'fly', 'entry']]];
-  const FXN = { theme: ['🎨', 'ثيم الملف الكامل'], frame: ['🖼', 'إطار الصورة (من المؤسس فقط)'], ring: ['💍', 'حلقة متحركة'], shape: ['⬢', 'شكل الصورة'], aura: ['💡', 'إضاءة الغلاف'], cov: ['🌊', 'حركة الغلاف'], fly: ['🦋', 'جزيئات عائمة'], name: ['🔤', 'تأثير الاسم'], badge: ['🏅', 'شارة بجانب الاسم'], title: ['🎖', 'لقب تحت الاسم'], card: ['🪟', 'شكل البطاقات'], bg: ['🌌', 'خلفية متحركة'], entry: ['🎬', 'حركة الدخول'] };
+  const FXG = [['🎨 المظهر العام', ['theme', 'cov', 'bg', 'aura']], ['🖼 الصورة', ['frame', 'ring', 'shape', 'beam']], ['🔤 الاسم والألقاب', ['name', 'font', 'badge', 'title']], ['🪟 البطاقات والحركات', ['card', 'stat', 'btn', 'fly', 'entry']]];
+  const FXN = { theme: ['🎨', 'ثيم الملف الكامل'], frame: ['🖼', 'إطار الصورة (من المؤسس فقط)'], ring: ['💍', 'حلقة متحركة'], shape: ['⬢', 'شكل الصورة'], aura: ['💡', 'إضاءة الغلاف'], cov: ['🌊', 'حركة الغلاف'], fly: ['🦋', 'جزيئات عائمة'], name: ['🔤', 'تأثير الاسم'], badge: ['🏅', 'شارة بجانب الاسم'], title: ['🎖', 'لقب تحت الاسم'], card: ['🪟', 'شكل البطاقات'], bg: ['🌌', 'خلفية متحركة'], entry: ['🎬', 'حركة الدخول'], stat: ['📊', 'شريط الأرقام'], btn: ['🔘', 'شكل الأزرار'], beam: ['🔦', 'شعاع خلف الصورة'], font: ['🔡', 'خط الاسم'] };
   function fxSheet(id, name, cur) {
     const s = {}; Object.keys(FXO).forEach(k => s[k] = ''); Object.assign(s, cur || {}); delete s.on;
     const row = k => `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><div class="q4-fxo" data-fk="${k}">${FXO[k].map(o => `<button type="button" data-v="${o[0]}" class="${s[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div></div>`;
@@ -394,8 +416,9 @@
     if (fx.badge && h && !h.querySelector('.q4-badge')) h.insertAdjacentHTML('beforeend', ` <span class="q4-badge">${esc(fx.badge)}</span>`);
     const TT = { legend: '🏆 أسطورة قمران', star: '⭐ نجم قمران', vip: '💎 VIP', prince: '🤴 أمير القمر', queen: '👸 أميرة القمر' };
     if (fx.title && h && !d.querySelector('.q4-title')) h.insertAdjacentHTML('afterend', `<span class="q4-title q4t-${esc(fx.title)}">${TT[fx.title] || ''}</span>`);
-    if (fx.aura || fx.frame || fx.name || fx.bg || fx.theme || fx.ring || fx.fly || fx.card || fx.entry || fx.shape || fx.cov) {
+    if (fx.aura || fx.frame || fx.name || fx.bg || fx.theme || fx.ring || fx.fly || fx.card || fx.entry || fx.shape || fx.cov || fx.stat || fx.btn || fx.beam || fx.font) {
       d.classList.add('q2fx'); d.dataset.aura = fx.aura || ''; d.dataset.frame = fx.frame || 'none';
+      if (fx.stat) d.dataset.pstat = fx.stat; if (fx.btn) d.dataset.pbtn = fx.btn; if (fx.beam) d.dataset.beam = fx.beam; if (fx.font) d.dataset.nfont = fx.font;
       if (fx.entry) d.dataset.entry = fx.entry; if (fx.shape) d.dataset.shape = fx.shape;
       if (fx.cov) { const c1 = d.querySelector('.fp-cover'); if (c1 && !c1.querySelector('.q4-cov')) c1.insertAdjacentHTML('beforeend', `<span class="q4-cov q4c-${esc(fx.cov)}"><i></i><i></i></span>`); }
       if (fx.card) d.dataset.pcard = fx.card; if (fx.ring) { const a0 = d.querySelector('.fp-av'); if (a0) { a0.classList.add('q4-ring', 'q4r-' + fx.ring); if (!a0.querySelector('.q4-rg')) a0.insertAdjacentHTML('afterbegin', '<u class="q4-rg"></u>'); } }
