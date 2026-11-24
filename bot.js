@@ -90,15 +90,15 @@
 
   /* ===== «ما الجديد؟» ===== */
   (function () {
-    const VER = '1.0.30', K = 'qamran_seen';
-    const ITEMS = ['🫧 الفقاعة بتصميم جديد: ملصقات متحركة وقصص ومعرض صور وأيقونات مرسومة', '🚩 إبلاغ عن الرسائل والقصص · ضغطتان للتفاعل ❤️ · ضغطة مطوّلة للقائمة', '✨ إضافات المؤسس الجديدة: ثيمات وخلفيات وشارات (كلٌّ بتفعيل مستقل)', '👥 تحكّم بمن يرى قائمة أصدقائك', '🧚 تفعيل/تعطيل عسل وأوامرها من الإعدادات', '🎮 صفحة الألعاب بدل الأغاني']
+    const VER = '1.0.31', K = 'qamran_seen';
+    const ITEMS = ['🔧 إصلاح البحث وخانة «بماذا تفكر؟» في الرئيسية', '✒ توقيعك الخاص: خط ولون وتأثير وفاصل — من الحساب › توقيعي', '🟡 زر عسل بتصميم جديد مع تفعيل/إيقاف عسل من قائمته', '✨ إضافات مؤسس جديدة: حلقة متحركة، جزيئات عائمة، لقب، بطاقات، ثيمات', '🧹 تصحيح ترويسة المحادثة وشاشة الرفيق الذكي وتحسين الأداء'];
     const seen = () => { try { return localStorage.getItem(K); } catch (e) { return VER; } };
     function show() {
       if (seen() === VER || document.getElementById('wnBox') || !document.body.classList.contains('in')) return;
       const d = document.createElement('div'); d.id = 'wnBox';
       d.innerHTML = `<div class="wn-c"><div class="wn-h"><b>✨ ما الجديد في قمران</b><small>الإصدار ${VER}</small></div><ul>${ITEMS.map(i => `<li>${i}</li>`).join('')}</ul><button type="button" class="btn">تمام 👍</button></div>`;
       d.querySelector('button').onclick = () => { try { localStorage.setItem(K, VER); } catch (e) { } d.remove(); };
-      document.body.appendChild(d);
+      document.body.appendChild(d); setTimeout(() => { try { localStorage.setItem(K, VER); } catch (e) { } d.remove(); }, 9000);
     }
     let n = 0; const t = setInterval(() => { if (++n > 40 || seen() === VER) return clearInterval(t); if (document.body.classList.contains('in')) { clearInterval(t); setTimeout(show, 1500); } }, 1000);
   })();

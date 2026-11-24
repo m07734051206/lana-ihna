@@ -286,11 +286,13 @@
     const d = new Date(p), same = new Date().toDateString() === d.toDateString();
     return ['آخر ظهور ' + (same ? 'اليوم ' : '') + d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }), ''];
   }
+  const PHT = {};
   function paintStatus() {
     const [t, k] = statusText(), o = otherId();
     if (window.friends) { friends.paintChip(); } else { const n = $$('hhPtN'); if (n) { n.textContent = otherName(); $$('hhPtS').textContent = t; $$('hhPtS').className = k; $$('hhPtAv').innerHTML = avatar(o, 'hh-pav'); $$('hhPt').classList.toggle('online', k === 'on'); } }
     const w = $$('pcWho'); if (w) { w.querySelector('.pc-av').innerHTML = avatar(o, 'pc-pav') + `<i class="on-dot${k === 'on' || k === 'typ' ? ' show' : ''}"></i>`; w.querySelector('b').textContent = otherName(); const s = w.querySelector('small'); s.textContent = t; s.className = k; }
     const cs = $$('cnChMode'); if (cs) { /* لا شيء */ }
+    if (o && !prof(o).photo && !PHT[o]) { PHT[o] = 1; api('/api/profile/view?id=' + encodeURIComponent(o)).then(r => { if (r.ok && r.j && r.j.p && r.j.p.photo) { window.people.remember(r.j.p); syncPhotos(); paintStatus(); } }).catch(() => { }); }
   }
   function paintBadges() {
     const n = unread(), nb = document.querySelector('#nav [data-nav="chat"]');

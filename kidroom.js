@@ -2263,7 +2263,9 @@ const kid = (() => {
     return true;
   }
   let cmdEl = null;
-  function closeCmd() { const el = cmdEl; if (!el) return; cmdEl = null; document.body.classList.remove('kc-open'); const kb = document.getElementById('kCmdBtn'); if (kb) kb.textContent = '💬'; el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 280); }
+const CMDI = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 5c10.5 0 19 7.4 19 16.6S34.500 38 24 38c-2 0-3.900-.3-5.700-.8L9.500 42l2.200-8C8 31 5 26.700 5 21.600 5 12.400 13.500 5 24 5z" fill="#fff6d6" stroke="#8a5a00" stroke-width="2.200" stroke-linejoin="round"/><path d="M24 12.500l2.300 5 5.400.6-4 3.700 1.100 5.400-4.800-2.700-4.800 2.700 1.100-5.400-4-3.700 5.400-.6z" fill="#f5a300" stroke="#b36b00" stroke-width="1.200" stroke-linejoin="round"/></svg>', CMDX = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M14 14l20 20M34 14L14 34" stroke="#6b3d00" stroke-width="5" stroke-linecap="round"/></svg>';
+  const cmdIcon = o => { const kb = document.getElementById('kCmdBtn'); if (kb) kb.innerHTML = o ? CMDX : CMDI; };
+  function closeCmd() { const el = cmdEl; if (!el) return; cmdEl = null; document.body.classList.remove('kc-open'); cmdIcon(0); el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 280); }
   const CMDS = [['come', '🏃‍♀️ تعالي'], ['go', '🚶‍♀️ اذهبي'], ['sing', '🎤 غنّي'], ['song', '🎵 أغنية'], ['baba', '💬 راسلي بابا'], ['play', '🧸 العبي'], ['story', '📖 حكاية'], ['joke', '😂 نكتة'], ['dance', '💃 ارقصي'], ['hug', '🤗 حضن'], ['kiss', '😘 بوسة'], ['wr', '👗 الخزانة'], ['mute', '🔇 كتم'], ['unmute', '🔊 صوت']];
   const herePresent = () => K.vis && !hiddenNow() && K.x > -40 && K.x < innerWidth + 40;
   const herePage = () => MIS ? MIS.page : (sleepLocked() ? 'kidroom' : K.view || curView());
@@ -2287,20 +2289,21 @@ const kid = (() => {
   function openCmd() {
     closeCmd(); const el = cmdEl = document.createElement('div'); el.id = 'kCmd'; el.className = 'arc';
     el.innerHTML = '<div class="kc-arc"></div>';
-    document.body.appendChild(el); document.body.classList.add('kc-open'); document.getElementById('kCmdBtn').textContent = '✕';
+    document.body.appendChild(el); document.body.classList.add('kc-open'); cmdIcon(1);
     requestAnimationFrame(() => el.classList.add('on')); kcMain2(el);
     el.addEventListener('click', e => {
       const b = e.target.closest('[data-c]'); if (!b) { closeCmd(); return; } let c = b.dataset.c;
       if (c === 'back') { kcMain2(el); return; }
       if (c.startsWith('g:')) { const g = GRP[c.slice(2)]; const own = herePresent(); const L = g[1].filter(x => x[0] !== 'goher' || !own).slice(); L.unshift(['back', '↩ رجوع', 1]); el.querySelector('.kc-arc').classList.remove('on'); setTimeout(() => kcPlace(el, L), 120); return; }
       closeCmd();
+      if (c === 'asaloff' || c === 'asalon') { const on = c === 'asalon'; KD.on = on; saveK(); arrive(curView()); toast(on ? 'رجعت ' + KD.name + ' 🌼' : KD.name + ' استراحت — فعّلها من هنا متى شئت'); return; }
       if (c === 'write') { kcWrite(); return; }
       if (c === 'go') c = 'goRand'; runCmd(c);
     });
   }
   function kcMain2(el) {
     const muted = KD.voice === false || !KD.snd, box = el.querySelector('.kc-arc'); box.classList.remove('on');
-    const L = [['g:mv', GRP.mv[0]], ['g:fun', GRP.fun[0]], ['g:love', GRP.love[0]], ['write', '⌨️ كتابة'], ['wr', '👗 الخزانة'], [muted ? 'unmute' : 'mute', muted ? '🔊 صوت' : '🔇 كتم']];
+    const L = KD.on === false ? [['asalon', '✨ تفعيل ' + KD.name]] : [['g:mv', GRP.mv[0]], ['g:fun', GRP.fun[0]], ['g:love', GRP.love[0]], ['write', '⌨️ كتابة'], ['wr', '👗 الخزانة'], [muted ? 'unmute' : 'mute', muted ? '🔊 صوت' : '🔇 كتم'], ['asaloff', '⏻ إيقاف ' + KD.name]];
     setTimeout(() => kcPlace(el, L), 100);
   }
   function kcWrite() {
@@ -2348,7 +2351,7 @@ const kid = (() => {
     else if (c === 'kiss') { snd('kiss'); say('مووواح 😘', 2200); fx(['💋', '💗'], 6); await emote('kiss', 1600); idle(tk); }
   }
   (function mountCmdBtn() {
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'kCmdBtn'; b.setAttribute('aria-label', 'حديث مع ' + KD.name); b.textContent = '💬';
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'kCmdBtn'; b.setAttribute('aria-label', 'حديث مع ' + KD.name); cmdIcon(0);
     b.addEventListener('click', () => { if (cmdEl) closeCmd(); else openCmd(); }); document.body.appendChild(b);
   })();
   requestAnimationFrame(frame);

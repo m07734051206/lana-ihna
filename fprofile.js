@@ -14,7 +14,7 @@
   function menu(id) {
     const F = window.friends; if (!F) return; const f = F.list().find(x => x.id === id); const nm = f ? f.name : 'الصديق';
     const pt = F.partner && F.partner(), isPt = pt && pt.id === id;
-    const items = [['prof', '👤', 'عرض الملف الشخصي'], ['chat', '💬', 'مراسلة'], ['callperm', '📞', 'من يستطيع الاتصال بي'], ['posts', '📝', 'منشوراته']];
+    const items = [['prof', '👤', 'عرض الملف الشخصي'], ['chat', '💬', 'مراسلة'], ['callperm', '📞', 'من يستطيع الاتصال بي'], ['posts', '📝', 'منشوراته'], ['rep', '🚩', 'إبلاغ عن المحادثة']];
     if (f) { items.push(['space', '🗂', 'مشاركة مساحتي معه']); if (!nolegacy()) { if (isPt) items.push(['unlink', '💔', 'إنهاء الارتباط']); else if (!pt) items.push(['pr', '💞', 'دعوة للارتباط كشريك']); } items.push(['rm', '➖', 'إلغاء الصداقة', 'danger'], ['bl', '🚫', 'حظر', 'danger']); }
     const sh = F.sheet(`<h3>${esc(nm)}</h3><div class="fp-menu">${items.map(i => `<button type="button" class="${i[3] || ''}" data-do="${i[0]}"><span>${i[1]}</span>${i[2]}</button>`).join('')}</div><button type="button" class="btn ghost" data-do="x">إغلاق</button>`);
     sh.onclick = async e => {
@@ -22,6 +22,7 @@
       if (a === 'prof') return open(id);
       if (a === 'callperm') return window.callUI && callUI.permSheet();
       if (a === 'posts') return open(id, true);
+      if (a === 'rep') return window.q2 && q2.report('chat', id);
       if (a === 'chat') { close(); return F.openChat(id); }
       if (a === 'space') return window.spaces && spaces.shareSheet(id);
       if (a === 'pr') return F.partnerAct('invite', id);
@@ -51,7 +52,7 @@
     const chips = [P.gender ? (P.gender === 'f' ? '👩 أنثى' : '👨 ذكر') : '', P.age ? '🎂 ' + P.age + ' سنة' : '', P.city ? '📍 ' + P.city : ''].filter(Boolean);
     const acts = isMe ? '<button type="button" class="btn" data-fp="edit">✎ تعديل الملف</button>' : rel === 'ok' ? '<button type="button" class="btn" data-fp="chat">💬 مراسلة</button><button type="button" class="btn ghost" data-fp="call">📞 اتصال</button>' : rel === 'in' ? '<button type="button" class="btn" data-fp="accept">قبول الصداقة</button>' : rel === 'out' ? '<button type="button" class="btn ghost" data-fp="cancel">تم الإرسال · إلغاء</button>' : '<button type="button" class="btn" data-fp="add">➕ إضافة صديق</button>';
     const bar = o.overlay ? `<div class="fp-bar"><button type="button" class="fp-b" data-fp="x" aria-label="رجوع">✕</button>${rel === 'ok' ? '<button type="button" class="fp-b" data-fp="menu" aria-label="خيارات">⋮</button>' : '<span></span>'}</div>` : '';
-    const sig = P.sig ? `<div class="fp-sig" dir="auto"><small>✒ توقيع المسؤول</small><b>${esc(P.sig)}</b><i></i></div>` : '';
+    const sig = (() => { try { return window.q2 && q2.sigHtml ? q2.sigHtml(P) : ''; } catch (e) { return ''; } })();
     d.innerHTML = `<div class="fp-cover" style="background:${bg}">${bar}</div>
       <div class="fp-body"><div class="fp-av ${st && st.story ? 'has' : ''}" data-fp="story">${people.avatar(P.id, 'fp-pav')}</div>
       <h2>${esc(P.name)}</h2><small class="fp-un" dir="ltr">@${esc(P.login || '')}</small>

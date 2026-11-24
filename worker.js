@@ -304,7 +304,7 @@ async function getProfile(env, uid) {
   const r = await env.DB.prepare('SELECT v, u FROM kv WHERE k = ?').bind('usr_' + uid).first();
   let p = {}; try { p = r ? JSON.parse(r.v) : {}; } catch (e) {}
   const a = (await getAcc(env, uid)) || { id: uid, name: uid, login: uid };
-  return { id: uid, fv: ['all', 'friends', 'me'].includes(p.fv) ? p.fv : 'friends', login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, fx: p.fx || null, sig: p.sig || '', role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
+  return { id: uid, fv: ['all', 'friends', 'me'].includes(p.fv) ? p.fv : 'friends', login: a.login, name: p.name || a.name, photo: p.photo || '', gender: p.gender || '', age: ageOf(a.birth) || p.age || 0, birth: a.birth || '', bio: p.bio || '', status: p.status || '', cg: Number.isInteger(p.cg) ? p.cg : 0, theme: p.theme || '', wloc: p.wloc || null, done: !!p.done, fx: p.fx || null, sig: p.sig || '', sg: p.sg || null, role: a.role || 'user', created: a.created || 0, u: r ? r.u : 0 };
 }
 async function putProfile(env, uid, p) {
   await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, u = excluded.u')
@@ -623,7 +623,8 @@ export default {
         if ('birth' in b) { if (!validBirth(b.birth)) return json({ error: 'bad_birth' }, 400); const ac = await getAcc(env, uid); ac.birth = String(b.birth); await saveAcc(env, ac); }
         else if ('age' in b) { const a = Math.floor(Number(b.age)); n.age = a >= 10 && a <= 100 ? a : 0; }
         if ('fv' in b) n.fv = ['all', 'friends', 'me'].includes(b.fv) ? b.fv : 'friends';
-        if ('sig' in b && accOf(request) && accOf(request).role === 'admin') n.sig = str(b.sig, 90);
+        if ('sig' in b) n.sig = str(b.sig, 90);
+        if ('sg' in b) { const g = b.sg || {}, E = (v, L) => L.includes(v) ? v : L[0]; n.sg = b.sg ? { f: E(g.f, ['ruqaa', 'naskh', 'kufi', 'thuluth', 'hand']), c: E(g.c, ['gold', 'rose', 'aqua', 'violet', 'mint', 'white']), e: E(g.e, ['none', 'glow', 'shine', 'wave', 'neon']), a: E(g.a, ['c', 'r']), d: E(g.d, ['line', 'none', 'dots', 'wave']), s: Math.max(16, Math.min(34, parseInt(g.s, 10) || 24)) } : null; }
         if ('theme' in b) n.theme = str(b.theme, 16);
         if ('wloc' in b) { const w = b.wloc; if (!w) n.wloc = null; else { const la = Number(w.lat), lo = Number(w.lon), nm = str(w.n, 40); if (!(la >= -90 && la <= 90 && lo >= -180 && lo <= 180) || !nm) return json({ error: 'bad_loc' }, 400); n.wloc = { n: nm, lat: Math.round(la * 100) / 100, lon: Math.round(lo * 100) / 100 }; } }
         if ('photo' in b) {
@@ -648,7 +649,7 @@ export default {
         const posts = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + id + '\\_%').first()).c || 0;
         const fr = (await frRows(env, id)).filter(r => r.st === 'ok').length;
         const st = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\' AND k > ?").bind('st\\_' + id + '\\_%', 'st_' + id + '_' + String(Date.now() - 864e5).padStart(13, '0')).first()).c || 0;
-        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, photo: pf.photo || '', role: pf.role, fx: pf.fx || null, sig: pf.sig || '', pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', fok: rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends' && rel === 'ok'), fv: rel === 'self' ? pf.fv : undefined, stats: full ? { posts, friends: (rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends')) ? fr : -1, story: st > 0 } : null, now: Date.now() });
+        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, photo: pf.photo || '', role: pf.role, fx: pf.fx || null, sig: pf.sig || '', sg: pf.sg || null, pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', fok: rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends' && rel === 'ok'), fv: rel === 'self' ? pf.fv : undefined, stats: full ? { posts, friends: (rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends')) ? fr : -1, story: st > 0 } : null, now: Date.now() });
       }
       if (p === '/api/user/friends' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
@@ -1223,7 +1224,7 @@ export default {
         const id = String(b.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20); if (!id || !(await getAcc(env, id))) return json({ error: 'not_found' }, 404);
         const pf = await getProfile(env, id), n = { ...pf }; delete n.id; delete n.u; delete n.login; delete n.role; delete n.created; delete n.birth;
         const x = b.fx || {}, E = (v, L) => L.includes(v) ? v : '';
-        const nf = { aura: E(x.aura, ['gold', 'rose', 'aqua', 'violet', 'fire']), frame: E(x.frame, ['gold', 'neon', 'rainbow', 'crown']), name: E(x.name, ['shine', 'flow', 'neon']), bg: E(x.bg, ['stars', 'aurora', 'hearts', 'snow']), badge: E(x.badge, ['💎', '🌟', '🔥', '💫', '🦋', '👑']), theme: E(x.theme, ['royal', 'sakura', 'ocean', 'galaxy', 'emerald']) };
+        const nf = { aura: E(x.aura, ['gold', 'rose', 'aqua', 'violet', 'fire']), frame: E(x.frame, ['gold', 'neon', 'rainbow', 'crown']), name: E(x.name, ['shine', 'flow', 'neon', 'holo', 'fire']), bg: E(x.bg, ['stars', 'aurora', 'hearts', 'snow']), badge: E(x.badge, ['💎', '🌟', '🔥', '💫', '🦋', '👑']), theme: E(x.theme, ['royal', 'sakura', 'ocean', 'galaxy', 'emerald', 'sunset', 'mono']), ring: E(x.ring, ['orbit', 'pulse', 'spark']), fly: E(x.fly, ['petals', 'embers', 'bubbles', 'fireflies']), title: E(x.title, ['legend', 'star', 'vip', 'prince', 'queen']), card: E(x.card, ['glass', 'gold', 'holo']) };
         n.fx = Object.values(nf).some(Boolean) ? { on: 1, ...nf } : null;
         await putProfile(env, id, n); await logAct(env, 'مؤسس', 'إضافات الملف: ' + id + (n.fx ? ' تفعيل' : ' إيقاف'));
         return json({ ok: true, fx: n.fx });

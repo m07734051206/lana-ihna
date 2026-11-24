@@ -253,7 +253,7 @@
   document.addEventListener('submit', e => { if (e.target.id === 'fdForm') { e.preventDefault(); const q = ($$('fdQ').value || '').trim(); S.q = q.slice(0, 80); S.qf = 'all'; reload(); } });
   document.addEventListener('click', e => {
     const sc = e.target.closest('#hmStories [data-story]'); if (sc && window.friends) { sc.dataset.story === 'add' ? friends.addStory() : friends.openStory(sc.dataset.story); return; }
-    const qf = e.target.closest('[data-qf]'); if (qf) { S.qf = qf.dataset.qf; paintHead(); return; }
+    const qf = e.target.closest('.q4-qf [data-qf]'); if (qf) { S.qf = qf.dataset.qf; paintHead(); return; }
     const fc = e.target.closest('[data-fc]'); if (fc) { S.tab = fc.dataset.fc; ls.set('fd_tab', S.tab); S.q = ''; reload(); return; }
     const id_ = e.target.closest('[data-idea]'); if (id_) { S.q = id_.dataset.idea; reload(); return; }
     const fd = e.target.closest('[data-fd]');
