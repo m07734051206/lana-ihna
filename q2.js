@@ -117,39 +117,68 @@
 
   /* ---------- التوقيع (يكتبه المسؤول للمستخدم) ---------- */
   const SGF = [['ruqaa', 'رقعة', 'خط الرقعة المائل الأنيق'], ['naskh', 'نسخ', 'خط النسخ الواضح الهادئ'], ['kufi', 'كوفي', 'خط كوفي عصري بحروف قوية'], ['thuluth', 'ثلث', 'خط الثلث المائل الفخم'], ['hand', 'يد', 'خط خفيف يشبه الكتابة باليد'], ['bold', 'عريض', 'خط عريض قوي الحضور'], ['serif', 'فخم', 'خط أميري مائل بحضور كلاسيكي']];
-  const SGC = [['gold', '#ffc857', 'ذهبي'], ['rose', '#ff7ab8', 'وردي'], ['aqua', '#5fd0ff', 'سماوي'], ['violet', '#b48cff', 'بنفسجي'], ['mint', '#5df0a0', 'نعناعي'], ['white', '#ffffff', 'أبيض لؤلؤي'], ['sunset', 'linear-gradient(135deg,#ffb347,#ff5f8f)', 'تدرج غروب'], ['ocean', 'linear-gradient(135deg,#5fd0ff,#6b6bff)', 'تدرج محيط'], ['flame', 'linear-gradient(135deg,#ffd84d,#ff4d2e)', 'تدرج لهب'], ['candy', 'linear-gradient(135deg,#ff8fc4,#b48cff)', 'تدرج حلوى']];
-  const SGE = [['none', '— عادي', 'نص ثابت بلا حركة'], ['glow', '✨ توهج', 'هالة ناعمة حول الحروف بلون التوقيع'], ['shine', '💫 لمعان', 'لمعة تمرّ على النص باستمرار'], ['wave', '🌊 موج', 'يهتز النص صعوداً ونزولاً بخفة'], ['neon', '💡 نيون', 'يتوهج النص كلافتة نيون مضيئة تنبض'], ['rainbow', '🌈 قوس قزح', 'ألوان متدرجة تتحرك عبر الحروف'], ['type', '⌨️ كتابة', 'يظهر النص حرفاً حرفاً كأنه يُكتب الآن'], ['float', '🎈 طفو', 'يطفو النص بنعومة مع ظل متحرك'], ['sparkle', '🌟 تلألؤ', 'نجوم صغيرة تتلألأ حول النص'], ['glitch', '📺 تشويش', 'اهتزاز رقمي عصري بين حين وآخر'], ['pulse', '💓 نبض', 'يكبر النص ويصغر بنبض هادئ']];
+  const SGC = [['gold', '#ffc857', 'ذهبي'], ['rose', '#ff7ab8', 'وردي'], ['aqua', '#5fd0ff', 'سماوي'], ['violet', '#b48cff', 'بنفسجي'], ['mint', '#5df0a0', 'نعناعي'], ['white', '#ffffff', 'أبيض لؤلؤي'], ['sunset', 'linear-gradient(135deg,#ffb347,#ff5f8f)', 'تدرج غروب'], ['ocean', 'linear-gradient(135deg,#5fd0ff,#6b6bff)', 'تدرج محيط'], ['flame', 'linear-gradient(135deg,#ffd84d,#ff4d2e)', 'تدرج لهب'], ['candy', 'linear-gradient(135deg,#ff8fc4,#b48cff)', 'تدرج حلوى'], ['aurora', 'linear-gradient(135deg,#5df0a0,#5fd0ff,#b48cff)', 'تدرج شفق'], ['lava', 'linear-gradient(135deg,#ff5f6d,#ffc371)', 'تدرج حمم']];
+  const SGE = [['none', '— عادي', 'نص ثابت بلا حركة'], ['glow', '✨ توهج', 'هالة ناعمة تنبض حول الحروف'], ['shine', '💫 لمعان', 'لمعة تمرّ على النص باستمرار'], ['wave', '🌊 موج', 'يهتز النص صعوداً ونزولاً'], ['neon', '💡 نيون', 'يتوهج كلافتة نيون تنبض'], ['rainbow', '🌈 قوس قزح', 'ألوان تتحرك عبر الحروف'], ['type', '⌨️ كتابة', 'يُكتب حرفاً حرفاً ثم يعيد'], ['float', '🎈 طفو', 'يطفو بنعومة'], ['sparkle', '🌟 تلألؤ', 'نجوم تتلألأ حول النص'], ['glitch', '📺 تشويش', 'اهتزاز رقمي عصري'], ['pulse', '💓 نبض', 'يكبر ويصغر بنبض هادئ'], ['swing', '🎐 تأرجح', 'يتأرجح يميناً ويساراً بخفة'], ['flicker', '🕯 وميض', 'وميض خافت كشمعة']];
   const SGD = [['line', '— خط', 'خط رفيع متدرج تحت النص'], ['dots', '··· نقاط', 'صف نقاط مزخرفة'], ['wave', '〰 موجة', 'خط متموّج'], ['stars', '✦ نجوم', 'نجوم صغيرة تفصل النص'], ['none', 'بدون', 'بلا فاصل']];
-  const SGO = [['none', 'بدون', 'بلا زخرفة جانبية'], ['stars', '✨', 'نجمتان على جانبي التوقيع'], ['moon', '🌙', 'هلال على الجانبين'], ['rose', '🌹', 'وردة على الجانبين'], ['butterfly', '🦋', 'فراشة على الجانبين'], ['crown', '👑', 'تاج على الجانبين'], ['heart', '💗', 'قلب على الجانبين']];
-  const SGB = [['soft', 'هادئة', 'بطاقة شفافة بحدود رقيقة بلون التوقيع'], ['glass', 'زجاج', 'بطاقة زجاجية ضبابية فخمة'], ['solid', 'ممتلئة', 'خلفية بلون التوقيع بتدرج غني'], ['ticket', 'تذكرة', 'بطاقة بحواف مثقوبة كتذكرة'], ['none', 'بدون', 'نص بلا بطاقة']];
+  const SGO = [['none', 'بدون', 'بلا زخرفة جانبية'], ['stars', '✨', 'نجمتان على الجانبين'], ['moon', '🌙', 'هلال على الجانبين'], ['rose', '🌹', 'وردة على الجانبين'], ['butterfly', '🦋', 'فراشة على الجانبين'], ['crown', '👑', 'تاج على الجانبين'], ['heart', '💗', 'قلب على الجانبين'], ['bolt', '⚡', 'صاعقة على الجانبين'], ['flame', '🔥', 'لهب على الجانبين'], ['diamond', '💎', 'ألماس على الجانبين']];
+  const SGB = [['soft', 'هادئة', 'بطاقة شفافة بحدود رقيقة'], ['glass', 'زجاج', 'بطاقة زجاجية ضبابية'], ['solid', 'ممتلئة', 'خلفية بلون التوقيع'], ['ticket', 'تذكرة', 'حواف مثقوبة كتذكرة'], ['neon', 'نيون', 'إطار نيون مضيء ينبض'], ['grad', 'تدرج', 'حدود متدرجة متحركة'], ['stamp', 'ختم', 'ختم مائل بحدود مزدوجة'], ['ribbon', 'شريط', 'شريط ملوّن بأطراف مقصوصة'], ['speech', 'فقاعة', 'فقاعة كلام بذيل'], ['quote', 'اقتباس', 'اقتباس بخط جانبي وعلامة كبيرة'], ['brackets', 'أقواس', 'أقواس زوايا عصرية'], ['none', 'بدون', 'نص بلا بطاقة']];
   const SGR = [['solid', 'عادية', 'حدود رقيقة بلون التوقيع'], ['dashed', 'منقطة', 'حدود منقطة أنيقة'], ['double', 'مزدوجة', 'إطار مزدوج كشهادة'], ['rainbow', 'قوس قزح', 'حدود بألوان متحركة'], ['glow', 'متوهجة', 'حدود مضيئة بهالة'], ['none', 'بدون', 'بلا حدود']];
   const SGV = [['slow', '🐢 بطيئة', 'حركة هادئة'], ['mid', '🚶 متوسطة', 'السرعة الافتراضية'], ['fast', '⚡ سريعة', 'حركة نشطة']];
   const SGH = [['none', 'بدون', 'نص بلا ظل'], ['soft', 'ناعم', 'ظل ناعم خلف الحروف'], ['long', 'طويل', 'ظل ممتد بعمق'], ['emboss', 'بارز', 'حروف بارزة كالنقش']];
+  const SGL = [['col', '↕️ عمودي', 'التواقيع فوق بعضها'], ['row', '↔️ جنب بعض', 'التواقيع بجانب بعضها في صف'], ['grid', '▦ شبكة', 'عمودان متجاوران']];
   const SG0 = { f: 'ruqaa', c: 'gold', e: 'shine', a: 'c', d: 'line', s: 24, o: 'none', b: 'soft', q: 0, r: 'solid', v: 'mid', h: 'none' };
-  const ORN = { stars: '✨', moon: '🌙', rose: '🌹', butterfly: '🦋', crown: '👑', heart: '💗' };
-  function sigHtml(P) {
+  const ORN = { stars: '✨', moon: '🌙', rose: '🌹', butterfly: '🦋', crown: '👑', heart: '💗', bolt: '⚡', flame: '🔥', diamond: '💎' };
+  function sigOne(P) {
     const t = (P && P.sig || '').trim(); if (!t) return ''; const g = Object.assign({}, SG0, P.sg || {}), o = ORN[g.o] ? `<u>${ORN[g.o]}</u>` : '';
     return `<div class="fp-sig sg sg-f-${g.f} sg-c-${g.c} sg-e-${g.e} sg-a-${g.a} sg-d-${g.d} sg-b-${g.b} sg-r-${g.r} sg-v-${g.v} sg-h-${g.h}" dir="auto" style="--sgs:${+g.s || 24}px"><div class="sg-r">${o}<b data-t="${esc(t)}">${g.q ? '❝ ' : ''}${esc(t)}${g.q ? ' ❞' : ''}</b>${o}</div><i></i></div>`;
   }
+  const sigList = P => { const l = P && Array.isArray(P.sigs) && P.sigs.length ? P.sigs : (P && P.sig ? [{ sig: P.sig, sg: P.sg }] : []); return l.filter(x => x && (x.sig || '').trim()); };
+  function sigHtml(P) {
+    const l = sigList(P); if (!l.length) return ''; if (l.length === 1) return sigOne(l[0]);
+    return `<div class="fp-sigs fl-${['row', 'grid'].includes(P.sigl) ? P.sigl : 'col'} n${l.length}">${l.map(sigOne).join('')}</div>`;
+  }
   function sigSheet(tg) {
-    const u = tg || me(), S = Object.assign({}, SG0, u.sg || {}); let txt = u.sig || '';
-    const opt = (k, L, sw) => `<div class="q4-fxo" data-sk="${k}">${L.map(o => `<button type="button" data-v="${o[0]}" title="${o[2] || ''}" class="${S[k] === o[0] ? 'on' : ''}" ${sw ? `style="background:${o[1]};width:38px;min-width:38px;height:38px;padding:0;border-radius:50%"` : ''}>${sw ? '' : o[1]}</button>`).join('')}</div>`;
+    const u = tg || me(); let items = sigList(u).map(x => ({ sig: x.sig, sg: Object.assign({}, SG0, x.sg || {}) })); if (!items.length) items = [{ sig: '', sg: Object.assign({}, SG0) }];
+    let cur = 0, lay = ['row', 'grid'].includes(u.sigl) ? u.sigl : 'col';
+    const opt = (k, L, sw) => `<div class="q4-fxo" data-sk="${k}">${L.map(o => `<button type="button" data-v="${o[0]}" title="${o[2] || ''}" ${sw ? `style="background:${o[1]};width:38px;min-width:38px;height:38px;padding:0;border-radius:50%"` : ''}>${sw ? '' : o[1]}</button>`).join('')}</div>`;
     const row = (ic, t, k, L, sw) => `<div class="q4-fxr"><div class="q4-fxh"><i>${ic}</i><div><b>${t}</b></div></div>${opt(k, L, sw)}</div>`;
     const ALL = { f: SGF, c: SGC, e: SGE, d: SGD, o: SGO, b: SGB, r: SGR, v: SGV, h: SGH };
-    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div><h3>✒ ${tg ? 'توقيع ' + esc(u.name || '') : 'توقيعي'}</h3><p class="q2-sub">${tg ? 'يكتبه المسؤول ويظهر في ملف هذا المستخدم' : 'يظهر في ملفك الشخصي'} — جرّب كل خيار وسترى النتيجة فوراً قبل الحفظ.</p>
-      <div class="q4-pvs"><div class="q4-sgp" id="sgPrev"></div><div class="q4-dsc" id="sgDsc"><b>التوقيع</b><span>اكتب النص ثم اختر الخط والتأثير</span></div></div>
-      <label class="pf-f"><span>النص</span><input id="sgTx" maxlength="90" value="${esc(txt)}" placeholder="مثال: أحبّ فأبقى · قمران يجمعنا"></label>
+    const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div><h3>✒ ${tg ? 'توقيعات ' + esc(u.name || '') : 'توقيعاتي'}</h3><p class="q2-sub">${tg ? 'يكتبها المسؤول وتظهر في ملف هذا المستخدم' : 'تظهر في ملفك الشخصي'} — حتى 4 توقيعات بأشكال مختلفة، وترى النتيجة فوراً قبل الحفظ.</p>
+      <div class="q4-pvs"><div class="q4-sgp" id="sgPrev"></div><div class="q4-dsc" id="sgDsc"><b>التواقيع</b><span>اكتب النص ثم اختر الخط والتأثير</span></div></div>
+      <div class="q4-sgt" id="sgTabs"></div>
+      <div class="q4-fxr"><div class="q4-fxh"><i>🧩</i><div><b>ترتيب التواقيع</b></div></div>${opt('lay', SGL)}</div>
+      <label class="pf-f"><span>نص هذا التوقيع</span><input id="sgTx" maxlength="90" placeholder="مثال: أحبّ فأبقى · قمران يجمعنا"></label>
       ${row('🔤', 'الخط', 'f', SGF)}${row('🎨', 'اللون', 'c', SGC, 1)}${row('✨', 'التأثير المتحرك', 'e', SGE)}${row('🖼', 'شكل البطاقة', 'b', SGB)}${row('🌹', 'زخرفة الجانبين', 'o', SGO)}${row('➖', 'الفاصل', 'd', SGD)}${row('🔲', 'حدود البطاقة', 'r', SGR)}${row('🌑', 'ظل الحروف', 'h', SGH)}${row('⏱', 'سرعة الحركة', 'v', SGV)}
-      <div class="q4-fxr"><div class="q4-fxh"><i>↔️</i><div><b>المحاذاة والاقتباس</b></div></div><div class="q4-fxo" data-sk="a">${[['c', 'وسط'], ['r', 'يمين']].map(o => `<button type="button" data-v="${o[0]}" class="${S.a === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}<button type="button" id="sgQ" class="${S.q ? 'on' : ''}">❝ علامتا اقتباس</button></div></div>
-      <div class="q4-fxr"><div class="q4-fxh"><i>🔠</i><div><b>الحجم</b></div></div><input type="range" id="sgSz" min="16" max="34" value="${S.s}" style="width:100%"></div>
-      <div class="q4-fxbar"><button type="button" class="btn ghost" id="sgRm">حذف التوقيع</button><button type="button" class="btn" id="sgGo">حفظ</button></div><div class="lg-err" id="sgErr"></div></div>`);
-    const paint = () => { $('sgPrev').innerHTML = sigHtml({ sig: txt || 'توقيعك هنا ✒', sg: S }); d.querySelectorAll('[data-sk]').forEach(r => r.querySelectorAll('button[data-v]').forEach(b => b.classList.toggle('on', S[r.dataset.sk] === b.dataset.v))); $('sgQ').classList.toggle('on', !!S.q); }; paint();
+      <div class="q4-fxr"><div class="q4-fxh"><i>↔️</i><div><b>المحاذاة والاقتباس</b></div></div><div class="q4-fxo" data-sk="a">${[['c', 'وسط'], ['r', 'يمين']].map(o => `<button type="button" data-v="${o[0]}">${o[1]}</button>`).join('')}<button type="button" id="sgQ">❝ علامتا اقتباس</button></div></div>
+      <div class="q4-fxr"><div class="q4-fxh"><i>🔠</i><div><b>الحجم</b></div></div><input type="range" id="sgSz" min="14" max="34" style="width:100%"></div>
+      <div class="q4-fxbar"><button type="button" class="btn ghost" id="sgRm">حذف هذا التوقيع</button><button type="button" class="btn" id="sgGo">حفظ الكل</button></div><div class="lg-err" id="sgErr"></div></div>`);
+    const S = () => items[cur].sg;
+    const paint = () => {
+      const ok = items.filter(x => x.sig.trim());
+      $('sgPrev').innerHTML = sigHtml({ sigs: items.map((x, i) => ({ sig: x.sig.trim() || (i === cur ? 'توقيعك هنا ✒' : ''), sg: x.sg })).filter(x => x.sig), sigl: lay });
+      $('sgTabs').innerHTML = items.map((x, i) => `<button type="button" data-tab="${i}" class="${i === cur ? 'on' : ''}">${i + 1}</button>`).join('') + (items.length < 4 ? '<button type="button" data-add="1" class="add">＋ توقيع</button>' : '');
+      d.querySelectorAll('[data-sk]').forEach(r => r.querySelectorAll('button[data-v]').forEach(b => b.classList.toggle('on', r.dataset.sk === 'lay' ? lay === b.dataset.v : S()[r.dataset.sk] === b.dataset.v)));
+      $('sgQ').classList.toggle('on', !!S().q); $('sgTx').value = items[cur].sig; $('sgSz').value = S().s; void ok;
+    };
+    paint();
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
-    $('sgTx').oninput = e => { txt = e.target.value; paint(); }; $('sgSz').oninput = e => { S.s = +e.target.value; paint(); };
-    $('sgQ').onclick = () => { S.q = S.q ? 0 : 1; paint(); };
-    d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.sk; S[k] = b.dataset.v; paint(); const it = (ALL[k] || []).find(o => o[0] === b.dataset.v); if (it) $('sgDsc').innerHTML = `<b>${esc(it[1].replace(/^[^؀-ۿA-Za-z]+/, '') || it[2])}</b><span>${esc(it[2] || '')}${k === 'c' || k === 'f' ? '' : ' · اضغط «حفظ» لتفعيله'}</span>`; };
-    const save = async rm => { const r = await api('/api/sig', { id: u.id, sig: rm ? '' : txt.trim(), sg: rm ? null : S }); if (r.ok) { if (tg && window.fprof) fprof.open(u.id); else try { await people.reload(); } catch (e) { } shut('q2Sh'); say(rm ? 'تم حذف التوقيع' : 'تم حفظ التوقيع ✓'); } else $('sgErr').textContent = 'ما انحفظ (' + ((r.j && r.j.error) || r.status || 'خطأ') + ')، جرّب مرة ثانية'; };
-    $('sgGo').onclick = () => { if (!txt.trim()) return $('sgErr').textContent = 'اكتب نص التوقيع أولاً'; save(false); }; $('sgRm').onclick = () => save(true);
+    const upd = () => { const ok = items.filter(x => x.sig.trim()); $('sgPrev').innerHTML = sigHtml({ sigs: items.map((x, i) => ({ sig: x.sig.trim() || (i === cur ? 'توقيعك هنا ✒' : ''), sg: x.sg })).filter(x => x.sig), sigl: lay }); void ok; };
+    $('sgTx').oninput = e => { items[cur].sig = e.target.value; upd(); }; $('sgSz').oninput = e => { S().s = +e.target.value; upd(); };
+    $('sgQ').onclick = () => { S().q = S().q ? 0 : 1; paint(); };
+    d.onclick = e => {
+      const t = e.target.closest('[data-tab]'); if (t) { cur = +t.dataset.tab; return paint(); }
+      if (e.target.closest('[data-add]')) { items.push({ sig: '', sg: Object.assign({}, items[cur].sg) }); cur = items.length - 1; paint(); return $('sgTx').focus(); }
+      const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.sk; if (!k) return;
+      if (k === 'lay') lay = b.dataset.v; else S()[k] = b.dataset.v; paint();
+      const it = (k === 'lay' ? SGL : ALL[k] || []).find(o => o[0] === b.dataset.v); if (it) $('sgDsc').innerHTML = `<b>${esc(String(it[1]).replace(/^[^؀-ۿA-Za-z]+/, '') || it[2])}</b><span>${esc(it[2] || '')}${k === 'c' || k === 'f' ? '' : ' · اضغط «حفظ الكل» لتفعيله'}</span>`;
+    };
+    const save = async () => {
+      const list = items.filter(x => x.sig.trim()).map(x => ({ sig: x.sig.trim(), sg: x.sg }));
+      const r = await api('/api/sig', { id: u.id, list, lay });
+      if (r.ok) { if (tg && window.fprof) fprof.open(u.id); else try { await people.reload(); } catch (e) { } shut('q2Sh'); say(list.length ? 'تم حفظ التواقيع ✓' : 'تم حذف التواقيع'); } else $('sgErr').textContent = 'ما انحفظ (' + ((r.j && r.j.error) || r.status || 'خطأ') + ')، جرّب مرة ثانية';
+    };
+    $('sgGo').onclick = () => { if (!items.some(x => x.sig.trim())) return $('sgErr').textContent = 'اكتب نص توقيع واحد على الأقل (أو اضغط حذف)'; save(); };
+    $('sgRm').onclick = () => { if (items.length > 1) { items.splice(cur, 1); cur = Math.max(0, cur - 1); paint(); } else { items[0].sig = ''; paint(); if (confirm('حذف كل التواقيع؟')) { items = []; save(); } } };
   }
   function asalSheet() {
     let g = { on: true, req: true, only: false, cmd: true }; try { g = kid.uiGet(); } catch (e) { }
@@ -170,11 +199,11 @@
   /* ---------- الأداء ---------- */
   const PERFK = 'qm_perf';
   const perfMode = () => { try { return localStorage.getItem(PERFK) || 'auto'; } catch (e) { return 'auto'; } };
-  const isLow = () => { const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; return m <= 4 || c <= 4; };
+  const isLow = () => { const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; return m <= 1 || c <= 2; };
   const applyPerf = () => { const m = perfMode(); document.documentElement.classList.toggle('lite', m === 'lite' || (m === 'auto' && isLow())); };
   applyPerf();
   function perfSheet() {
-    const cur = perfMode(), O = [['auto', '🤖 تلقائي', 'يختار حسب قوة جهازك (الأجهزة الضعيفة تأخذ الوضع السلس)'], ['lite', '⚡ سلس', 'يوقف الضبابية والجزيئات والحركات الثقيلة — أسرع وأخف على البطارية'], ['full', '✨ كامل', 'كل الحركات والتأثيرات بأعلى جمال']];
+    const cur = perfMode(), O = [['auto', '🤖 تلقائي', 'يختار حسب قوة جهازك (كل الإضافات تعمل بكامل جمالها، ويخفّف فقط على الأجهزة الضعيفة جداً)'], ['lite', '⚡ سلس', 'يوقف الضبابية الزجاجية فقط ويبقي كل الحركات — أخف على البطارية'], ['full', '✨ كامل', 'كل الحركات والتأثيرات بأعلى جمال']];
     const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet"><div class="q2-grab"></div><h3>⚡ الأداء</h3><p class="q2-sub">إن شعرت ببطء أو تقطيع اختر «سلس».</p><div class="q4-fxo" id="pfO" style="display:grid;gap:8px">${O.map(o => `<button type="button" data-v="${o[0]}" class="${cur === o[0] ? 'on' : ''}" style="text-align:right;border-radius:18px;padding:12px 14px"><b>${o[1]}</b><br><small style="opacity:.75">${o[2]}</small></button>`).join('')}</div></div>`);
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
     d.querySelector('#pfO').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; try { localStorage.setItem(PERFK, b.dataset.v); } catch (x) { } applyPerf(); d.querySelectorAll('#pfO button').forEach(x => x.classList.toggle('on', x === b)); say('تم تطبيق وضع الأداء'); };
@@ -364,45 +393,77 @@
     return `<button type="button" class="q2-fnd" data-fprof="${esc(f.id)}"><span class="q2-fglow"></span><span class="q2-fav">${av(f.id, 'pav', { id: f.id, name: f.name, photo: f.photo })}</span><span class="q2-ft"><b class="q2n-shine">${esc(f.name)}</b><small dir="ltr">@${esc(f.login)}</small><em>👑 مؤسس قمران</em></span><i>✦</i></button>`;
   }
   const FXO = {
-    theme: [['', '⛔ بدون', 'إيقاف الثيم فقط'], ['royal', '👑 ملكي', 'ألوان ذهبية دافئة وخلفية ملكية للملف كله'], ['sakura', '🌸 ساكورا', 'ألوان وردية حالمة'], ['ocean', '🌊 محيط', 'أزرق عميق هادئ'], ['galaxy', '🪐 مجرّة', 'بنفسجي وكوني بنجوم متوهجة'], ['emerald', '💚 زمرد', 'أخضر زمردي فخم'], ['sunset', '🌇 غروب', 'تدرجات برتقالي ووردي كغروب الشمس'], ['mono', '🖤 أسود فاخر', 'أسود وفضي أنيق']],
-    frame: [['', '⛔ بدون', 'بدون إطار — يظهر فقط إطار الحالة إن وُجدت'], ['gold', '🥇 ذهبي', 'إطار ذهبي متوهج حول الصورة'], ['neon', '💠 نيون', 'إطار سماوي مضيء كلافتة نيون'], ['rainbow', '🌈 قوس قزح', 'إطار بألوان متحركة'], ['crown', '👑 تاج', 'إطار ذهبي مع تاج فوق الصورة']],
-    ring: [['', '⛔ بدون', ''], ['orbit', '🪐 مدار', 'حلقة ضوئية تدور حول الصورة'], ['pulse', '💓 نبض', 'حلقة تنبض وتتسع بهدوء'], ['spark', '⚡ شرارات', 'حلقة بألوان متحركة تلمع']],
-    shape: [['', '⭕ دائرة', 'الشكل الافتراضي'], ['squircle', '🔲 مربع ناعم', 'الصورة بزوايا دائرية ناعمة'], ['hex', '⬢ سداسي', 'الصورة بشكل سداسي عصري'], ['heart', '💖 قلب', 'الصورة على شكل قلب']],
-    aura: [['', '⛔ بدون', ''], ['gold', '🟡 ذهبي', 'إضاءة ذهبية تنبض أسفل الغلاف'], ['rose', '🌸 وردي', 'إضاءة وردية ناعمة'], ['aqua', '🌊 أزرق', 'إضاءة زرقاء باردة'], ['violet', '🔮 بنفسجي', 'إضاءة بنفسجية سحرية'], ['fire', '🔥 ناري', 'إضاءة برتقالية حارة']],
-    cov: [['', '⛔ بدون', ''], ['wave', '🌊 أمواج', 'أمواج شفافة تتحرك أسفل الغلاف'], ['grid', '🔳 شبكة', 'شبكة مضيئة تنساب بأسلوب عصري'], ['rays', '☀️ أشعة', 'أشعة ضوء تدور خلف الصورة']],
-    fly: [['', '⛔ بدون', ''], ['petals', '🌸 بتلات', 'بتلات تتساقط وتطير فوق الغلاف'], ['embers', '🔥 جمر', 'شرارات جمر تصعد للأعلى'], ['bubbles', '🫧 فقاعات', 'فقاعات شفافة تطفو'], ['fireflies', '✨ يراعات', 'يراعات مضيئة تتطاير']],
-    name: [['', '⛔ بدون', ''], ['shine', '✨ لامع', 'لمعة ذهبية تمرّ على الاسم'], ['flow', '🌊 متدرّج', 'ألوان متدرجة تنساب في الاسم'], ['neon', '💡 نيون', 'يتوهج الاسم كلافتة نيون مضيئة'], ['holo', '🌈 هولوغرام', 'ألوان هولوغرامية متغيّرة'], ['fire', '🔥 لهب', 'اسم بلون اللهب وتوهج دافئ']],
-    badge: [['', '⛔ بدون', ''], ['💎', '💎', 'شارة ألماس بجانب الاسم'], ['🌟', '🌟', 'نجمة لامعة بجانب الاسم'], ['🔥', '🔥', 'شعلة بجانب الاسم'], ['💫', '💫', 'نجمة دوّارة بجانب الاسم'], ['🦋', '🦋', 'فراشة بجانب الاسم'], ['👑', '👑', 'تاج بجانب الاسم']],
-    title: [['', '⛔ بدون', ''], ['legend', '🏆 أسطورة قمران', 'لقب ذهبي تحت الاسم'], ['star', '⭐ نجم قمران', 'لقب أزرق لامع'], ['vip', '💎 VIP', 'لقب بنفسجي مميز'], ['prince', '🤴 أمير القمر', 'لقب أخضر ملكي'], ['queen', '👸 أميرة القمر', 'لقب وردي أنيق']],
-    card: [['', '⛔ بدون', ''], ['glass', '🧊 زجاجي', 'بطاقات النبذة والتوقيع بزجاج ضبابي'], ['gold', '🥇 ذهبي', 'بطاقات بحواف وتوهج ذهبي'], ['holo', '🌈 هولوغرام', 'بطاقات بألوان هولوغرامية متحركة']],
-    bg: [['', '⛔ بدون', ''], ['stars', '⭐ نجوم', 'نجوم صغيرة تتحرك ببطء خلف الملف'], ['aurora', '🌌 شفق', 'شفق قطبي متموّج'], ['hearts', '💗 قلوب', 'قلوب ناعمة تنساب'], ['snow', '❄️ ثلج', 'ثلج خفيف يتساقط']],
-    stat: [['', '⛔ بدون', ''], ['glass', '🧊 زجاجي', 'أرقام الملف داخل شريط زجاجي'], ['gold', '🥇 ذهبي', 'شريط أرقام بحواف ذهبية'], ['neon', '💡 نيون', 'أرقام متوهجة كلافتة نيون']],
-    btn: [['', '⛔ بدون', ''], ['gradient', '🌈 متدرّج', 'أزرار الملف بتدرج لوني ناعم'], ['outline', '▫️ حدود', 'أزرار بحدود مضيئة فقط'], ['glow', '✨ توهج', 'أزرار متوهجة تنبض بلطف']],
+    theme: [['', '⛔ بدون', 'إيقاف الثيم فقط'], ['royal', '👑 ملكي', 'ذهبي دافئ وخلفية ملكية للملف كله'], ['sakura', '🌸 ساكورا', 'وردي حالم ناعم'], ['ocean', '🌊 محيط', 'أزرق عميق هادئ'], ['galaxy', '🪐 مجرّة', 'بنفسجي كوني بنجوم متوهجة'], ['emerald', '💚 زمرد', 'أخضر زمردي فخم'], ['sunset', '🌇 غروب', 'تدرجات برتقالي ووردي'], ['mono', '🖤 أسود فاخر', 'أسود وفضي أنيق'], ['aurora', '🌌 شفق', 'ألوان الشفق القطبي المتحركة'], ['rosegold', '🌷 ذهب وردي', 'ذهبي وردي راقٍ'], ['cyber', '🤖 سايبر', 'نيون سماوي وبنفسجي مستقبلي'], ['desert', '🏜 صحراء', 'رمال دافئة وغروب ذهبي'], ['midnight', '🌙 منتصف الليل', 'أزرق ليلي مع قمر ونجوم'], ['candy', '🍬 حلوى', 'ألوان حلوى مرحة'], ['forest', '🌲 غابة', 'أخضر غامق هادئ'], ['ice', '🧊 جليد', 'أزرق جليدي منعش'], ['lava', '🌋 حمم', 'أحمر وبرتقالي ناري'], ['vapor', '📼 فيبور', 'وردي وسماوي بطابع الثمانينات'], ['crimson', '🍷 قرمزي', 'أحمر عميق فخم']],
+    frame: [['', '⛔ بدون', 'بدون إطار — تظهر حلقة الحالة فقط إن وُجدت'], ['gold', '🥇 ذهبي', 'إطار ذهبي متوهج يدور'], ['neon', '💠 نيون', 'إطار سماوي مضيء ينبض'], ['rainbow', '🌈 قوس قزح', 'إطار بألوان متحركة'], ['crown', '👑 تاج', 'إطار ذهبي مع تاج'], ['double', '⭕ مزدوج', 'إطاران متداخلان بلونين'], ['flame', '🔥 لهب', 'إطار ناري متوهج']],
+    ring: [['', '⛔ بدون', ''], ['orbit', '🪐 مدار', 'حلقة ضوئية تدور حول الصورة'], ['pulse', '💓 نبض', 'حلقة تنبض وتتسع'], ['spark', '⚡ شرارات', 'حلقة بألوان متحركة'], ['rainbow', '🌈 طيف', 'حلقة طيفية سريعة'], ['dash', '〰 متقطعة', 'حلقة متقطعة تدور'], ['double', '🔆 مزدوجة', 'حلقتان تدوران عكس بعض']],
+    shape: [['', '⭕ دائرة', 'الشكل الافتراضي'], ['squircle', '🔲 مربع ناعم', 'زوايا دائرية ناعمة'], ['hex', '⬢ سداسي', 'سداسي عصري'], ['heart', '💖 قلب', 'على شكل قلب'], ['star', '⭐ نجمة', 'على شكل نجمة'], ['diamond', '💎 معيّن', 'على شكل ألماسة']],
     beam: [['', '⛔ بدون', ''], ['gold', '🟡 ذهبي', 'شعاع ضوء ذهبي خلف الصورة'], ['rose', '🌸 وردي', 'شعاع وردي حالم'], ['aqua', '🌊 سماوي', 'شعاع سماوي منعش']],
-    font: [['', '⛔ بدون', ''], ['ruqaa', '✒ رقعة', 'اسمك بخط الرقعة'], ['kufi', '🔷 كوفي', 'اسمك بخط كوفي عصري'], ['thuluth', '📜 ثلث', 'اسمك بخط الثلث الفخم'], ['hand', '🖋 يد', 'اسمك بخط خفيف كأنه مكتوب باليد']],
-    entry: [['', '⛔ بدون', ''], ['zoom', '🔍 تكبير', 'يظهر الملف بتكبير ناعم عند فتحه'], ['rise', '⬆️ صعود', 'يصعد الملف من الأسفل بنعومة'], ['flip', '🔄 قلب', 'يظهر الملف بدوران ثلاثي الأبعاد']]
+    aura: [['', '⛔ بدون', ''], ['gold', '🟡 ذهبي', 'إضاءة ذهبية تنبض أسفل الغلاف'], ['rose', '🌸 وردي', 'إضاءة وردية ناعمة'], ['aqua', '🌊 أزرق', 'إضاءة زرقاء باردة'], ['violet', '🔮 بنفسجي', 'إضاءة بنفسجية'], ['fire', '🔥 ناري', 'إضاءة برتقالية حارة'], ['mint', '🍃 نعناعي', 'إضاءة خضراء منعشة']],
+    cov: [['', '⛔ بدون', ''], ['wave', '🌊 أمواج', 'أمواج شفافة تتحرك'], ['grid', '🔳 شبكة', 'شبكة مضيئة تنساب'], ['rays', '☀️ أشعة', 'أشعة ضوء تدور'], ['aurora', '🌌 شفق', 'أضواء شفق تتمايل على الغلاف'], ['bokeh', '🔵 بوكيه', 'دوائر ضوء ناعمة تتحرك'], ['scan', '📡 ماسح', 'خط ضوئي يمسح الغلاف']],
+    bg: [['', '⛔ بدون', ''], ['stars', '⭐ نجوم', 'نجوم تنساب خلف الملف'], ['aurora', '🌌 شفق', 'شفق متموّج'], ['hearts', '💗 قلوب', 'قلوب ناعمة'], ['snow', '❄️ ثلج', 'ثلج يتساقط'], ['rain', '🌧 مطر', 'مطر خفيف ينساب'], ['matrix', '🟩 شيفرة', 'خطوط رقمية تهطل'], ['bokeh', '✨ بوكيه', 'بقع ضوء ناعمة']],
+    name: [['', '⛔ بدون', ''], ['shine', '✨ لامع', 'لمعة ذهبية تمرّ على الاسم'], ['flow', '🌊 متدرّج', 'ألوان تنساب في الاسم'], ['neon', '💡 نيون', 'توهج نيون ينبض'], ['holo', '🌈 هولوغرام', 'ألوان هولوغرامية'], ['fire', '🔥 لهب', 'لهب متراقص'], ['glitch', '📺 تشويش', 'اهتزاز رقمي عصري'], ['wave', '〰 موج', 'الاسم يتموّج بنعومة بألوان متحركة'], ['ice', '🧊 جليد', 'بريق جليدي بارد'], ['aurora', '🌌 شفق', 'ألوان الشفق في الاسم'], ['gold3d', '🥇 ذهب ثلاثي', 'ذهب بارز بعمق']],
+    font: [['', '⛔ بدون', ''], ['ruqaa', '✒ رقعة', 'اسمك بخط الرقعة'], ['kufi', '🔷 كوفي', 'كوفي عصري'], ['thuluth', '📜 ثلث', 'ثلث فخم'], ['hand', '🖋 يد', 'خط خفيف كالكتابة باليد']],
+    bs: [['float', '🎈 طفو', 'الشارة تطفو للأعلى والأسفل'], ['glow', '💡 توهج', 'توهج نابض'], ['spin', '🔄 دوران', 'تدور بثلاثة أبعاد'], ['pop', '💥 نبض', 'تكبر وتصغر'], ['still', '⏸ ثابتة', 'بلا حركة']],
+    ts: [['gold', '🥇 ذهبي', ''], ['star', '🔵 أزرق', ''], ['vip', '🟣 بنفسجي', ''], ['prince', '🟢 أخضر', ''], ['queen', '🌸 وردي', ''], ['neon', '💠 نيون', ''], ['glass', '🧊 زجاجي', ''], ['fire', '🔥 ناري', ''], ['mono', '⚫ فضي', ''], ['rainbow', '🌈 قوس قزح', '']],
+    card: [['', '⛔ بدون', ''], ['glass', '🧊 زجاجي', 'بطاقات بزجاج ضبابي'], ['gold', '🥇 ذهبي', 'حواف وتوهج ذهبي'], ['holo', '🌈 هولوغرام', 'ألوان متحركة'], ['neon', '💠 نيون', 'حدود نيون تنبض'], ['aurora', '🌌 شفق', 'حدود شفق متحركة']],
+    bio: [['', '⛔ بدون', ''], ['quote', '❝ اقتباس', 'النبذة بعلامة اقتباس كبيرة'], ['neon', '💡 نيون', 'نبذة متوهجة'], ['glow', '✨ توهج', 'نبذة بهالة ناعمة'], ['grad', '🌈 متدرّجة', 'نص النبذة بتدرج لوني متحرك']],
+    stat: [['', '⛔ بدون', ''], ['glass', '🧊 زجاجي', 'أرقام داخل شريط زجاجي'], ['gold', '🥇 ذهبي', 'شريط ذهبي'], ['neon', '💡 نيون', 'أرقام نيون']],
+    btn: [['', '⛔ بدون', ''], ['gradient', '🌈 متدرّج', 'أزرار بتدرج ناعم'], ['outline', '▫️ حدود', 'حدود مضيئة'], ['glow', '✨ توهج', 'توهج ينبض'], ['shine', '💫 لمعان', 'لمعة تمرّ على الأزرار']],
+    fly: [['', '⛔ بدون', ''], ['petals', '🌸 بتلات', 'بتلات تتساقط'], ['embers', '🔥 جمر', 'شرارات جمر تصعد'], ['bubbles', '🫧 فقاعات', 'فقاعات تطفو'], ['fireflies', '✨ يراعات', 'يراعات مضيئة'], ['confetti', '🎉 قصاصات', 'قصاصات ملوّنة تتساقط'], ['stars', '⭐ نجوم', 'نجوم صغيرة تتصاعد'], ['hearts', '💗 قلوب', 'قلوب تطفو'], ['snow', '❄️ ثلج', 'ندف ثلج'], ['sparks', '⚡ شرر', 'شرر ذهبي سريع']],
+    entry: [['', '⛔ بدون', ''], ['zoom', '🔍 تكبير', 'يظهر بتكبير ناعم'], ['rise', '⬆️ صعود', 'يصعد من الأسفل'], ['flip', '🔄 قلب', 'دوران ثلاثي الأبعاد'], ['drop', '⬇️ هبوط', 'يهبط من الأعلى بارتداد'], ['blur', '🌫 ضباب', 'يظهر من ضباب']]
   };
-  const FXG = [['🎨 المظهر العام', ['theme', 'cov', 'bg', 'aura']], ['🖼 الصورة', ['frame', 'ring', 'shape', 'beam']], ['🔤 الاسم والألقاب', ['name', 'font', 'badge', 'title']], ['🪟 البطاقات والحركات', ['card', 'stat', 'btn', 'fly', 'entry']]];
-  const FXN = { theme: ['🎨', 'ثيم الملف الكامل'], frame: ['🖼', 'إطار الصورة (من المؤسس فقط)'], ring: ['💍', 'حلقة متحركة'], shape: ['⬢', 'شكل الصورة'], aura: ['💡', 'إضاءة الغلاف'], cov: ['🌊', 'حركة الغلاف'], fly: ['🦋', 'جزيئات عائمة'], name: ['🔤', 'تأثير الاسم'], badge: ['🏅', 'شارة بجانب الاسم'], title: ['🎖', 'لقب تحت الاسم'], card: ['🪟', 'شكل البطاقات'], bg: ['🌌', 'خلفية متحركة'], entry: ['🎬', 'حركة الدخول'], stat: ['📊', 'شريط الأرقام'], btn: ['🔘', 'شكل الأزرار'], beam: ['🔦', 'شعاع خلف الصورة'], font: ['🔡', 'خط الاسم'] };
-  function fxSheet(id, name, cur) {
-    const s = {}; Object.keys(FXO).forEach(k => s[k] = ''); Object.assign(s, cur || {}); delete s.on;
-    const row = k => `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><div class="q4-fxo" data-fk="${k}">${FXO[k].map(o => `<button type="button" data-v="${o[0]}" class="${s[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div></div>`;
+  const FXG = [['🎨 المظهر العام', ['theme', 'cov', 'bg', 'aura']], ['🖼 الصورة', ['frame', 'ring', 'shape', 'beam']], ['🔤 الاسم', ['name', 'font']], ['🏅 الشارة واللقب', ['badge', 'bs', 'title', 'ts']], ['🪟 البطاقات', ['card', 'bio', 'stat', 'btn']], ['🎬 الحركات', ['fly', 'entry']]];
+  const FXN = { theme: ['🎨', 'ثيم الملف الكامل'], frame: ['🖼', 'إطار الصورة'], ring: ['💍', 'حلقة متحركة'], shape: ['⬢', 'شكل الصورة'], aura: ['💡', 'إضاءة الغلاف'], cov: ['🌊', 'حركة الغلاف'], fly: ['🦋', 'جزيئات عائمة'], name: ['🔤', 'تأثير الاسم'], badge: ['🏅', 'الشارة بجانب الاسم (منفصلة عن الاسم)'], bs: ['🎞', 'حركة الشارة'], title: ['🎖', 'اللقب — اكتبه بنفسك'], ts: ['🎨', 'شكل اللقب'], card: ['🪟', 'شكل البطاقات'], bio: ['📝', 'شكل النبذة'], bg: ['🌌', 'خلفية متحركة'], entry: ['🎬', 'حركة الدخول'], stat: ['📊', 'شريط الأرقام'], btn: ['🔘', 'شكل الأزرار'], beam: ['🔦', 'شعاع خلف الصورة'], font: ['🔡', 'خط الاسم'] };
+  /* شارات SVG عصرية */
+  const BDG = {
+    verified: ['موثّق', '#4fc3ff', '#2979ff'], crown: ['تاج', '#ffe07a', '#f59e0b'], bolt: ['صاعقة', '#fff176', '#ff9800'], moon: ['هلال', '#e8ecff', '#9aa8ff'], heart: ['قلب', '#ff9bbd', '#ff2d6f'], rocket: ['صاروخ', '#ffd1a8', '#ff6a3d'], diamond: ['ألماس', '#aaf5ff', '#6a7bff'], star: ['نجمة', '#ffe58a', '#ffb300'], flame: ['لهب', '#ffd54f', '#ff3d00'], shield: ['درع', '#8cf5c3', '#12a574'], clover: ['برسيم', '#c0f58a', '#2ea44f'], flower: ['زهرة', '#ffc6e5', '#ff5fa8'], wing: ['جناح', '#ffffff', '#8fd0ff'], planet: ['كوكب', '#ffd59e', '#b07bff']
+  };
+  const seal = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => { const a = Math.PI * i / n, r = i % 2 ? r2 : r1; return (12 + r * Math.sin(a)).toFixed(2) + ',' + (12 - r * Math.cos(a)).toFixed(2); }).join(' ');
+  const BDP = {
+    verified: () => `<polygon points="${seal(10, 11, 9.3)}" fill="url(#g)"/><path d="M7.4 12.4l3.1 3.1 6.1-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+    crown: () => `<path d="M2.5 18.5L1.5 7l5.6 4.6L12 3.5l4.9 8.1L22.5 7l-1 11.5z" fill="url(#g)"/><rect x="3.5" y="19.8" width="17" height="2.4" rx="1.2" fill="url(#g)"/><circle cx="12" cy="13.5" r="1.5" fill="#fff" opacity=".85"/>`,
+    bolt: () => `<path d="M13.5 1.5L4 13.5h6.2L9 22.5l10.5-13h-6.5z" fill="url(#g)" stroke="#fff" stroke-opacity=".5" stroke-width=".8" stroke-linejoin="round"/>`,
+    moon: () => `<path d="M20.5 14.8A8.8 8.8 0 1 1 9.2 3.5a7.2 7.2 0 0 0 11.3 11.3z" fill="url(#g)"/><circle cx="17.5" cy="6" r="1.1" fill="#fff"/><circle cx="20.2" cy="9.4" r=".7" fill="#fff"/>`,
+    heart: () => `<path d="M12 21.5s-8.5-5.3-8.5-11.6A4.7 4.7 0 0 1 12 7.2a4.7 4.7 0 0 1 8.5 2.7c0 6.3-8.5 11.6-8.5 11.6z" fill="url(#g)"/><path d="M7 9.6a2.6 2.6 0 0 1 2.4-1.8" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" stroke-linecap="round"/>`,
+    rocket: () => `<path d="M12 1.8c3.4 2.2 5.2 5.8 5 10l-2.4 3.4H9.4L7 11.8c-.2-4.2 1.6-7.8 5-10z" fill="url(#g)"/><circle cx="12" cy="9.5" r="2.1" fill="#fff"/><path d="M7.2 13.4L4 17.4l3.4-.6zM16.8 13.4l3.2 4-3.4-.6z" fill="url(#g)"/><path d="M10.2 18.5c.4 1.6 1 2.8 1.8 3.7.8-.9 1.4-2.1 1.8-3.7z" fill="#ffd54f"/>`,
+    diamond: () => `<path d="M6.2 3h11.6l4.4 6L12 22 1.8 9z" fill="url(#g)"/><path d="M1.8 9h20.4M8.5 3L7 9l5 13 5-13-1.5-6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linejoin="round"/>`,
+    star: () => `<path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.2L12 17.9l-6.4 3.6L7 14.3 1.7 9.3l7.2-.9z" fill="url(#g)" stroke="#fff" stroke-opacity=".5" stroke-width=".8" stroke-linejoin="round"/>`,
+    flame: () => `<path d="M12.5 1.5c.9 4.4 5.8 6.4 5.8 11.8a6.3 6.3 0 0 1-12.6 0c0-2.4 1.1-4 2.5-5.2.1 2 1 3 2.2 3.3-.7-4 .1-6.6 2.1-9.9z" fill="url(#g)"/><path d="M12 22a3.2 3.2 0 0 1-3.2-3.2c0-1.8 1.4-2.8 2.2-4.2 1.7 1.2 4.2 2.4 4.2 4.4A3.2 3.2 0 0 1 12 22z" fill="#fff" opacity=".6"/>`,
+    shield: () => `<path d="M12 1.8l8.2 3v6.4c0 5-3.4 9.1-8.2 11-4.8-1.9-8.2-6-8.2-11V4.8z" fill="url(#g)"/><path d="M8 11.8l3 3 5.2-5.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    clover: () => `<g fill="url(#g)"><circle cx="8.2" cy="8.2" r="4.6"/><circle cx="15.8" cy="8.2" r="4.6"/><circle cx="8.2" cy="15" r="4.6"/><circle cx="15.8" cy="15" r="4.6"/></g><path d="M12 12.5L17.5 22" stroke="#2ea44f" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="11.6" r="1.4" fill="#fff" opacity=".6"/>`,
+    flower: () => `<g fill="url(#g)">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="12" cy="6.4" rx="3.3" ry="4.6" transform="rotate(${a} 12 12)"/>`).join('')}</g><circle cx="12" cy="12" r="3.1" fill="#ffe27a"/>`,
+    wing: () => `<path d="M1.5 12.5c4.8-.8 7.4-4.2 9.2-9 .9 3.4 3.2 5.5 6.2 6.4-.8.4-1.6.6-2.4.7 2.8 1 4.6 2.4 7.4 3-2.9.5-4.8 1.8-5.8 3.9-1.2-1.4-2.6-2.2-4.4-2.5.6 1.5.6 2.8.2 4.1-2.4-1.9-3.6-4.2-4.2-6.7-.8.6-1.7.9-2.6 1-.5-.3-.9-.6-1.6-.9z" fill="url(#g)"/>`,
+    planet: () => `<circle cx="12" cy="12" r="6.2" fill="url(#g)"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-24 12 12)" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6"/><path d="M5.4 16.4A6.2 6.2 0 0 0 12 18.2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/>`
+  };
+  const bdgSvg = k => { const c = BDG[k]; if (!c || !BDP[k]) return ''; return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bg_${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs>${BDP[k]().replace(/url\(#g\)/g, `url(#bg_${k})`)}</svg>`; };
+  const bdgHtml = (k, st) => BDG[k] ? `<span class="q4-bdg q4b-${esc(st || 'float')}" data-b="${esc(k)}" title="${esc(BDG[k][0])}" style="--bc:${BDG[k][2]}">${bdgSvg(k)}</span>` : `<span class="q4-bdg q4b-${esc(st || 'float')} em">${esc(k)}</span>`;
+  const OLDT = { legend: '🏆 أسطورة قمران', star: '⭐ نجم قمران', vip: '💎 VIP', prince: '🤴 أمير القمر', queen: '👸 أميرة القمر' };
+  const FXK = ['theme', 'frame', 'ring', 'shape', 'beam', 'aura', 'cov', 'bg', 'name', 'font', 'badge', 'bs', 'title', 'ts', 'card', 'bio', 'stat', 'btn', 'fly', 'entry'];
+  function fxSheet(id, name, cur, who) {
+    const s = {}; FXK.forEach(k => s[k] = ''); Object.assign(s, cur || {}); delete s.on; if (!s.bs) s.bs = 'float'; if (s.title && !s.ts) s.ts = OLDT[s.title] ? s.title : 'gold'; if (OLDT[s.title]) s.title = OLDT[s.title].replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim();
+    const pill = (k, o) => `<button type="button" data-v="${esc(o[0])}" class="${s[k] === o[0] ? 'on' : ''}">${o[1]}</button>`;
+    const row = k => {
+      if (k === 'badge') return `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><div class="q4-fxo q4-bgl" data-fk="badge"><button type="button" data-v="" class="${!s.badge ? 'on' : ''}">⛔</button>${Object.keys(BDG).map(b => `<button type="button" data-v="${b}" title="${BDG[b][0]}" class="${s.badge === b ? 'on' : ''}">${bdgSvg(b)}</button>`).join('')}</div></div>`;
+      if (k === 'title') return `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><input class="q4-tin" id="fxTt" maxlength="22" value="${esc(s.title)}" placeholder="مثال: ملك الكلام · أسطورة · عاشق القمر"></div>`;
+      return `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><div class="q4-fxo" data-fk="${k}">${FXO[k].map(o => pill(k, o)).join('')}</div></div>`;
+    };
     const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div>
-      <h3>✨ إضافات المؤسس</h3><p class="q2-sub">${esc(name)} — كل إضافة تعمل أو تتوقف لوحدها، وترى النتيجة فوراً قبل الحفظ.</p>
+      <h3>✨ إضافات الملف</h3><p class="q2-sub">${esc(name)} — ${who === 'grant' ? 'تمنحها أنت لهذا المستخدم وتظهر لكل من يفتح ملفه' : 'كل إضافة تعمل أو تتوقف لوحدها'}. ترى النتيجة فوراً قبل الحفظ.</p>
       <div class="q4-pvs"><div class="q4-pvw"><div class="fp fp2 q4-pv" id="fxPv"></div></div><div class="q4-dsc" id="fxDsc"><b>معاينة مباشرة</b><span>اضغط أي خيار لترى شكله وطريقة عمله</span></div></div>
       ${FXG.map(g => `<h4 class="q4-gh">${g[0]}</h4>` + g[1].map(row).join('')).join('')}
       <div class="q4-fxbar"><button type="button" class="btn ghost" id="q2FxOff">إيقاف الكل</button><button type="button" class="btn" id="q2FxGo">حفظ</button></div></div>`);
     const paintPv = () => {
       const pv = $('fxPv'); if (!pv) return; pv.className = 'fp fp2 q4-pv'; Object.keys(pv.dataset).forEach(k => delete pv.dataset[k]);
       pv.innerHTML = `<div class="fp-cover" style="background:linear-gradient(135deg,#6a2c91,#c64d8a)"></div><div class="fp-body"><div class="fp-av">${window.people ? people.avatar(id, 'fp-pav') : ''}</div><h2>${esc(name)}</h2><small class="fp-un">@username</small><p class="fp-bio">هذه معاينة لشكل ملفك</p></div>`;
-      try { decorate(pv, { id, name, fx: s, founder: false }, true); } catch (e) { }
+      try { decorate(pv, { id, name, fx: Object.assign({}, s), founder: false }, true); } catch (e) { }
     };
     paintPv();
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
-    d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; s[k] = b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paintPv();
-      const it = FXO[k].find(o => o[0] === b.dataset.v); $('fxDsc').innerHTML = `<b>${esc(FXN[k][1])}: ${esc(it[1].replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim() || it[1])}</b><span>${esc(it[2] || (b.dataset.v ? '' : 'إيقاف هذه الإضافة فقط'))}${b.dataset.v ? ' — اضغط «حفظ» ليظهر في الملف، و«⛔ بدون» لإيقافه' : ''}</span>`; };
+    const tt = d.querySelector('#fxTt'); if (tt) tt.oninput = () => { s.title = tt.value.replace(/[<>]/g, '').slice(0, 22); if (s.title && !s.ts) s.ts = 'gold'; paintPv(); };
+    d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; if (!k) return; s[k] = b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paintPv();
+      const it = k === 'badge' ? [b.dataset.v, (BDG[b.dataset.v] || ['بدون'])[0], 'شارة عصرية منفصلة بجانب الاسم لا تتأثر بتأثير الاسم'] : (FXO[k].find(o => o[0] === b.dataset.v) || ['', '', '']); const dsc = $('fxDsc'); if (dsc) dsc.innerHTML = `<b>${esc(FXN[k][1])}: ${esc(String(it[1]).replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim() || it[1])}</b><span>${esc(it[2] || (b.dataset.v ? '' : 'إيقاف هذه الإضافة فقط'))}${b.dataset.v ? ' — اضغط «حفظ» ليظهر في الملف' : ''}</span>`; };
     const save = async (clear) => {
-      if (clear) Object.keys(FXO).forEach(k => s[k] = '');
+      if (clear) FXK.forEach(k => s[k] = '');
       const r = await api('/api/fx', { id, fx: s });
       if (r.ok) { shut('q2Sh'); say(r.j && r.j.fx ? '✅ تم الحفظ' : 'تم إيقاف كل الإضافات'); if (window.fprof) fprof.open(id); } else say('تعذّر الحفظ');
     };
@@ -410,27 +471,27 @@
   }
   function decorate(d, P, isMe) {
     if (!d || !P) return;
-    const h = d.querySelector('.fp-body h2');
-    if (P.founder && h && !h.querySelector('.q2-crown')) h.insertAdjacentHTML('beforeend', ' <span class="q2-crown" title="مؤسس قمران">👑</span>');
-    const fx = P.fx || {};
-    if (fx.badge && h && !h.querySelector('.q4-badge')) h.insertAdjacentHTML('beforeend', ` <span class="q4-badge">${esc(fx.badge)}</span>`);
-    const TT = { legend: '🏆 أسطورة قمران', star: '⭐ نجم قمران', vip: '💎 VIP', prince: '🤴 أمير القمر', queen: '👸 أميرة القمر' };
-    if (fx.title && h && !d.querySelector('.q4-title')) h.insertAdjacentHTML('afterend', `<span class="q4-title q4t-${esc(fx.title)}">${TT[fx.title] || ''}</span>`);
-    if (fx.aura || fx.frame || fx.name || fx.bg || fx.theme || fx.ring || fx.fly || fx.card || fx.entry || fx.shape || fx.cov || fx.stat || fx.btn || fx.beam || fx.font) {
+    const h = d.querySelector('.fp-body h2'), fx = P.fx || {};
+    if (h && !h.querySelector('.q4-nt')) { const nt = document.createElement('span'); nt.className = 'q4-nt'; while (h.firstChild) nt.appendChild(h.firstChild); h.appendChild(nt); }
+    if (P.founder && h && !h.querySelector('.q2-crown')) h.insertAdjacentHTML('beforeend', '<span class="q2-crown" title="مؤسس قمران">👑</span>');
+    if (fx.badge && h && !h.querySelector('.q4-bdg')) h.insertAdjacentHTML('beforeend', bdgHtml(fx.badge, fx.bs));
+    if (fx.title && h && !d.querySelector('.q4-title')) { const tx = OLDT[fx.title] || fx.title, ts = fx.ts || (OLDT[fx.title] ? fx.title : 'gold'); h.insertAdjacentHTML('afterend', `<span class="q4-title q4t-${esc(ts)}"><span>${esc(tx)}</span></span>`); }
+    if (['aura', 'frame', 'name', 'bg', 'theme', 'ring', 'fly', 'card', 'entry', 'shape', 'cov', 'stat', 'btn', 'beam', 'font', 'bio'].some(k => fx[k])) {
       d.classList.add('q2fx'); d.dataset.aura = fx.aura || ''; d.dataset.frame = fx.frame || 'none';
-      if (fx.stat) d.dataset.pstat = fx.stat; if (fx.btn) d.dataset.pbtn = fx.btn; if (fx.beam) d.dataset.beam = fx.beam; if (fx.font) d.dataset.nfont = fx.font;
-      if (fx.entry) d.dataset.entry = fx.entry; if (fx.shape) d.dataset.shape = fx.shape;
-      if (fx.cov) { const c1 = d.querySelector('.fp-cover'); if (c1 && !c1.querySelector('.q4-cov')) c1.insertAdjacentHTML('beforeend', `<span class="q4-cov q4c-${esc(fx.cov)}"><i></i><i></i></span>`); }
-      if (fx.card) d.dataset.pcard = fx.card; if (fx.ring) { const a0 = d.querySelector('.fp-av'); if (a0) { a0.classList.add('q4-ring', 'q4r-' + fx.ring); if (!a0.querySelector('.q4-rg')) a0.insertAdjacentHTML('afterbegin', '<u class="q4-rg"></u>'); } }
-      if (fx.fly) { const c0 = d.querySelector('.fp-cover'); if (c0 && !c0.querySelector('.q4-fly')) c0.insertAdjacentHTML('beforeend', `<span class="q4-fly q4f-${esc(fx.fly)}">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 7.3 + 5) % 96}%;--d:${(i * 0.53) % 4}s;--t:${4 + (i * 0.37) % 4}s;--z:${0.6 + (i % 5) * 0.18}"></i>`).join('')}</span>`); }
-      if (fx.bg) d.dataset.bgfx = fx.bg; if (fx.theme) d.dataset.ptheme = fx.theme;
-      if (h && fx.name) h.classList.add('q2n-' + fx.name);
+      ['stat:pstat', 'btn:pbtn', 'beam:beam', 'font:nfont', 'entry:entry', 'shape:shape', 'card:pcard', 'bio:pbio', 'bg:bgfx', 'theme:ptheme'].forEach(p => { const [k, a] = p.split(':'); if (fx[k]) d.dataset[a] = fx[k]; });
+      if (fx.cov) { const c1 = d.querySelector('.fp-cover'); if (c1 && !c1.querySelector('.q4-cov')) c1.insertAdjacentHTML('beforeend', `<span class="q4-cov q4c-${esc(fx.cov)}"><i></i><i></i><i></i></span>`); }
+      if (fx.ring) { const a0 = d.querySelector('.fp-av'); if (a0) { a0.classList.add('q4-ring', 'q4r-' + fx.ring); if (!a0.querySelector('.q4-rg')) a0.insertAdjacentHTML('afterbegin', '<u class="q4-rg"></u><u class="q4-rg q4-rg2"></u>'); } }
+      if (fx.fly) { const c0 = d.querySelector('.fp-cover'); if (c0 && !c0.querySelector('.q4-fly')) c0.insertAdjacentHTML('beforeend', `<span class="q4-fly q4f-${esc(fx.fly)}">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.1 + 4) % 96}%;--d:${-((i * 0.61) % 5).toFixed(2)}s;--t:${4 + (i * 0.37) % 4}s;--z:${0.7 + (i % 5) * 0.2};--h:${(i * 47) % 360}"></i>`).join('')}</span>`); }
+      if (h && fx.name) { const nt = h.querySelector('.q4-nt'); (nt || h).classList.add('q2n-' + fx.name); if (nt) nt.dataset.t = nt.textContent; }
       const a = d.querySelector('.fp-av'); if (a && fx.frame) { a.classList.add('q2-frame'); if (fx.frame === 'crown') a.insertAdjacentHTML('afterbegin', '<b class="q2-fcrown">👑</b>'); }
       const c = d.querySelector('.fp-cover'); if (c && (fx.aura || fx.bg)) c.insertAdjacentHTML('beforeend', (fx.aura ? '<span class="q2-aura"></span>' : '') + '<span class="q2-spark"></span>');
     }
-    if (FND.me) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-fxb'; b.textContent = '✨ إضافات المؤسس'; b.onclick = () => fxSheet(P.id, P.name, P.fx); acts.appendChild(b); } }
-    if (isAdm() && !isMe) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = '✒ كتابة توقيع'; b.onclick = () => sigSheet({ id: P.id, name: P.name, sig: P.sig, sg: P.sg }); acts.appendChild(b); } }
-    if (!isMe) { const acts = d.querySelector('.fp-acts'); if (acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-repb'; b.dataset.q2rep = 'user:' + P.id; b.textContent = '🚩 إبلاغ'; acts.appendChild(b); } }
+    const acts = d.querySelector('.fp-acts'), mkb = (cls, txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.onclick = fn; acts.appendChild(b); };
+    if (acts) {
+      if (FND.me || isAdm()) mkb('btn ghost q2-fxb', isMe ? '✨ إضافات الملف' : '🎁 منح إضافات الملف', () => fxSheet(P.id, P.name, P.fx, isMe ? '' : 'grant'));
+      if (isAdm() && !isMe) mkb('btn ghost', '✒ كتابة توقيع', () => sigSheet({ id: P.id, name: P.name, sig: P.sig, sg: P.sg, sigs: P.sigs, sigl: P.sigl }));
+      if (!isMe) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-repb'; b.dataset.q2rep = 'user:' + P.id; b.textContent = '🚩 إبلاغ'; acts.appendChild(b); }
+    }
   }
 
   /* ---------- التسجيل وتسجيل الدخول ---------- */
@@ -484,7 +545,6 @@
   setInterval(() => { if (loggedIn() && !booted) { booted = 1; loadWA(); renderMore(); setupSettings(); } if (!loggedIn()) booted = 0; }, 1500);
 
   /* أداء: إيقاف الحركات عندما تكون الشاشة مخفية */
-  try { document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('q4-bg', document.hidden)); } catch (e) { }
 
-  window.q2 = { founderId, founderRow, decorate, report, openMenu, adminPanel, helpPage, occHub, themesSheet, accountSheet, notifSheet, fxSheet, validUser, sigHtml, sigSheet, asalSheet, signup: SU };
+  window.q2 = { founderId, founderRow, decorate, report, openMenu, adminPanel, helpPage, occHub, themesSheet, accountSheet, notifSheet, fxSheet, validUser, sigHtml, sigSheet, bdgHtml, asalSheet, signup: SU };
 })();

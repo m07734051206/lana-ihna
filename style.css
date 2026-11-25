@@ -1798,7 +1798,7 @@ body.nolegacy:not(.haspt) [data-go="couple"],body.nolegacy:not(.haspt) [data-go=
 .pb-wave{height:30px;display:flex;align-items:center;gap:2px;cursor:pointer}
 .pb-wave b{flex:1;min-width:2px;max-width:5px;border-radius:3px;background:rgba(255,255,255,.35);transition:background .15s}
 .pb-wave b.on{background:var(--a2)}
-.pb-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted)}
+.pb-ar{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted)}
 .pb-spd{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.12);color:var(--ink)}
 .pc-rec{gap:10px}
 .rec-wv{flex:1;height:34px;display:flex;align-items:center;gap:2px;overflow:hidden;justify-content:flex-end}

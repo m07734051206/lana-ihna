@@ -399,7 +399,7 @@
   function audHtml(m) {
     const on = PLAY.id === m.id;
     const wv = (Array.isArray(m.wv) && m.wv.length ? m.wv : fakeWave(m.id)), bars = wv.map((v, i) => `<b style="height:${Math.max(12, Math.round((v + 2) / 33 * 100))}%"></b>`).join('');
-    return `<div class="pb-aud${on ? ' on' : ''}" data-aid="${m.id}"><button type="button" class="pb-play" aria-label="تشغيل">${on && PLAY.audio && !PLAY.audio.paused ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'}</button><span class="pb-mid"><span class="pb-wave" data-w="${wv.length}">${bars}</span><span class="pb-row"><span class="pb-dur">${fmtT(m.dur || 0)}</span><button type="button" class="pb-spd" aria-label="السرعة">${PLAY.rate || 1}×</button></span></span></div>`;
+    return `<div class="pb-aud${on ? ' on' : ''}" data-aid="${m.id}"><button type="button" class="pb-play" aria-label="تشغيل">${on && PLAY.audio && !PLAY.audio.paused ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'}</button><span class="pb-mid"><span class="pb-wave" data-w="${wv.length}">${bars}</span><span class="pb-ar"><span class="pb-dur">${fmtT(m.dur || 0)}</span><button type="button" class="pb-spd" aria-label="السرعة">${PLAY.rate || 1}×</button></span></span></div>`;
   }
   async function audSrc(m) {
     if (typeof m.aud === 'string') return m.aud;
