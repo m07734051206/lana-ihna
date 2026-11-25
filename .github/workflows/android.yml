@@ -2486,7 +2486,7 @@ jobs:
             }
             private String fxTitle(String k) {
               if ("legend".equals(k)) return "🏆 أسطورة قمران"; if ("star".equals(k)) return "⭐ نجم قمران"; if ("vip".equals(k)) return "💎 VIP";
-              if ("prince".equals(k)) return "🤴 أمير القمر"; if ("queen".equals(k)) return "👸 أميرة القمر"; return null;
+              if ("prince".equals(k)) return "🤴 أمير القمر"; if ("queen".equals(k)) return "👸 أميرة القمر"; if (k != null && !k.isEmpty()) return k; return null;
             }
             private void clearFx() {
               try {
@@ -2501,7 +2501,7 @@ jobs:
               clearFx(); final org.json.JSONObject fx = ffx.get(id); if (fx == null) return;
               try {
                 String nm = fx.optString("name", ""), fr = fx.optString("frame", ""), rn = fx.optString("ring", ""), th = fx.optString("theme", ""), bd = fx.optString("badge", ""), ti = fx.optString("title", "");
-                if (!bd.isEmpty()) ttl.setText(ttl.getText() + " " + bd);
+                if (!bd.isEmpty()) { String[][] bm = {{"verified","✔️"},{"crown","👑"},{"bolt","⚡"},{"moon","🌙"},{"heart","💖"},{"rocket","🚀"},{"diamond","💎"},{"star","⭐"},{"flame","🔥"},{"shield","🛡"},{"clover","🍀"},{"flower","🌸"},{"wing","🪽"},{"planet","🪐"}}; for (String[] e2 : bm) if (e2[0].equals(bd)) bd = e2[1]; ttl.setText(ttl.getText() + " " + bd); }
                 String tt = fxTitle(ti); if (tt != null) subT.setText(tt);
                 int[] tc = fxTheme(th); if (tc != null) hdBg.setColors(tc);
                 final int[] nc = fxCols(nm);
@@ -2574,7 +2574,7 @@ jobs:
               for (int i = from; i < it.length(); i++) {
                 org.json.JSONObject m = it.getJSONObject(i); if (m.optInt("del", 0) == 1) continue;
                 boolean mine = me.equals(m.optString("from"));
-                String t = m.optString("text", ""); boolean stk = m.has("st"); String art = stk ? artShow(m.optString("st", "")) : null; if (art != null) t = art; if (t.isEmpty()) t = m.has("aud") ? "🎤 رسالة صوتية" : m.has("vid") ? "🎥 فيديو" : stk ? "🎟 ملصق" : m.has("img") ? "📷 صورة" : "";
+                String t = m.optString("text", ""); boolean stk = m.has("st"); String art = stk ? artShow(m.optString("st", "")) : null; if (art != null) t = art; final boolean isAud = t.isEmpty() && m.has("aud"); if (t.isEmpty()) t = m.has("aud") ? "▶  ▁▃▅▇▅▃▂▄▆▄▂▃▅▃▂▁  🎤" : m.has("vid") ? "🎥 فيديو" : stk ? "🎟 ملصق" : m.has("img") ? "📷 صورة" : "";
                 if (t.isEmpty()) continue;
                 long tt = m.optLong("t", 0);
                 if (tt > 0 && (prevT == 0 || tt - prevT > 3600000L)) {
@@ -2587,6 +2587,7 @@ jobs:
                 LinearLayout wrap = new LinearLayout(this); wrap.setOrientation(LinearLayout.VERTICAL);
                 TextView b = mk(t, bigStk ? (txtStk ? 30 : 56) : stk ? 20 : 15, txtStk ? 0xFFFFD36E : Color.WHITE); b.setGravity(Gravity.START); b.setLineSpacing(0, 1.12f);
                 if (txtStk) b.setTypeface(Typeface.DEFAULT_BOLD);
+                if (isAud) { b.setTextColor(0xFFFFD36E); b.setTextSize(14); b.setLetterSpacing(0.06f); }
                 GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF9A58E6, 0xFF6236C4});
                 float r = dp(20), q = dp(6);
                 if (bigStk) { bg.setColor(0x00000000); }
