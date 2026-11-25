@@ -533,3 +533,21 @@ html.lite .fp-sig.sg-b-glass,html.lite .q2fx[data-pcard=glass] .fp-bio,html.lite
 .q2fx[data-entry] .fp-av{animation:q4Av 6s ease-in-out infinite}
 @keyframes q4Av{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 .q2fx[data-pcard=holo] .fp-bio,.q2fx[data-pcard=holo] .fp-sig{animation:q4Sh 6s linear infinite}
+
+/* ===== تحديث 41: صقل عام لكل الصفحات ===== */
+.page-head::before{background:none!important;padding:0!important;bottom:-8px;right:0;filter:drop-shadow(0 0 6px rgba(255,95,143,.6))}
+.page-head::after{width:calc(100% - 22px)!important;right:22px!important}
+.fd-stick{margin:0 -16px 8px!important;padding:8px 16px 18px!important;background:linear-gradient(180deg,rgba(14,8,26,.94) 60%,rgba(14,8,26,0))!important;-webkit-mask:linear-gradient(#000 78%,transparent);mask:linear-gradient(#000 78%,transparent);backdrop-filter:blur(10px)}
+#wnBox{bottom:calc(112px + env(safe-area-inset-bottom))!important}
+#wnBox .wn-c{max-height:56vh;overflow:auto;background:linear-gradient(150deg,rgba(58,23,96,.96),rgba(21,10,38,.97));backdrop-filter:blur(14px);border-radius:26px}
+#wnBox li{margin-bottom:2px}
+html{-webkit-tap-highlight-color:transparent;scroll-behavior:smooth}
+::selection{background:rgba(255,95,143,.4);color:#fff}
+:focus-visible{outline:2px solid rgba(255,214,120,.85);outline-offset:2px;border-radius:10px}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:9px}
+input::placeholder,textarea::placeholder{opacity:.55}
+.btn{transition:transform .15s,box-shadow .2s,filter .2s}.btn:active{transform:scale(.96);filter:brightness(1.08)}
+.fd-empty{border:1px dashed rgba(255,255,255,.16);background:radial-gradient(120% 120% at 50% 0,rgba(255,200,120,.07),transparent 70%);border-radius:22px}
+.brand{letter-spacing:.5px}
+.brand .h{display:inline-block;animation:q4bF 3.4s ease-in-out infinite}
+.q4-title,.q4-bdg{will-change:transform}
