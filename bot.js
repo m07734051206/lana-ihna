@@ -90,8 +90,8 @@
 
   /* ===== «ما الجديد؟» ===== */
   (function () {
-    const VER = '1.0.36', K = 'qamran_seen';
-    const ITEMS = ['✨ صقل شامل للتصميم: شعار قمران، فواصل العناوين، شريط البحث، وصندوق «ما الجديد» لا يغطي القائمة السفلية', '📋 إضافات الملف بقوائم مفتوحة وحركة مستمرة', '🎨 ثيمات وشارات وألقاب وتواقيع متعددة'];
+    const VER = '1.0.37', K = 'qamran_seen';
+    const ITEMS = ['🖌 لون مخصص للملف: يختار المسؤول أي لون فيتلوّن الملف كله (الخلفية والأزرار والأرقام)', '✨ صقل التصميم وقوائم الإضافات وحركات مستمرة', '🎨 ثيمات وشارات وألقاب وتواقيع متعددة'];
     const seen = () => { try { return localStorage.getItem(K); } catch (e) { return VER; } };
     function show() {
       if (seen() === VER || document.getElementById('wnBox') || !document.body.classList.contains('in')) return;

@@ -551,3 +551,11 @@ input::placeholder,textarea::placeholder{opacity:.55}
 .brand{letter-spacing:.5px}
 .brand .h{display:inline-block;animation:q4bF 3.4s ease-in-out infinite}
 .q4-title,.q4-bdg{will-change:transform}
+
+/* ===== تحديث 42: لون الملف المخصص ===== */
+.q2fx[data-ptheme=custom]{background:radial-gradient(80% 40% at 50% 0,rgba(var(--ar),.3),transparent),radial-gradient(60% 30% at 100% 60%,rgba(var(--br),.14),transparent),linear-gradient(180deg,#120a22,#0a0614)!important}
+.q4-acp{align-items:center}
+.q4-acp input[type=color]{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none}
+.q4-acp button[data-ac]{width:34px;height:34px;min-width:34px;padding:0;border-radius:50%}
+.q4-acp button[data-ac='']{width:auto;padding:0 12px;border-radius:99px}
+.q4-acc .q4-acp{display:none}.q4-acc.open .q4-acp{display:flex;flex-wrap:wrap;gap:10px}
