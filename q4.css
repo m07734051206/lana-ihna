@@ -492,3 +492,44 @@ html.lite .fp-sig.sg-b-glass,html.lite .q2fx[data-pcard=glass] .fp-bio,html.lite
 .q4-gh{margin:16px 0 6px;font-size:14px;opacity:.85}
 .fp-sigs .fp-sig{display:flex;flex-direction:column;justify-content:center;align-items:stretch}
 .fp-sigs .fp-sig .sg-r{flex:1}
+
+/* ===== تحديث 40: قوائم لكل إضافة + حركة مستمرة لكل ما كان ساكناً ===== */
+.q4-acc{padding:0;overflow:hidden}
+.q4-ach{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;background:none;color:inherit;font:inherit;text-align:right}
+.q4-ach i{font-style:normal;font-size:20px;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.1);flex:none}
+.q4-ach b{flex:1;font-size:14px}
+.q4-ach em{font-style:normal;font-size:12px;padding:4px 10px;border-radius:99px;background:linear-gradient(135deg,#ffe29a,#f2ac1a);color:#3b2200;font-weight:800;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q4-ach span{transition:transform .25s;opacity:.7}
+.q4-acc.open .q4-ach span{transform:rotate(180deg)}
+.q4-acc .q4-fxo{display:none;padding:0 10px 12px}
+.q4-acc.open .q4-fxo{display:grid;gap:6px;animation:q4Er .25s ease both}
+.q4-acc .q4-fxl button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:right;border-radius:14px;padding:9px 12px}
+.q4-acc .q4-fxl button b{font-size:13.5px}
+.q4-acc .q4-fxl button small{font-size:11.5px;opacity:.75;font-weight:400}
+.q4-acc .q4-fxl button.on small{opacity:.85}
+.q4-acc .q4-bgl{grid-template-columns:repeat(5,1fr)}
+.q4-acc .q4-bgl button{width:auto;align-items:center;border-radius:14px}
+/* ما كان ساكناً صار يتحرك باستمرار */
+.q2fx[data-pstat] .fp-stats{position:relative;overflow:hidden}
+.q2fx[data-pstat] .fp-stats::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-20deg);animation:q4Tsw 4.2s ease-in-out infinite;pointer-events:none}
+.q2fx[data-pstat=gold] .fp-stats{animation:q4Gb 3.4s ease-in-out infinite}
+@keyframes q4Gb{50%{box-shadow:0 0 30px rgba(255,200,90,.5)}}
+.q2fx[data-pstat=neon] .fp-stats{animation:sgNb 2.6s ease-in-out infinite}
+.q2fx[data-pcard=glass] .fp-bio,.q2fx[data-pcard=glass] .fp-sig{position:relative;overflow:hidden}
+.q2fx[data-pcard=glass] .fp-bio::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.2),transparent);transform:skewX(-20deg);animation:q4Tsw 5s ease-in-out infinite;pointer-events:none}
+.q2fx[data-pcard=gold] .fp-bio,.q2fx[data-pcard=gold] .fp-sig{animation:q4Gb 3.4s ease-in-out infinite}
+.q2fx[data-shape] .fp-av .pav,.q2fx[data-shape] .fp-av img{animation:q4Br 4s ease-in-out infinite}
+@keyframes q4Br{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.q2fx[data-pbtn=gradient] .fp-acts .btn:not(.ghost){background-size:250% 100%!important;background-image:linear-gradient(110deg,var(--a2,#ffd23f),var(--b,#ff5f8f),var(--a2,#ffd23f))!important;animation:q4Sh 4s linear infinite}
+.q2fx[data-pbtn=outline] .fp-acts .btn{animation:q4Ol 2.6s ease-in-out infinite}
+@keyframes q4Ol{50%{box-shadow:0 0 16px rgba(255,214,120,.6)}}
+.q2fx[data-nfont] .q4-nt:not([class*=q2n-]){animation:q4Nf 4s ease-in-out infinite}
+@keyframes q4Nf{50%{text-shadow:0 0 14px rgba(255,214,120,.65)}}
+.q2fx[data-frame=gold] .fp-av,.q2fx[data-frame=rainbow] .fp-av{animation:q4Bgl 3.5s ease-in-out infinite!important}
+@keyframes q4Bgl{50%{filter:brightness(1.18) saturate(1.2)}}
+.q2fx[data-pbio=quote] .fp-bio{animation:q4Fl3 5s ease-in-out infinite}
+@keyframes q4Fl3{50%{transform:translateY(-3px)}}
+.q2fx[data-entry] .fp-body{animation-iteration-count:1}
+.q2fx[data-entry] .fp-av{animation:q4Av 6s ease-in-out infinite}
+@keyframes q4Av{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.q2fx[data-pcard=holo] .fp-bio,.q2fx[data-pcard=holo] .fp-sig{animation:q4Sh 6s linear infinite}

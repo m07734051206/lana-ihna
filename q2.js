@@ -442,10 +442,12 @@
   function fxSheet(id, name, cur, who) {
     const s = {}; FXK.forEach(k => s[k] = ''); Object.assign(s, cur || {}); delete s.on; if (!s.bs) s.bs = 'float'; if (s.title && !s.ts) s.ts = OLDT[s.title] ? s.title : 'gold'; if (OLDT[s.title]) s.title = OLDT[s.title].replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim();
     const pill = (k, o) => `<button type="button" data-v="${esc(o[0])}" class="${s[k] === o[0] ? 'on' : ''}">${o[1]}</button>`;
+    const curLb = k => { if (k === 'badge') return s.badge ? (BDG[s.badge] ? BDG[s.badge][0] : s.badge) : 'بدون'; const o = FXO[k].find(x => x[0] === s[k]); return o ? String(o[1]).replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim() || o[1] : 'بدون'; };
+    const acc = (k, inner) => `<div class="q4-fxr q4-acc" data-ak="${k}"><button type="button" class="q4-ach"><i>${FXN[k][0]}</i><b>${FXN[k][1]}</b><em>${esc(curLb(k))}</em><span>▾</span></button>${inner}</div>`;
     const row = k => {
-      if (k === 'badge') return `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><div class="q4-fxo q4-bgl" data-fk="badge"><button type="button" data-v="" class="${!s.badge ? 'on' : ''}">⛔</button>${Object.keys(BDG).map(b => `<button type="button" data-v="${b}" title="${BDG[b][0]}" class="${s.badge === b ? 'on' : ''}">${bdgSvg(b)}</button>`).join('')}</div></div>`;
+      if (k === 'badge') return acc(k, `<div class="q4-fxo q4-bgl" data-fk="badge"><button type="button" data-v="" class="${!s.badge ? 'on' : ''}">⛔</button>${Object.keys(BDG).map(b => `<button type="button" data-v="${b}" title="${BDG[b][0]}" class="${s.badge === b ? 'on' : ''}">${bdgSvg(b)}</button>`).join('')}</div>`);
       if (k === 'title') return `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><input class="q4-tin" id="fxTt" maxlength="22" value="${esc(s.title)}" placeholder="مثال: ملك الكلام · أسطورة · عاشق القمر"></div>`;
-      return `<div class="q4-fxr"><div class="q4-fxh"><i>${FXN[k][0]}</i><div><b>${FXN[k][1]}</b></div></div><div class="q4-fxo" data-fk="${k}">${FXO[k].map(o => pill(k, o)).join('')}</div></div>`;
+      return acc(k, `<div class="q4-fxo q4-fxl" data-fk="${k}">${FXO[k].map(o => `<button type="button" data-v="${esc(o[0])}" class="${s[k] === o[0] ? 'on' : ''}"><b>${o[1]}</b>${o[2] ? `<small>${o[2]}</small>` : ''}</button>`).join('')}</div>`);
     };
     const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div>
       <h3>✨ إضافات الملف</h3><p class="q2-sub">${esc(name)} — ${who === 'grant' ? 'تمنحها أنت لهذا المستخدم وتظهر لكل من يفتح ملفه' : 'كل إضافة تعمل أو تتوقف لوحدها'}. ترى النتيجة فوراً قبل الحفظ.</p>
@@ -460,7 +462,8 @@
     paintPv();
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
     const tt = d.querySelector('#fxTt'); if (tt) tt.oninput = () => { s.title = tt.value.replace(/[<>]/g, '').slice(0, 22); if (s.title && !s.ts) s.ts = 'gold'; paintPv(); };
-    d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; if (!k) return; s[k] = b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paintPv();
+    d.onclick = e => { const h = e.target.closest('.q4-ach'); if (h) { const r = h.parentElement, was = r.classList.contains('open'); d.querySelectorAll('.q4-acc.open').forEach(x => x.classList.remove('open')); if (!was) { r.classList.add('open'); setTimeout(() => { try { r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) { } }, 60); } return; }
+      const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; if (!k) return; s[k] = b.dataset.v; { const ar = b.closest('.q4-acc'); if (ar) { const em = ar.querySelector('.q4-ach em'); if (em) em.textContent = curLb(k); ar.classList.remove('open'); } } b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paintPv();
       const it = k === 'badge' ? [b.dataset.v, (BDG[b.dataset.v] || ['بدون'])[0], 'شارة عصرية منفصلة بجانب الاسم لا تتأثر بتأثير الاسم'] : (FXO[k].find(o => o[0] === b.dataset.v) || ['', '', '']); const dsc = $('fxDsc'); if (dsc) dsc.innerHTML = `<b>${esc(FXN[k][1])}: ${esc(String(it[1]).replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim() || it[1])}</b><span>${esc(it[2] || (b.dataset.v ? '' : 'إيقاف هذه الإضافة فقط'))}${b.dataset.v ? ' — اضغط «حفظ» ليظهر في الملف' : ''}</span>`; };
     const save = async (clear) => {
       if (clear) FXK.forEach(k => s[k] = '');
