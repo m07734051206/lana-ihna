@@ -256,6 +256,7 @@ window.games = (function () {
       const st = S.st, pi = pOf(s), act = st.win === null && GM.ludo.seat(st) === s, fin = st.tok[s].filter(p => p === 56).length, you = online ? pi === S.pi : S.mode === 'ai' ? pi === 0 : false;
       const can = act && myTurn() && st.phase === 'roll' && !S.busy; let die = '';
       if (act) { const v = st.dseat === s && st.die ? st.die : 1, tum = S.tum === s; die = `<button type="button" class="gx-dsl${can ? ' rdy' : ''}${st.dseat === s && st.phase === 'move' ? ' live' : ''}" data-roll="1" aria-label="النرد">${cubeHtml(v, (tum ? 'tumble ' : '') + (S.settle === s ? 'settle' : ''))}</button>`; }
+      else if (st.dseat === s && st.die && st.win === null && !S.busy) die = `<span class="gx-dsl dim">${cubeHtml(st.die, '')}</span>`;
       const tag = act ? `<span class="gx-tn">${you ? (can ? 'ارمِ النرد' : st.phase === 'move' ? 'حرّك حجراً' : 'دورك') : 'دوره'}</span>` : '';
       return `<div class="gx-lpp${act ? ' act' : ''}${V.talk[pi] ? ' talk' : ''}${you ? ' me' : ''}" data-pi="${pi}" data-s="${s}" style="--c:${COL[s].a};--d:${COL[s].b}"><div class="gx-ava">${av(online ? S.room.p[pi] : '', nm(s), [COL[s].a, COL[s].b])}${mb(pi)}</div><div class="gx-inf"><b>${esc(nm(s))}${you && nm(s) !== 'أنت' ? ' (أنت)' : ''}</b><small class="gx-fl">${I.flag}${[0,1,2,3].map(k => `<u class="${k < fin ? 'on' : ''}"></u>`).join('')}</small>${tag}</div>${die}</div>`;
     };

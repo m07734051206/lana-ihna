@@ -752,3 +752,4 @@ body.gx-open{overflow:hidden}body.gx-open nav,body.gx-open .bnav,body.gx-open #n
 .gx-p .gx-ava .gx-av{width:42px;height:42px}
 #gxFs .gx-bt .btn{border-radius:99px;padding:10px 26px;backdrop-filter:blur(8px)}
 .gx-b.gx-hang{background:linear-gradient(135deg,#ff5a64,#c4162b)!important;border-color:transparent}.gx-b.gx-mic.live{background:linear-gradient(135deg,#2fe38a,#12a85e)!important}.gx-b.gx-mic.mut{background:linear-gradient(135deg,#ff5a64,#b8202e)!important}
+.gx-dsl.dim{opacity:.55;filter:grayscale(.3);transform:scale(.8)}
