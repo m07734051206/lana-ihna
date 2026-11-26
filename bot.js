@@ -90,8 +90,8 @@
 
   /* ===== «ما الجديد؟» ===== */
   (function () {
-    const VER = '1.0.39', K = 'qamran_seen';
-    const ITEMS = ['🎲🎲 لودو بنردين: اختياري عند بدء اللعبة (أو نرد واحد كلاسيكي) — تستعمل كل رقم لتحريك حجر وتختار الرقم الذي تبدأ به', '🎲 لودو وإكس-أو أونلاين مع صديق'];
+    const VER = '1.0.41', K = 'qamran_seen';
+    const ITEMS = ['🎭 الملصقات والرسائل تظهر فوق صورة صاحبها مثل لودو','🎙 أيقونات مرسومة بدل الرموز، وشارة مايك على صورة كل لاعب (مفتوح/مكتوم)','🏁 تقدّم الأحجار بنقاط مضيئة وشكل أحدث للوحات'];
     const seen = () => { try { return localStorage.getItem(K); } catch (e) { return VER; } };
     function show() {
       if (seen() === VER || document.getElementById('wnBox') || !document.body.classList.contains('in')) return;
