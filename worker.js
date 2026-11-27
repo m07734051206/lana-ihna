@@ -183,7 +183,6 @@ async function notify(env, uid, n, pushKind) {
   } catch (e) { }
   await pushTo(env, uid, { kind: pushKind || n.k, title: n.title, body: n.body, go: n.go || 'home', tag: n.tag || '', from: n.from || '' });
 }
-async function inviteMsg(env, from, to, text) { try { const t2 = Date.now() + 1, mid = 'msg_' + String(t2).padStart(13, '0') + '_' + randHex(2).slice(0, 4); await env.DB.prepare('INSERT INTO kv (k, v, u) VALUES (?, ?, ?)').bind(mid, JSON.stringify({ id: mid, from, t: t2, room: 'main', pk: pairKey(from, to), text }), t2).run(); } catch (e) { } }
 const TOUCH = { heart: ['💓', 'لمسك', 'touch'], kiss: ['😘', 'أرسل لك قبلة', 'touch'], miss: ['🥺', 'اشتاق لك', 'touch'], morning: ['☀️', 'يقول لك صباح الخير', 'touch'], think: ['💭', 'يفكر فيك الآن', 'ping'] };
 // ===== توقيعات وإضافات الملف (تحديث 39) =====
 const SGL = { f: ['ruqaa', 'naskh', 'kufi', 'thuluth', 'hand', 'bold', 'serif'], c: ['gold', 'rose', 'aqua', 'violet', 'mint', 'white', 'sunset', 'ocean', 'flame', 'candy', 'aurora', 'lava'], e: ['none', 'glow', 'shine', 'wave', 'neon', 'rainbow', 'type', 'float', 'sparkle', 'glitch', 'pulse', 'swing', 'flicker'], r: ['solid', 'dashed', 'double', 'rainbow', 'glow', 'none'], v: ['mid', 'slow', 'fast'], h: ['none', 'soft', 'long', 'emboss'], a: ['c', 'r'], d: ['line', 'none', 'dots', 'wave', 'stars'], o: ['none', 'stars', 'moon', 'rose', 'butterfly', 'crown', 'heart', 'bolt', 'flame', 'diamond'], b: ['soft', 'glass', 'solid', 'none', 'ticket', 'neon', 'grad', 'stamp', 'ribbon', 'speech', 'quote', 'brackets'] };
@@ -256,21 +255,16 @@ const GM = (function () {
     init(seats, nd) { const tok = {}; seats.forEach(s => tok[s] = [-1, -1, -1, -1]); return { game: 'ludo', seats, tok, nd: nd === 2 ? 2 : 1, turn: 0, die: 0, dv: [], used: [], si: 0, bonus: 0, dseat: -1, sixes: 0, phase: 'roll', win: null, last: null, v: 0 }; },
     seat(st) { return st.seats[st.turn]; },
     moves(st) { if (st.phase !== 'move') return []; const s = ludo.seat(st), d = st.die, l = []; st.tok[s].forEach((p, i) => { if (p === -1) { if (d === 6) l.push(i); } else if (p + d <= 56) l.push(i); }); return l; },
-    pass(st) { st.sixes = 0; st.bonus = 0; st.dv = []; st.used = []; st.turn = (st.turn + 1) % st.seats.length; st.phase = 'roll'; },
+    pass(st) { st.sixes = 0; st.bonus = 0; st.turn = (st.turn + 1) % st.seats.length; st.phase = 'roll'; },
     fix(st) { const n = st.dv.length; for (let k = 0; k < n; k++) { const i = (st.si + k) % n; if (st.used[i]) continue; st.si = i; st.die = st.dv[i]; if (ludo.moves(st).length) return true; } return false; },
-    endTurn(st) { if (st.bonus) { st.bonus = 0; st.phase = 'roll'; st.dv = []; st.used = []; st.sixes = 0; } else ludo.pass(st); },
+    endTurn(st) { if (st.bonus) { st.bonus = 0; st.phase = 'roll'; } else ludo.pass(st); },
     roll(st, rnd, rnd2) {
       if (st.win !== null || st.phase !== 'roll') return 'phase';
-      const a = 1 + Math.floor(rnd * 6);
-      if (!st.dv.length || st.used.every(x => x)) { st.dv = []; st.used = []; st.sixes = 0; }
-      st.dseat = ludo.seat(st); st.last = null; st.bonus = 0; st.v++; st.die = a;
-      if (a === 6) {
-        st.sixes++;
-        if (st.sixes >= 3) { st.last = { seat: st.dseat, pass: 1, why: 'six3', dv: st.dv.concat([6]) }; ludo.pass(st); return ''; }
-        st.dv.push(6); st.used.push(0); return '';
-      }
-      st.dv.push(a); st.used.push(0); st.phase = 'move'; st.si = st.dv.length - 1;
-      if (!ludo.fix(st)) { st.last = { seat: st.dseat, pass: 1 }; ludo.pass(st); }
+      const a = 1 + Math.floor(rnd * 6), b = st.nd === 2 ? 1 + Math.floor((rnd2 == null ? Math.random() : rnd2) * 6) : 0;
+      st.dv = st.nd === 2 ? [a, b] : [a]; st.used = st.dv.map(() => 0); st.si = 0; st.die = a; st.dseat = ludo.seat(st); st.last = null; st.bonus = 0; st.v++;
+      if (st.dv.includes(6)) st.sixes++; else st.sixes = 0;
+      if (st.sixes >= 3) { st.last = { seat: st.dseat, pass: 1, why: 'six3' }; ludo.pass(st); return ''; }
+      st.phase = 'move'; if (!ludo.fix(st)) { st.last = { seat: st.dseat, pass: 1 }; ludo.pass(st); }
       return '';
     },
     sel(st, i) { if (st.phase !== 'move' || !(i >= 0 && i < st.dv.length) || st.used[i]) return 'bad'; const o = st.si; st.si = i; st.die = st.dv[i]; if (!ludo.moves(st).length) { st.si = o; st.die = st.dv[o]; return 'bad'; } st.v++; return ''; },
@@ -280,7 +274,7 @@ const GM = (function () {
       if (np <= 50) { const a = abs(s, np); if (!safe(a)) for (const o of st.seats) { if (o === s) continue; st.tok[o].forEach((q, j) => { if (q >= 0 && q <= 50 && abs(o, q) === a) { st.tok[o][j] = -1; cap++; } }); } }
       const fin = np === 56; st.last = { seat: s, ti, from: p, to: np, cap, fin, die: d }; st.v++; st.used[st.si] = 1;
       if (st.tok[s].every(x => x === 56)) { st.win = s; st.phase = 'over'; return ''; }
-      if (cap || fin) st.bonus = 1;
+      if (d === 6 || cap || fin) st.bonus = 1;
       const nx = st.used.findIndex(u => !u);
       if (nx >= 0) { st.si = nx; st.die = st.dv[nx]; if (!ludo.fix(st)) ludo.endTurn(st); } else ludo.endTurn(st);
       return '';
@@ -739,7 +733,6 @@ export default {
         const str = (x, max) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
         if ('name' in b) { n.name = str(b.name, 24) || cur.name; }
         if ('bio' in b) n.bio = str(b.bio, 160);
-        if ('sig' in b) { const t = cleanTxt(b.sig, 60), old = (cur.sigs && cur.sigs[0] && cur.sigs[0].sg) || cur.sg || null, cs = cleanSigs(t ? [{ sig: t, sg: old }] : [], cur.sigl); n.sigs = cs.sigs.length ? cs.sigs : null; n.sigl = cs.sigl; n.sig = cs.sigs[0] ? cs.sigs[0].sig : ''; n.sg = cs.sigs[0] ? cs.sigs[0].sg : null; }
         if ('status' in b) n.status = str(b.status, 40);
         if ('cg' in b) n.cg = Math.max(0, Math.min(9, parseInt(b.cg, 10) || 0));
         if ('cover' in b) { if (b.cover === '') await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('usr_cv_' + uid).run(); else if (typeof b.cover === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.cover) && b.cover.length <= 230000) await kvPut(env, 'usr_cv_' + uid, { img: b.cover, t: Date.now() }); else return json({ error: 'bad_cover' }, 400); }
@@ -772,7 +765,7 @@ export default {
         const posts = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + id + '\\_%').first()).c || 0;
         const fr = (await frRows(env, id)).filter(r => r.st === 'ok').length;
         const st = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\' AND k > ?").bind('st\\_' + id + '\\_%', 'st_' + id + '_' + String(Date.now() - 864e5).padStart(13, '0')).first()).c || 0;
-        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, photo: pf.photo || '', role: pf.role, fx: pf.fx || null, sig: rel === 'self' ? '' : (pf.sig || ''), sg: rel === 'self' ? null : pf.sg, sigs: rel === 'self' ? null : (pf.sigs || null), sigl: pf.sigl || 'col' || null, pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', fok: rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends' && rel === 'ok'), fv: rel === 'self' ? pf.fv : undefined, stats: full ? { posts, friends: (rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends')) ? fr : -1, story: st > 0 } : null, now: Date.now() });
+        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, photo: pf.photo || '', role: pf.role, fx: pf.fx || null, sig: pf.sig || '', sg: pf.sg, sigs: pf.sigs || null, sigl: pf.sigl || 'col' || null, pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', fok: rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends' && rel === 'ok'), fv: rel === 'self' ? pf.fv : undefined, stats: full ? { posts, friends: (rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends')) ? fr : -1, story: st > 0 } : null, now: Date.now() });
       }
       if (p === '/api/user/friends' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
@@ -962,7 +955,7 @@ export default {
           const n = b.n === 5 ? 5 : 3, st = game === 'xo' ? GM.xo.init(n) : GM.ludo.init([0, 2], b.nd === 2 ? 2 : 1), id = randHex(6);
           const room = { id, game, p: [me, to], names: [await nameOf(me), await nameOf(to)], status: 'invite', st, upd: tnow, v: 1, by: me, cfg: { n, nd: b.nd === 2 ? 2 : 1 } };
           await kvPut(env, 'gm_' + id, room); await gmPush(env, me, id); await gmPush(env, to, id);
-          await notify(env, to, { k: 'game', from: me, title: room.names[0], body: 'يدعوك للعب ' + GMNAME[game], go: 'games' }, 'ping'); await inviteMsg(env, me, to, '🎮 دعوة للعب ' + GMNAME[game] + ' — افتح صفحة الألعاب للدخول');
+          await notify(env, to, { k: 'game', from: me, title: room.names[0], body: 'يدعوك للعب ' + GMNAME[game], go: 'games' }, 'ping');
           return json({ room: wrap(room) });
         }
         if (p === '/api/gm/inbox' && !POST) {
@@ -994,19 +987,6 @@ export default {
           else { const seat = r.st.seats[pi]; if (GM.ludo.seat(r.st) !== seat) err = 'turn'; else if (b.a === 'roll') err = GM.ludo.roll(r.st, gmRnd(), gmRnd()); else if (b.a === 'sel') err = GM.ludo.sel(r.st, parseInt(b.c, 10)); else if (b.a === 'move') err = GM.ludo.move(r.st, parseInt(b.c, 10)); }
           if (err) return json({ error: err, room: wrap(r) }, 409);
           r.upd = tnow; r.v++; await kvPut(env, 'gm_' + r.id, r); return json({ room: wrap(r) });
-        }
-        if (p === '/api/gm/x') {
-          let b = {}; if (POST) { try { b = await readBody(request, 12000); } catch { return json({ error: 'bad_request' }, 400); } }
-          const id = String(POST ? b.id : (url.searchParams.get('id') || '')).replace(/[^a-z0-9]/gi, ''), r = await kvGet(env, 'gm_' + id, null), pi = r ? r.p.indexOf(me) : -1;
-          if (!r || pi < 0) return json({ error: 'not_found' }, 404);
-          if (POST) {
-            const key = 'gmx_' + id + '_' + pi, d = await kvGet(env, key, { chat: [], sigs: [], cn: 0, sn: 0 });
-            if (b.chat && typeof b.chat === 'object') { const k = b.chat.k === 's' ? 's' : 't', v = k === 's' ? (/^[ab]\d+_\d+$/.test(String(b.chat.v)) ? String(b.chat.v) : '') : cleanTxt(b.chat.v, 80); if (v) { d.cn++; d.chat.push({ n: d.cn, k, v, t: tnow }); d.chat = d.chat.slice(-30); } }
-            if (typeof b.sig === 'string' && b.sig.length < 9000) { d.sn++; d.sigs.push({ n: d.sn, m: b.sig, t: tnow }); d.sigs = d.sigs.slice(-40); }
-            await kvPut(env, key, d); return json({ ok: 1 });
-          }
-          const d = await kvGet(env, 'gmx_' + id + '_' + (1 - pi), null), c = Number(url.searchParams.get('c')) || 0, s = Number(url.searchParams.get('s')) || 0;
-          return json({ chat: d ? d.chat.filter(x => x.n > c) : [], sigs: d ? d.sigs.filter(x => x.n > s) : [], c: d ? d.cn : 0, s: d ? d.sn : 0 });
         }
         return json({ error: 'not_found' }, 404);
       }
@@ -1224,7 +1204,7 @@ export default {
         if (!(await authed(request, env))) return deny(request);
         let b; try { b = await readBody(request); } catch { return json({ error: 'bad_request' }, 400); }
         const me = uidOf(request), to = String(b.to || ''), T = TOUCH[b.kind];
-        if (!T || T[2] !== 'ping') return json({ error: 'bad_request' }, 400);   // أُزيلت اللمسات
+        if (!T) return json({ error: 'bad_request' }, 400);
         if ((await relOf(env, me, to)) !== 'ok') return json({ error: 'not_friends' }, 403);
         const mp = await getProfile(env, me);
         await bg(notify(env, to, { k: 'touch', from: me, tk: b.kind, title: mp.name + ' ' + T[0], body: T[1], go: 'notifs' }, T[2]));
@@ -1328,9 +1308,8 @@ export default {
           const pf = await getProfile(env, u); return json({ id: u, name: pf.name, gender: pf.gender || '', photo: pf.photo || '' });
         }
         if (p === '/api/cinema/room' && request.method === 'GET') {
-          if (url.searchParams.get('last')) { const lid = await kvGet(env, 'cr_last_' + me, ''); const r0 = lid ? await kvGet(env, roomKey(String(lid)), null) : null; if (!r0 || Date.now() - r0.ts > ROOM_TTL || (r0.emptyAt && Date.now() - r0.emptyAt > 600000) || (!r0.members.includes(me) && !r0.inv.includes(me))) return json({ last: null }); return json({ last: { id: r0.id, title: r0.title, vid: r0.vid, n: r0.members.length, left: r0.emptyAt ? Math.max(0, 600000 - (Date.now() - r0.emptyAt)) : 0 } }); }
           const r = await kvGet(env, roomKey(String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/g, '')), null);
-          if (!r || Date.now() - r.ts > ROOM_TTL || (r.emptyAt && Date.now() - r.emptyAt > 600000)) return json({ error: 'gone' }, 404);
+          if (!r || Date.now() - r.ts > ROOM_TTL) return json({ error: 'gone' }, 404);
           if (!r.members.includes(me) && !r.inv.includes(me)) return json({ error: 'forbidden' }, 403);
           const names = {}; if (url.searchParams.get('nm') !== '0') for (const u of new Set([...r.members, ...r.inv])) { const pf = await getProfile(env, u); names[u] = { name: pf.name, photo: pf.photo ? 1 : 0 }; }
           const out = { room: r, names, now: Date.now() };
@@ -1343,18 +1322,18 @@ export default {
         if (p === '/api/cinema/room' && request.method === 'POST') {
           let b; try { b = await readBody(request, 9000); } catch { return json({ error: 'bad_request' }, 400); }
           const mp = await getProfile(env, me);
-          const inviteAll = async (r, ids) => { let n = 0; for (let f of ids || []) { f = String(f); if (f === me || r.members.includes(f) || r.inv.includes(f)) continue; if ((await relOf(env, me, f)) !== 'ok') continue; r.inv.push(f); n++; await bg(notify(env, f, { k: 'cine', from: me, room: r.id, title: mp.name + ' يدعوك لمشاهدة معاً 🎬', body: r.title || 'فيلم', go: 'movies' }, 'ping')); await inviteMsg(env, me, f, '🎬 دعوة لمشاهدة معاً: ' + (r.title || 'فيلم') + ' — افتح السينما للدخول'); } return n; };
+          const inviteAll = async (r, ids) => { let n = 0; for (let f of ids || []) { f = String(f); if (f === me || r.members.includes(f) || r.inv.includes(f)) continue; if ((await relOf(env, me, f)) !== 'ok') continue; r.inv.push(f); n++; await bg(notify(env, f, { k: 'cine', from: me, room: r.id, title: mp.name + ' يدعوك لمشاهدة معاً 🎬', body: r.title || 'فيلم', go: 'movies' }, 'ping')); } return n; };
           if (b.act === 'create') {
             const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).replace(/[^a-z0-9]/g, '');
             const r = { id, host: me, members: [me], inv: [], vid: String(b.vid || '').replace(/[^\w-]/g, '').slice(0, 20), title: String(b.title || '').slice(0, 120), st: { p: 0, t: 0, at: Date.now(), by: me }, chat: [], ts: Date.now() };
-            await inviteAll(r, b.invite); await kvPut(env, roomKey(id), r); await kvJ(env, 'cr_last_' + me, id); return json({ ok: true, id });
+            await inviteAll(r, b.invite); await kvPut(env, roomKey(id), r); return json({ ok: true, id });
           }
           const id = String(b.id || '').replace(/[^a-z0-9]/g, ''), r = await kvGet(env, roomKey(id), null);
-          if (!r || Date.now() - r.ts > ROOM_TTL || (r.emptyAt && Date.now() - r.emptyAt > 600000)) return json({ error: 'gone' }, 404);
+          if (!r || Date.now() - r.ts > ROOM_TTL) return json({ error: 'gone' }, 404);
           const mem = r.members.includes(me);
-          if (b.act === 'join') { if (!mem) { if (!r.inv.includes(me)) return json({ error: 'forbidden' }, 403); r.inv = r.inv.filter(x => x !== me); r.members.push(me); delete r.emptyAt; await kvJ(env, 'cr_last_' + me, id); r.chat.push({ u: me, x: '— انضم —', t: Date.now(), sys: 1 }); } }
+          if (b.act === 'join') { if (!mem) { if (!r.inv.includes(me)) return json({ error: 'forbidden' }, 403); r.inv = r.inv.filter(x => x !== me); r.members.push(me); r.chat.push({ u: me, x: '— انضم —', t: Date.now(), sys: 1 }); } }
           else if (!mem) return json({ error: 'forbidden' }, 403);
-          else if (b.act === 'leave') { { const t0 = r.st.p ? r.st.t + (Date.now() - r.st.at) / 1000 : r.st.t; r.st = { p: 0, t: t0, at: Date.now(), by: me }; } r.members = r.members.filter(x => x !== me); if (!r.members.length) r.emptyAt = Date.now(); if (!r.inv.includes(me)) r.inv.push(me); r.chat.push({ u: me, x: '— غادر —', t: Date.now(), sys: 1 }); try { await kvPut(env, 'cr_rt_' + id + '_' + me, null); await kvPut(env, 'cr_sg_' + id + '_' + me, []); } catch (e) { } }
+          else if (b.act === 'leave') { if (r.host === me) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(roomKey(id)).run(); return json({ ok: true, closed: true }); } r.members = r.members.filter(x => x !== me); if (!r.inv.includes(me)) r.inv.push(me); r.chat.push({ u: me, x: '— غادر —', t: Date.now(), sys: 1 }); try { await kvPut(env, 'cr_rt_' + id + '_' + me, null); await kvPut(env, 'cr_sg_' + id + '_' + me, []); } catch (e) { } }
           else if (b.act === 'invite') { await inviteAll(r, b.ids); }
           else if (b.act === 'state') {
             if (b.vid !== undefined) { r.vid = String(b.vid).replace(/[^\w-]/g, '').slice(0, 20); r.title = String(b.title || r.title).slice(0, 120); }
@@ -1415,26 +1394,6 @@ export default {
         n.sig = cs.sigs[0] ? cs.sigs[0].sig : ''; n.sg = cs.sigs[0] ? cs.sigs[0].sg : null;
         await putProfile(env, id, n); await logAct(env, ad.name || 'مسؤول', 'توقيع الملف: ' + id);
         return json({ ok: true });
-      }
-      if (p === '/api/ai' && request.method === 'POST') {   // وكيل الدردشة الذكية: المفتاح سرّ بالسيرفر (GEMINI_KEY) — إن لم يُضبط يرجع 503 والتطبيق يستعمل الاتصال المباشر
-        if (!(await authed(request, env))) return deny(request);
-        if (!env.GEMINI_KEY) return json({ error: 'no_key' }, 503);
-        let b; try { b = await readBody(request, 60000); } catch { return json({ error: 'bad_request' }, 400); }
-        const cs = Array.isArray(b.contents) ? b.contents.slice(-20) : [];
-        if (!cs.length || cs.some(c => !c || !['user', 'model'].includes(c.role) || !Array.isArray(c.parts) || typeof (c.parts[0] || {}).text !== 'string')) return json({ error: 'bad_request' }, 400);
-        const payload = JSON.stringify({ systemInstruction: { parts: [{ text: String(b.system || '').slice(0, 6000) }] }, contents: cs.map(c => ({ role: c.role, parts: [{ text: c.parts[0].text.slice(0, 4000) }] })), generationConfig: { temperature: 0.9, maxOutputTokens: 600 } });
-        let lastS = 502;
-        for (const model of String(env.GEMINI_MODELS || 'gemini-2.5-flash-lite,gemini-2.5-flash').split(',').map(x => x.trim()).filter(Boolean)) {
-          for (let t = 0; t < 2; t++) {
-            try {
-              const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: payload, signal: AbortSignal.timeout(20000) });
-              lastS = r.status;
-              if (r.ok) { const j = await r.json().catch(() => ({})); const tx = (((j.candidates || [])[0] || {}).content?.parts || []).map(x => x.text || '').join('').trim(); if (tx) return json({ text: tx, model }); break; }
-              if (r.status < 500) break;
-            } catch (e) { lastS = 504; }
-          }
-        }
-        return json({ error: 'ai_failed', status: lastS }, 502);
       }
       if (p === '/api/fx' && request.method === 'POST') {
         if (!(await authed(request, env))) return deny(request);

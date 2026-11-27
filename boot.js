@@ -6,7 +6,7 @@ authBoot();
 /* وضع خفيف تلقائي: لو الجهاز بطيء (أقل من ~38 إطار/ثانية) نوقف التمويه والحركات اللانهائية */
 (function () {
   const KEY = 'lana_lite';
-  let lite = false; try { lite = localStorage.getItem(KEY) === '1'; } catch (e) {}   /* كان الافتراضي «خفيف» دائماً فتتوقف كل الحركات بعد دورة واحدة */
+  let lite = true; try { lite = localStorage.getItem(KEY) !== '0'; } catch (e) {}
   const apply = on => { document.body.classList.toggle('lite', on); if (on) document.body.classList.remove('fx'); };
   apply(lite);
   let tries = 0;
@@ -21,7 +21,3 @@ authBoot();
   }
   window.lanaLite = { on: () => { apply(true); try { localStorage.removeItem(KEY); } catch (e) {} }, off: () => { apply(false); document.body.classList.add('fx'); try { localStorage.setItem(KEY, '0'); } catch (e) {} } };
 })();
-
-/* تحديث تلقائي عند الرجوع للتطبيق */
-(function () { let t = 0; const run = () => { if (document.hidden || Date.now() - t < 1500) return; t = Date.now(); [() => refresh(), () => MAIN.pull(), () => pollNotifs(), () => checkInc()].forEach(f => { try { f(); } catch (e) { } }); };
-  addEventListener('pageshow', run); addEventListener('focus', run); addEventListener('online', run); document.addEventListener('visibilitychange', run); })();
