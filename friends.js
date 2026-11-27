@@ -31,11 +31,13 @@
       if (was !== !!pt) { ['couple', 'miles'].includes(curV()) && (typeof renderCouple === 'function') && (curV() === 'couple' ? renderCouple() : renderMiles()); try { window.go && !pt && ['couple', 'miles'].includes(curV()) && go('home'); } catch (e) { } }
     } catch (e) { }
   }
+  let lastFr = 0;
   async function loadFriends() {
     const { ok, j } = await api('/api/friends'); if (!ok || !j) return;
     F.friends = j.friends || []; F.incoming = j.incoming || []; F.outgoing = j.outgoing || []; F.blocked = j.blocked || []; saveCache();
     try { const r = await api('/api/partner'); if (r.ok && r.j) { F.pt = r.j; people().addProfiles([r.j.partner].filter(Boolean).concat(r.j.incoming || [], r.j.outgoing || [])); syncPt(); } } catch (e) { }
     try { people().addProfiles(F.friends); } catch (e) { }
+    lastFr = Date.now();
     F.ready = true; rebuildBd();
   }
   function rebuildBd() {
@@ -288,8 +290,6 @@
     const mid = (people().me() || {}).id, sn = SEEN(), mine = ST.find(u => u.id === mid);
     let html = `<button type="button" class="st-c" data-story="${mine ? mid : 'add'}"><span class="st-r ${mine ? 'has' : 'add'}">${mine ? av(mid, 'st-av') : '<i>＋</i>'}</span><small>قصتي</small></button>` + (mine ? '<button type="button" class="st-c" data-story="add"><span class="st-r add"><i>＋</i></span><small>إضافة</small></button>' : '') +
       ST.filter(u => u.id !== mid).map(u => { const last = u.items[u.items.length - 1].t, seen = (sn[u.id] || 0) >= last; return `<button type="button" class="st-c" data-story="${u.id}"><span class="st-r ${seen ? 'seen' : 'has'}">${av(u, 'st-av')}</span><small>${esc(u.name)}</small></button>`; }).join('');
-      const have = new Set(ST.map(u => u.id));
-      html += F.friends.filter(f => f.status && !have.has(f.id)).map(f => `<button type="button" class="st-c" data-fprof="${f.id}"><span class="st-r stat">${av(f, 'st-av')}<em class="st-tx">${esc(f.status).slice(0, 14)}</em></span><small>${esc(f.name)}</small></button>`).join('');
       ['frStories', 'hmStories'].forEach(id => { const b = $$(id); if (b) b.innerHTML = html; });
   }
   async function addStory() {
@@ -358,10 +358,10 @@
   let running = false;
   async function loop() {
     if (running) return; running = true;
-    try { if (isIn()) { if (!F.ready) { await loadFriends(); await loadChats(); paint(); } await pollNotifs(); if (curV() === 'friends' && F.tab === 'chats') { await loadChats(); paintFriends(); } if (curV() === 'inbox') { await loadChats(); paintInbox(); } } } catch (e) { }
+    try { if (isIn()) { if (!F.ready) { await loadFriends(); await loadChats(); paint(); } await pollNotifs(); if (!document.hidden && Date.now() - lastFr > 90000) { await loadFriends(); paintFriends(); try { paintChip(); } catch (e) { } } if (curV() === 'friends' && F.tab === 'chats') { await loadChats(); paintFriends(); } if (curV() === 'inbox') { await loadChats(); paintInbox(); } } } catch (e) { }
     running = false; setTimeout(loop, !isIn() ? 2000 : document.hidden ? 20000 : curV() === 'friends' ? 2500 : 3500);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNotifs(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollNotifs(); if (isIn() && Date.now() - lastFr > 20000) loadFriends().then(() => { try { paintFriends(); paintChip(); } catch (e) { } }); } });
   loop();
   window.friends = { addStory, paintStories, loadStories, act: friendAct, partnerAct, sheet, closeSheet, partner: () => F.pt.partner, isFriend: id => !!F.friends.find(x => x.id === id), openStory: async id => { await loadStories(); viewStory(id); }, hasStory: id => !!ST.find(u => u.id === id), pulse, rebuildBd, refresh, think, touchQuick, openChat, msgUnread, paintChip, onGo, list: () => F.friends };
 })();

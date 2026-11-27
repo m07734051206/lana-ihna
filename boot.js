@@ -6,7 +6,7 @@ authBoot();
 /* وضع خفيف تلقائي: لو الجهاز بطيء (أقل من ~38 إطار/ثانية) نوقف التمويه والحركات اللانهائية */
 (function () {
   const KEY = 'lana_lite';
-  let lite = true; try { lite = localStorage.getItem(KEY) !== '0'; } catch (e) {}
+  let lite = false; try { lite = localStorage.getItem(KEY) === '1'; } catch (e) {}   /* كان الافتراضي «خفيف» دائماً فتتوقف كل الحركات بعد دورة واحدة */
   const apply = on => { document.body.classList.toggle('lite', on); if (on) document.body.classList.remove('fx'); };
   apply(lite);
   let tries = 0;

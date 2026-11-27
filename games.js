@@ -1,112 +1,126 @@
-/* الألعاب — مركز ألعاب قمران: إكس-أو + لودو بشاشة كاملة، دردشة، ملصقات متحركة، ومكالمة صوتية */
+/* الألعاب — قمران: لودو + إكس-أو بشاشة كاملة، مكالمة صوتية، ملصقات، وتخصيص (خرائط/نردات/أحجار) */
 window.games = (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const say = m => { try { toast(m); } catch (e) { } };
   const tk = () => { try { return getToken(); } catch (e) { return ''; } };
   async function api(p, body) { try { const r = await fetch(p, body ? { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers: { authorization: 'Bearer ' + tk() } }); let j = null; try { j = await r.json(); } catch (e) { } return { ok: r.ok, s: r.status, j }; } catch (e) { return { ok: false, s: 0, j: null }; } }
-  const CARDS = [['xo', '❌⭕', 'إكس – أو', 'جهاز · صديق · أونلاين', '255,120,170', 1], ['ludo', '🎲', 'لودو', 'حتى 4 لاعبين', '255,190,80', 1], ['mem', '🧠', 'لعبة الذاكرة', 'اقلب الأوراق وطابقها', '95,208,255', 1], ['snake', '🐍', 'الثعبان', 'قريباً', '120,230,160', 0], ['quiz', '❓', 'تحدّي الأسئلة', 'قريباً', '255,210,100', 0], ['puz', '🧩', 'الأحجية', 'قريباً', '255,160,100', 0]];
-  let S = null, timers = [], poll = 0, xpoll = 0, hubPoll = 0, soundOn = true, AC = null;
-  const V = { on: 0, muted: 0, pc: null, stream: null, q: [], bl: [], tm: [], talk: {}, pmute: 0, chain: Promise.resolve() };
+  const G = () => window.GXA, snd = () => G().snd;
+  const COL = [{ n: 'أحمر', a: '#ff5a64', b: '#b8202e' }, { n: 'أخضر', a: '#3ddc84', b: '#12894a' }, { n: 'أصفر', a: '#ffd23f', b: '#c99a00' }, { n: 'أزرق', a: '#4aa8ff', b: '#1558b8' }];
+  let S = null, timers = [], poll = 0, xpoll = 0, hubPoll = 0, soundOn = true;
+  const V = { on: 0, muted: 0, deaf: 0, peer: 0, pmute: 0, pc: null, stream: null, q: [], bl: [], tm: [], talk: {}, chain: Promise.resolve() };
   const clearT = () => { timers.forEach(clearTimeout); timers = []; [poll, xpoll, hubPoll].forEach(i => i && clearInterval(i)); poll = xpoll = hubPoll = 0; };
   const later = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; };
-  function beep(f, d, type) { if (!soundOn) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.value = .06; g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) { } }
   const buzz = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) { } };
-  const root = () => $('gxFs') || $('gmRoot');
-  const ini = (n, c) => `<span class="gx-av ini" style="${c ? `background:linear-gradient(135deg,${c[0]},${c[1]})` : ''}">${esc((n || '?').trim().charAt(0))}</span>`;
-  const av = (id, n, c) => { try { if (id && window.people && people.avatar) return people.avatar(id, 'gx-av'); } catch (e) { } return ini(n, c); };
-  const ic = d => `<svg class="gx-i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const ic = d => `<svg class="gz-i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>';
-  const I = { mic: ic(MIC), off: ic(MIC + '<path d="M4 4l16 16"/>'), send: ic('<path d="M4 12L20 4l-5 16-3.5-6.5z"/>'), chat: ic('<path d="M4 5.5h16v11H10l-5 4v-4H4z"/>'), smile: ic('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0M9 9.5v.5M15 9.5v.5"/>'), snd: ic('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), sndoff: ic('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), hang: ic('<path d="M3 13.5c5-5 13-5 18 0l-2.4 2.6-3.4-1.8v-2.6a9 9 0 0 0-6.4 0v2.6l-3.4 1.8z"/>'), flag: ic('<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>') };
+  const I = { mic: ic(MIC), off: ic(MIC + '<path d="M4 4l16 16"/>'), chat: ic('<path d="M4 5.5h16v11H10l-5 4v-4H4z"/>'), smile: ic('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0M9 9.5v.5M15 9.5v.5"/>'), snd: ic('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), sndoff: ic('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), hang: ic('<path d="M3 13.5c5-5 13-5 18 0l-2.4 2.6-3.4-1.8v-2.6a9 9 0 0 0-6.4 0v2.6l-3.4 1.8z"/>') };
   const stkCats = () => (window.STKART2 || []).concat(window.STKART || []);
   const artSvg = id => { for (const c of stkCats()) for (const x of c[2]) if (x[0] === id) return x[1]; return ''; };
+  const meU = () => { try { return people.me() || {}; } catch (e) { return {}; } };
+  const av = (id, name, col) => { try { if (id && window.people && people.avatar) { const h = people.avatar(id, 'gz-av'); if (h) return h; } } catch (e) { } col = col || ['#7a3fe0', '#3a1a8a']; return `<span class="gz-ini" style="background:linear-gradient(135deg,${col[0]},${col[1]})">${esc((name || '?').trim().charAt(0))}</span>`; };
+  const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const pipI = n => Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'o' : ''}"></i>`).join('');
+  const faceHtml = n => `<div class="fc f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`;
+  const cubeHtml = (v, ds, cls) => `<div class="gz-cube dst${ds} ${cls || ''}" data-v="${v}">${[1, 2, 3, 4, 5, 6].map(faceHtml).join('')}</div>`;
+  const miniDie = (n, cls) => `<div class="gz-bd ${cls || ''}${n === 6 ? ' six' : ''}">${pipI(n)}</div>`;
+  const root = () => $('gzFs') || $('gmRoot');
 
-  /* ================= المركز ================= */
-  function fsOff() { const f = $('gxFs'); if (f) f.remove(); document.body.classList.remove('gx-open'); }
+  /* ===== الغلاف ===== */
+  function fsOff() { const f = $('gzFs'); if (f) f.remove(); document.body.classList.remove('gz-open'); }
+  function fs(cls, title, body, opt) {
+    opt = opt || {}; let f = $('gzFs'); if (!f) { f = document.createElement('div'); f.id = 'gzFs'; document.body.appendChild(f); document.body.classList.add('gz-open'); }
+    f.className = cls || ''; const online = S && S.mode === 'online';
+    f.innerHTML = `<div class="gz-tb"><button type="button" class="gz-ib" data-bk aria-label="رجوع">${I.x}</button><b>${title}</b><button type="button" class="gz-ib" id="gzSnd">${soundOn ? I.snd : I.sndoff}</button></div><div class="gz-stage${opt.scroll ? ' gz-scroll' : ''}" id="gzStage">${body}</div>${opt.dock ? `<div class="gz-dk">${online ? `<button type="button" class="gz-pl pl-g" id="gzMic">${I.mic}<span>المايك</span></button><button type="button" class="gz-pl pl-b" id="gzSpk">${I.snd}<span>السماعة</span></button><button type="button" class="gz-pl pl-r" id="gzHang" hidden>${I.hang}</button>` : ''}<button type="button" class="gz-pl pl-y" id="gzStk">${I.smile}<span>ملصق</span></button><button type="button" class="gz-pl pl-p" id="gzChat">${I.chat}<span>دردشة</span><i class="gz-bdg" id="gzBadge" hidden></i></button></div>` : ''}<div class="gz-float" id="gzFl"></div>`;
+    f.onclick = e => {
+      if (e.target.closest('[data-bk]')) return exit();
+      const s = e.target.closest('#gzSnd'); if (s) { soundOn = !soundOn; snd().set(soundOn); s.innerHTML = soundOn ? I.snd : I.sndoff; return; }
+      if (e.target.closest('#gzStk')) return sheet('stk'); if (e.target.closest('#gzChat')) return sheet('chat');
+      if (e.target.closest('#gzMic')) return micTap(); if (e.target.closest('#gzSpk')) return spkTap(); if (e.target.closest('#gzHang')) return voiceOff();
+      const sid = e.target.closest('[data-sid]'); if (sid) { sendMsg('s', sid.dataset.sid); return closeSheet(); }
+      const ct = e.target.closest('[data-ct]'); if (ct) { S.cat = +ct.dataset.ct; return paintSheet(); }
+      const tb = e.target.closest('[data-st]'); if (tb) { $('gzSh').dataset.tab = tb.dataset.st; return paintSheet(); }
+      if (e.target.closest('[data-shx]') || e.target.id === 'gzSh') { if ($('gzSh') && $('gzSh').dataset.keep) return; return closeSheet(); }
+      if (e.target.closest('#gzSend')) return sendTxt();
+      if (opt.click) opt.click(e);
+    };
+    micUI(); return f;
+  }
+  function exit() { if (S && S.mode === 'online' && S.room && S.room.status === 'live' && !confirm('الخروج ينهي المباراة. تخرج؟')) return; leave(); render(); }
+  function leave() { voiceOff(); if (S && S.mode === 'online' && S.room && (S.room.status === 'live' || S.room.status === 'invite')) api('/api/gm/act', { id: S.room.id, a: 'leave' }); }
+
+  /* ===== الصفحة الرئيسية للألعاب + التخصيص ===== */
   function render() {
-    voiceOff(); fsOff(); clearT(); S = null;
-    const r = $('gmRoot'); if (!r) return;
-    r.innerHTML = `<div class="gm-hero"><div class="gm-orb">🎮</div><div><b>ركن الألعاب</b><small>العب مع الجهاز أو مع صديق أونلاين</small></div></div><div id="gxInv"></div>
-    <div class="gm-grid">${CARDS.map(c => `<button type="button" class="gm-c${c[5] ? '' : ' soon'}" data-g="${c[0]}" style="--t:${c[4]}"><span class="gm-ic">${c[1]}</span><b>${c[2]}</b><small>${c[3]}</small>${c[5] ? '<i>العب ▶</i>' : '<i class="s">🔒 قريباً</i>'}</button>`).join('')}</div>`;
+    voiceOff(); fsOff(); clearT(); S = null; const r = $('gmRoot'); if (!r) return;
+    r.innerHTML = `<div id="gzInv"></div><div class="gz-hub">
+      <button type="button" class="gz-hc l" data-g="ludo"><h3>لودو</h3><p>نرد واحد · الـ6 رمية إضافية<br>مكالمة صوتية مباشرة</p><div class="gz-go">العب ▶</div><div class="gz-art"><div class="gz-dc r" style="left:60px;top:44px;width:56px;height:56px;transform:rotate(16deg)">${pipI(5)}</div><div class="gz-dc" style="left:6px;top:66px;width:50px;height:50px;transform:rotate(-14deg)">${pipI(6)}</div></div></button>
+      <button type="button" class="gz-hc x" data-g="xo"><h3>إكس – أو</h3><p>3×3 · ضد الجهاز أو صديق</p><div class="gz-go">العب ▶</div><div class="gz-art" style="font-size:60px;font-weight:900;text-shadow:0 8px 0 rgba(0,0,0,.2)">✕<span style="color:#ffe06b">◯</span></div></button>
+      <button type="button" class="gz-hc m" data-g="mem"><h3>لعبة الذاكرة</h3><p>اقلب الأوراق وطابقها</p><div class="gz-go">العب ▶</div></button>
+      <div class="gz-cu" id="gzCu"></div></div>`;
     r.onclick = e => {
       const a = e.target.closest('[data-inv]'); if (a) return invAct(a.dataset.inv, a.dataset.id);
-      const b = e.target.closest('[data-g]'); if (!b) return; if (b.classList.contains('soon')) return say('هذه اللعبة قادمة قريباً ✨');
-      const g = b.dataset.g; g === 'mem' ? mem() : picker(g);
+      const cc = e.target.closest('[data-cu]'); if (cc) { const [k, i] = cc.dataset.cu.split(':'); G().setCos({ [k]: +i }); if (k === 'd') snd().roll(+i); return cust(); }
+      const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g; g === 'mem' ? mem() : lobby(g);
     };
-    loadInv(); hubPoll = setInterval(() => { const r2 = $('gmRoot'); if (!r2 || S || !r2.querySelector('#gxInv')) { clearInterval(hubPoll); hubPoll = 0; return; } if (r2.offsetParent !== null) loadInv(); }, 5000);
+    cust(); loadInv(); hubPoll = setInterval(() => { const r2 = $('gmRoot'); if (!r2 || S || !r2.querySelector('#gzInv')) { clearInterval(hubPoll); hubPoll = 0; return; } if (r2.offsetParent !== null) loadInv(); }, 5000);
+  }
+  function cust() {
+    const box = $('gzCu'); if (!box) return; const o = G().cos(), A = G();
+    const row = (k, title, list, pv) => `<h4>${title}</h4><div class="gz-cur">${list.map((n, i) => `<button type="button" class="gz-cc${o[k] === i ? ' on' : ''}" data-cu="${k}:${i}"><div class="gz-pv">${pv(i)}</div>${n}</button>`).join('')}</div>`;
+    box.innerHTML = `<h4 style="font-size:17px">🎨 تخصيص اللودو</h4><small style="opacity:.7">اختر شكل الخريطة والنرد والأحجار — يُحفظ ويُطبَّق في كل مبارياتك</small>` +
+      row('b', 'شكل الخريطة', A.TH.map(t => t.n), i => A.boardSvg(i, 0, { tk: 'gzPv' + i }).svg) +
+      row('d', 'شكل النرد (اضغط لسماع صوته)', A.DN, i => cubeHtml(5, i)) +
+      row('p', 'شكل الأحجار', A.PN, i => `<div style="display:flex">${[0, 2].map(k => A.pawnSvg(i, k, A.TH[o.b].k)).join('')}</div>`);
   }
   async function loadInv() {
-    const { ok, j } = await api('/api/gm/inbox'); const box = $('gxInv'); if (!box || !ok || !j) return;
+    const { ok, j } = await api('/api/gm/inbox'); const box = $('gzInv'); if (!box || !ok || !j) return;
     box.innerHTML = (j.rooms || []).map(m => {
-      const opp = m.names[1 - m.pi], g = m.game === 'ludo' ? '🎲 لودو' : '❌⭕ إكس – أو';
-      if (m.status === 'invite' && m.pi === 1) return `<div class="gx-inv"><span class="gx-ib">📨</span><div><b>${esc(opp)} يدعوك للعب</b><small>${g}</small></div><button class="btn" data-inv="yes" data-id="${m.id}">قبول</button><button class="btn ghost" data-inv="no" data-id="${m.id}">رفض</button></div>`;
-      if (m.status === 'invite') return `<div class="gx-inv wait"><span class="gx-ib">⏳</span><div><b>بانتظار ${esc(opp)}</b><small>${g}</small></div><button class="btn ghost" data-inv="open" data-id="${m.id}">فتح</button><button class="btn ghost" data-inv="x" data-id="${m.id}">إلغاء</button></div>`;
-      return `<div class="gx-inv live"><span class="gx-ib">🟢</span><div><b>مباراة جارية مع ${esc(opp)}</b><small>${g}</small></div><button class="btn" data-inv="open" data-id="${m.id}">متابعة</button></div>`;
+      const opp = m.names[1 - m.pi], g = m.game === 'ludo' ? '🎲 لودو' : '❌⭕ إكس – أو', gh = 'style="background:rgba(255,255,255,.18);color:#fff!important;box-shadow:none"';
+      if (m.status === 'invite' && m.pi === 1) return `<div class="gz-inv"><span>📨</span><div><b>${esc(opp)} يدعوك للعب</b><small>${g}</small></div><button class="gz-pill" data-inv="yes" data-id="${m.id}">قبول</button><button class="gz-pill" ${gh} data-inv="no" data-id="${m.id}">رفض</button></div>`;
+      if (m.status === 'invite') return `<div class="gz-inv"><span>⏳</span><div><b>بانتظار ${esc(opp)}</b><small>${g}</small></div><button class="gz-pill" data-inv="open" data-id="${m.id}">فتح</button><button class="gz-pill" ${gh} data-inv="x" data-id="${m.id}">إلغاء</button></div>`;
+      return `<div class="gz-inv live"><span>🟢</span><div><b>مباراة جارية مع ${esc(opp)}</b><small>${g}</small></div><button class="gz-pill" data-inv="open" data-id="${m.id}">متابعة</button></div>`;
     }).join('');
   }
   async function invAct(a, id) {
-    if (a === 'yes' || a === 'no') { const { ok, j } = await api('/api/gm/join', { id, accept: a === 'yes' }); if (!ok) return say('تعذّر — ربما انتهت الدعوة'); if (a === 'yes') return openRoom(j.room); return loadInv(); }
+    if (a === 'yes' || a === 'no') { const { ok, j } = await api('/api/gm/join', { id, accept: a === 'yes' }); if (!ok) return say('تعذّر — ربما انتهت الدعوة'); if (a === 'yes') return openRoom(j.room, 1); return loadInv(); }
     if (a === 'x') { await api('/api/gm/act', { id, a: 'leave' }); return loadInv(); }
-    const { ok, j } = await api('/api/gm/get?id=' + id + '&v=0'); if (ok && j && j.room) openRoom(j.room); else say('تعذّر الفتح');
+    const { ok, j } = await api('/api/gm/get?id=' + id + '&v=0'); if (ok && j && j.room) openRoom(j.room, 0); else say('تعذّر الفتح');
   }
 
-  /* ============ اختيار الوضع ============ */
-  const back = '<button type="button" class="btn ghost gm-bk" data-bk>‹ الألعاب</button>';
-  function shell(title, body, full) {
-    if (!full) { fsOff(); const r = $('gmRoot'); r.innerHTML = `<div class="gm-top">${back}<b>${title}</b></div>${body}`; r.onclick = e => { if (e.target.closest('[data-bk]')) { leave(); render(); } }; return; }
-    let fs = $('gxFs'); if (!fs) { fs = document.createElement('div'); fs.id = 'gxFs'; document.body.appendChild(fs); document.body.classList.add('gx-open'); }
-    const online = S && S.mode === 'online';
-    fs.innerHTML = `<div class="gx-tb"><button type="button" class="gx-x" data-bk aria-label="خروج">${I.x}</button><b>${title}</b><button type="button" class="gx-snd" id="gxSnd">${soundOn ? I.snd : I.sndoff}</button></div>
-      <div class="gx-stage" id="gxStage">${body}</div>
-      <div class="gx-dock"><button type="button" class="gx-b" id="gxStk" aria-label="ملصقات">${I.smile}</button><div class="gx-in"><input id="gxTxt" maxlength="80" placeholder="اكتب رسالة…" autocomplete="off"><button type="button" id="gxSend" aria-label="إرسال">${I.send}</button></div>${online ? `<button type="button" class="gx-b gx-mic" id="gxMic" aria-label="الصوت"><span>${I.mic}</span></button><button type="button" class="gx-b gx-hang" id="gxHang" hidden aria-label="إنهاء الصوت">${I.hang}</button>` : ''}<button type="button" class="gx-b" id="gxChat" aria-label="الدردشة">${I.chat}<i id="gxBadge" hidden></i></button></div><div class="gx-float" id="gxFl"></div>`;
-    fs.onclick = e => {
-      if (e.target.closest('[data-bk]')) { if (S && S.mode === 'online' && S.room && S.room.status === 'live' && !confirm('الخروج ينهي المباراة. تخرج؟')) return; leave(); render(); return; }
-      const s = e.target.closest('#gxSnd'); if (s) { soundOn = !soundOn; s.innerHTML = soundOn ? I.snd : I.sndoff; return; }
-      if (e.target.closest('#gxStk')) return sheet('stk'); if (e.target.closest('#gxChat')) return sheet('chat');
-      if (e.target.closest('#gxSend')) return sendTxt(); if (e.target.closest('#gxMic')) return micTap(); if (e.target.closest('#gxHang')) return voiceOff();
-      const sid = e.target.closest('[data-sid]'); if (sid) { sendMsg('s', sid.dataset.sid); return closeSheet(); }
-      const ct = e.target.closest('[data-ct]'); if (ct) { S.cat = +ct.dataset.ct; return paintSheet(); }
-      const tb = e.target.closest('[data-st]'); if (tb) { $('gxSh').dataset.tab = tb.dataset.st; return paintSheet(); }
-      if (e.target.closest('[data-shx]') || e.target.id === 'gxSh') return closeSheet();
-    };
-    const ti = $('gxTxt'); ti.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } };
-    micUI();
+  /* ===== شاشة الدخول (لوبي) ===== */
+  function lobby(g) {
+    clearT(); S = null; const isL = g === 'ludo';
+    fs('green', isL ? 'لودو' : 'إكس – أو', `<div class="gz-logo"><b>${isL ? 'LUDO' : 'X · O'}</b><small>${isL ? 'لودو — قمران' : 'إكس أو — قمران'}</small></div>
+      <button type="button" class="gz-big gz-b1" data-m="ai"><h3>ضد الجهاز</h3><p>${isL ? 'العب فوراً · 2 أو 3 أو 4 لاعبين' : 'العب فوراً ضد الجهاز'}</p><div class="gz-go">ابدأ ▶</div><div class="gz-art"><div class="gz-dc r" style="left:60px;top:44px;width:56px;height:56px;transform:rotate(16deg)">${pipI(4)}</div><div style="position:absolute;left:44px;top:-6px;font-size:54px">🤖</div></div></button>
+      <button type="button" class="gz-big gz-b2" data-m="online"><h3>مع صديق أونلاين</h3><p>دعوة · مكالمة صوتية مباشرة</p><div class="gz-go" style="color:#0b4a12">دعوة ✉</div><div class="gz-art"><div style="position:absolute;left:8px;top:30px;width:48px;height:48px;border-radius:50%;background:#ff6f9f;border:3px solid #fff;display:grid;place-items:center;font-weight:900">م</div><div style="position:absolute;left:62px;top:60px;width:48px;height:48px;border-radius:50%;background:#4aa8ff;border:3px solid #fff;display:grid;place-items:center;font-weight:900">س</div><div style="position:absolute;left:84px;top:14px;font-size:30px">🎙</div></div></button>`, {
+      scroll: 1, click: e => { const m = e.target.closest('[data-m]'); if (!m) return; if (m.dataset.m === 'online') return friendList(g); isL ? aiSheet() : startXo('ai'); }
+    });
   }
-  function leave() { voiceOff(); if (S && S.mode === 'online' && S.room && (S.room.status === 'live' || S.room.status === 'invite')) api('/api/gm/act', { id: S.room.id, a: 'leave' }); }
-  function picker(g) {
-    clearT(); const isX = g === 'xo', o = { mode: 'ai', lvl: 'mid', n: 3, pl: 2 };
-    shell(isX ? '❌⭕ إكس – أو' : '🎲 لودو', `<div class="gx-pk"><h4>كيف تريد اللعب؟</h4>
-      <div class="gx-seg" data-k="mode"><button data-v="ai" class="on">🤖 ضد الجهاز</button><button data-v="local">👥 لاعبان على جهاز</button><button data-v="online">🌐 مع صديق أونلاين</button></div>
-      <div id="gxOpt"></div><button type="button" class="btn gx-go" id="gxGo">ابدأ ▶</button><div id="gxFr"></div></div>`);
-    const opts = () => {
-      let h = '';
-      if (isX) { h += `<h4>حجم اللوحة</h4><div class="gx-seg" data-k="n"><button data-v="3" class="${o.n === 3 ? 'on' : ''}">3×3 كلاسيكي</button><button data-v="5" class="${o.n === 5 ? 'on' : ''}">5×5 (4 متتالية)</button></div>`; if (o.mode === 'ai') h += `<h4>مستوى الذكاء</h4><div class="gx-seg" data-k="lvl"><button data-v="easy" class="${o.lvl === 'easy' ? 'on' : ''}">😊 سهل</button><button data-v="mid" class="${o.lvl === 'mid' ? 'on' : ''}">🙂 متوسط</button><button data-v="hard" class="${o.lvl === 'hard' ? 'on' : ''}">😈 لا يُهزم</button></div>`; }
-      else if (o.mode !== 'online') h += `<h4>عدد اللاعبين</h4><div class="gx-seg" data-k="pl">${[2, 3, 4].map(n => `<button data-v="${n}" class="${o.pl === n ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-      else h += '<small class="gx-hint">لودو أونلاين للاعبين اثنين: أنت وصديقك. نرد واحد، و6 تعطي رمية إضافية.</small>';
-      $('gxOpt').innerHTML = h; $('gxGo').textContent = o.mode === 'online' ? 'اختيار صديق ▶' : 'ابدأ ▶';
-    }; opts();
-    $('gmRoot').addEventListener('click', e => { const b = e.target.closest('.gx-seg button'); if (!b) return; const k = b.parentElement.dataset.k; o[k] = k === 'mode' || k === 'lvl' ? b.dataset.v : +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (k === 'mode') { $('gxFr').innerHTML = ''; opts(); } });
-    $('gxGo').onclick = () => { if (o.mode === 'online') return friendList(g, o.n); if (isX) startXo(o.mode, o.n, o.lvl); else startLudo(o.mode, o.pl); };
+  function sheetHtml(inner, dark) { const f = $('gzFs'); let sh = $('gzSh'); if (!sh) { sh = document.createElement('div'); sh.id = 'gzSh'; f.appendChild(sh); } sh.className = 'gz-sh' + (dark ? ' dark' : ''); sh.innerHTML = `<div class="gz-shb"><div class="gz-gr" data-shx></div>${inner}</div>`; requestAnimationFrame(() => sh.classList.add('open')); return sh; }
+  function aiSheet() {
+    const o = { pl: 2, lvl: 'mid' };
+    const sh = sheetHtml(`<div class="gz-lbl">عدد اللاعبين</div><div class="gz-seg" data-k="pl">${[2, 3, 4].map(n => `<button data-v="${n}" class="${n === 2 ? 'on' : ''}">${n} لاعبين</button>`).join('')}</div><div class="gz-lbl">مستوى الجهاز</div><div class="gz-seg" data-k="lvl"><button data-v="easy">😊 سهل</button><button data-v="mid" class="on">🙂 متوسط</button><button data-v="hard">😈 صعب</button></div><button type="button" class="gz-cta" id="gzGo">ابدأ اللعب ▶</button>`);
+    sh.addEventListener('click', e => { const b = e.target.closest('.gz-seg button'); if (b) { const k = b.parentElement.dataset.k; o[k] = k === 'pl' ? +b.dataset.v : b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); } if (e.target.closest('#gzGo')) { closeSheet(); startLudo(o.pl, o.lvl); } });
   }
-  async function friendList(g, n) {
-    const box = $('gxFr'); box.innerHTML = '<p class="gx-ld">جارٍ تحميل أصدقائك…</p>'; const { ok, j } = await api('/api/friends');
-    if (!ok || !j) { box.innerHTML = '<p class="gx-ld">تعذّر تحميل الأصدقاء</p>'; return; }
+  async function friendList(g) {
+    const sh = sheetHtml('<div class="gz-lbl">اختر صديقاً لدعوته</div><p id="gzFrs" style="text-align:center;opacity:.8">جارٍ تحميل أصدقائك…</p>'); const box = sh.querySelector('#gzFrs');
+    const { ok, j } = await api('/api/friends'); if (!ok || !j) { box.textContent = 'تعذّر تحميل الأصدقاء'; return; }
     const now = j.now || Date.now(), fr = (j.friends || []).slice().sort((a, b) => (b.pres || 0) - (a.pres || 0));
-    if (!fr.length) { box.innerHTML = '<p class="gx-ld">ما عندك أصدقاء بعد — أضف صديقاً من تبويب الأصدقاء</p>'; return; }
-    box.innerHTML = '<h4>اختر صديقاً لدعوته</h4>' + fr.map(f => { const on = now - (f.pres || 0) < 120000; return `<button type="button" class="gx-fr" data-f="${f.id}">${av(f.id, f.name)}<b>${esc(f.name)}</b><small class="${on ? 'on' : ''}">${on ? '● متصل الآن' : 'غير متصل'}</small><i>دعوة ✉</i></button>`; }).join('');
-    box.onclick = async e => { const b = e.target.closest('[data-f]'); if (!b) return; b.disabled = true; const r = await api('/api/gm/new', { game: g, to: b.dataset.f, n }); if (!r.ok || !r.j) { b.disabled = false; return say(r.j && r.j.error === 'not_friends' ? 'لستما صديقين' : 'تعذّر إرسال الدعوة'); } say('تم إرسال الدعوة ✉'); openRoom(r.j.room); };
+    if (!fr.length) { box.textContent = 'ما عندك أصدقاء بعد — أضف صديقاً من تبويب الأصدقاء'; return; }
+    box.outerHTML = fr.map(f => { const on = now - (f.pres || 0) < 120000; return `<button type="button" class="gz-fr" data-f="${f.id}"><span class="gz-ava" style="--c:#fff;width:42px;height:42px;flex:none">${av(f.id, f.name)}</span><b>${esc(f.name)}<small class="${on ? 'on' : ''}">${on ? '● متصل الآن' : 'غير متصل'}</small></b><span class="gz-pill">دعوة ✉</span></button>`; }).join('');
+    sh.addEventListener('click', async e => { const b = e.target.closest('[data-f]'); if (!b) return; b.disabled = true; const r = await api('/api/gm/new', { game: g, to: b.dataset.f, n: 3 }); if (!r.ok || !r.j) { b.disabled = false; return say(r.j && r.j.error === 'not_friends' ? 'لستما صديقين' : 'تعذّر إرسال الدعوة'); } say('تم إرسال الدعوة ✉'); closeSheet(); openRoom(r.j.room, 1); });
   }
 
-  /* ============ غرفة أونلاين ============ */
-  function openRoom(room) {
-    clearT(); S = { mode: 'online', room, pi: room.pi || 0, game: room.game, names: room.names, log: [], xc: 0, xs: 0, unread: 0, cat: 0 };
+  /* ===== غرفة أونلاين ===== */
+  function openRoom(room, fresh) {
+    clearT(); S = { mode: 'online', room, pi: room.pi || 0, game: room.game, names: room.names, log: [], xc: 0, xs: 0, unread: 0, cat: 0, fresh: fresh };
     if (room.status === 'invite') waitScreen(); else enterGame();
     poll = setInterval(async () => {
       if (!S || S.mode !== 'online') return; const r = await api('/api/gm/get?id=' + S.room.id + '&v=' + S.room.v); if (!r.ok || !r.j || r.j.same || !r.j.room) { if (r.s === 404) { clearT(); say('انتهت المباراة'); render(); } return; }
       const was = S.room.status; S.room = r.j.room;
-      if (was === 'invite' && S.room.status === 'live') { say('قبل الدعوة — ابدأ! 🎮'); return enterGame(); }
+      if (was === 'invite' && S.room.status === 'live') { S.fresh = 1; return enterGame(); }
       if (S.room.status === 'declined') { clearT(); say('رفض الدعوة'); return render(); }
-      if (S.room.status === 'ended') { endNote(); return; }
+      if (S.room.status === 'ended') return endNote();
       if (S.sync) S.sync(S.room.st);
     }, 1200);
     xpoll = setInterval(xTick, 800);
@@ -117,16 +131,25 @@ window.games = (function () {
     (r.j.chat || []).forEach(m => { S.xc = Math.max(S.xc, m.n); onMsg(1 - S.pi, m.k, m.v); });
     (r.j.sigs || []).forEach(m => { S.xs = Math.max(S.xs, m.n); let o = null; try { o = JSON.parse(m.m); } catch (e) { } if (o) sigIn(o); });
   }
-  function waitScreen() { shell(S.game === 'ludo' ? '🎲 لودو' : '❌⭕ إكس – أو', `<div class="gx-wait"><div class="gx-pulse">⏳</div><b>بانتظار ${esc(S.names[1])}…</b><small>وصلته الدعوة، وستبدأ المباراة تلقائياً عند القبول</small><button class="btn ghost" id="gxCx">إلغاء الدعوة</button></div>`); $('gxCx').onclick = async () => { await api('/api/gm/act', { id: S.room.id, a: 'leave' }); render(); }; }
-  function endNote() { clearT(); voiceOff(); const q = S && S.room.quit, you = S && S.pi === q; const r = root(); const n = document.createElement('div'); n.className = 'gx-over'; n.innerHTML = `<div><span>${you ? '🏳️' : '👋'}</span><b>${you ? 'أنهيت المباراة' : esc(S.names[q] || 'اللاعب الآخر') + ' غادر المباراة'}</b><button class="btn" id="gxBk">رجوع</button></div>`; r.appendChild(n); $('gxBk').onclick = () => render(); }
-  function enterGame() { S.game === 'ludo' ? ludoUI() : xoUI(); }
-  function startXo(mode, n, lvl) { clearT(); S = { mode, game: 'xo', st: GM.xo.init(n), lvl, pi: 0, log: [], cat: 0, names: mode === 'ai' ? ['أنت', 'الجهاز'] : ['اللاعب 1', 'اللاعب 2'] }; xoUI(); }
-  function startLudo(mode, pl) { clearT(); const seats = pl === 2 ? [0, 2] : pl === 3 ? [0, 1, 2] : [0, 1, 2, 3]; S = { mode, game: 'ludo', st: GM.ludo.init(seats, 1), pi: 0, log: [], cat: 0, names: mode === 'ai' ? ['أنت', 'الجهاز 1', 'الجهاز 2', 'الجهاز 3'] : ['اللاعب 1', 'اللاعب 2', 'اللاعب 3', 'اللاعب 4'] }; ludoUI(); }
+  const vsHtml = st => { const me = S.pi, ot = 1 - S.pi, id = i => S.room.p[i]; return `<div class="gz-vs"><div><span class="gz-ava" style="--c:${st ? '#22c55e' : '#ffd36a'}">${av(id(me), S.names[me], ['#ff6f9f', '#b8202e'])}</span><small>أنت ${st ? '✓' : ''}</small></div><b style="opacity:.8">VS</b><div><span class="gz-ava" style="--c:${st === 2 ? '#22c55e' : '#8a8aa8'}">${av(id(ot), S.names[ot], ['#5fd0ff', '#1558b8'])}</span><small>${esc(S.names[ot])} ${st === 2 ? '✓' : ''}</small></div></div>`; };
+  function waitScreen() {
+    fs('green', S.game === 'ludo' ? 'لودو' : 'إكس – أو', `<div class="gz-wait">${vsHtml(1)}<div class="gz-pulse">✉</div><b>بانتظار قبول ${esc(S.names[1 - S.pi])}…</b><small style="opacity:.85">وصلته الدعوة (إشعار + نافذة قبول). تبدأ المباراة تلقائياً بعد قبوله</small><button type="button" class="gz-btn ghost" id="gzCx">إلغاء الدعوة</button></div>`);
+    $('gzCx').onclick = async () => { await api('/api/gm/act', { id: S.room.id, a: 'leave' }); render(); };
+  }
+  function endNote() { clearT(); voiceOff(); const q = S && S.room.quit, you = S && S.pi === q; const n = document.createElement('div'); n.className = 'gz-over'; n.innerHTML = `<div><span>${you ? '🏳️' : '👋'}</span><b>${you ? 'أنهيت المباراة' : esc(S.names[q] || 'اللاعب الآخر') + ' غادر المباراة'}</b><button class="gz-btn" id="gzBk">رجوع</button></div>`; root().appendChild(n); $('gzBk').onclick = () => render(); }
+  function countdown(cb) {
+    const f = $('gzFs'); if (!f) return cb(); const d = document.createElement('div'); d.className = 'gz-cd'; f.appendChild(d); let n = 3;
+    const step = () => { if (!$('gzFs')) return; if (n === 0) { d.remove(); snd().go(); return cb && cb(); } d.innerHTML = `<div>${S && S.mode === 'online' ? vsHtml(2) : ''}<div style="margin:10px 0;font-size:14px;opacity:.9">تم القبول — جاهزون!</div><b>${n}</b></div>`; snd().tick(); n--; later(step, 900); };
+    step();
+  }
+  function enterGame() { const f = S.fresh; S.fresh = 0; if (f) S.lock = 1; S.game === 'ludo' ? ludoUI() : xoUI(); if (f) countdown(() => { if (S) { S.lock = 0; S.ref && S.ref(); S.next && S.next(); } }); }
+  function startXo(mode) { clearT(); S = { mode, game: 'xo', st: GM.xo.init(3), pi: 0, log: [], cat: 0, names: ['أنت', 'الجهاز'] }; xoUI(); }
+  function startLudo(pl, lvl) { clearT(); const seats = pl === 2 ? [0, 2] : pl === 3 ? [0, 1, 2] : [0, 1, 2, 3]; S = { mode: 'ai', game: 'ludo', lvl, st: GM.ludo.init(seats, 1), pi: 0, log: [], cat: 0, names: ['أنت', 'الجهاز 1', 'الجهاز 2', 'الجهاز 3'] }; ludoUI(); }
 
-  /* ============ الدردشة والملصقات ============ */
+  /* ===== دردشة وملصقات ===== */
   const myU = () => S && S.mode === 'online' ? S.pi : 0;
-  const whoName = u => S ? (S.mode === 'online' ? S.names[u] : (S.names[u] || '')) : '';
-  function sendTxt() { const i = $('gxTxt'); const v = (i.value || '').trim().slice(0, 80); if (!v) return; i.value = ''; sendMsg('t', v); }
+  const whoName = u => S ? (S.names[u] || '') : '';
+  function sendTxt() { const i = $('gzTxt'); if (!i) return; const v = (i.value || '').trim().slice(0, 80); if (!v) return; i.value = ''; sendMsg('t', v); }
   function sendMsg(k, v) {
     if (!S) return; onMsg(myU(), k, v, 1);
     if (S.mode === 'online' && S.room) api('/api/gm/x', { id: S.room.id, chat: { k, v } });
@@ -134,53 +157,47 @@ window.games = (function () {
   }
   function onMsg(u, k, v, mine) {
     if (!S) return; S.log.push({ u, k, v, t: Date.now() }); if (S.log.length > 60) S.log.shift();
-    const fl = $('gxFl'), fs = $('gxFs'); if (fl && fs) {
-      const pn = fs.querySelector('[data-pi="' + u + '"]'), fr = fs.getBoundingClientRect(), a = pn && (pn.querySelector('.gx-ava') || pn);
-      let x = fr.width / 2, y = fr.height * .3, low = 0; if (a) { const r = a.getBoundingClientRect(); x = r.left + r.width / 2 - fr.left; y = r.top + r.height / 2 - fr.top; low = y > fr.height * .5; }
-      x = Math.min(fr.width - 70, Math.max(70, x));
-      const d = document.createElement('div'); d.className = 'gx-fm ' + (k === 's' ? 'st' : 'tx') + (low ? ' low' : '') + (mine ? ' me' : ''); d.style.left = x + 'px'; d.style.top = y + 'px';
-      d.innerHTML = k === 's' ? `<div class="gx-fsv">${artSvg(v) || '🎟'}</div>` : `<span>${esc(v)}</span>`; fl.appendChild(d); if (a) { a.classList.add('react'); setTimeout(() => a.classList.remove('react'), 1800); } setTimeout(() => d.remove(), k === 's' ? 3600 : 4200);
+    const fl = $('gzFl'), f = $('gzFs'); if (fl && f) {
+      const pn = f.querySelector('.gz-pn[data-pi="' + u + '"]'), fr = f.getBoundingClientRect(), a = pn && pn.querySelector('.gz-ava');
+      let x = fr.width / 2, y = fr.height * .3; if (a) { const r = a.getBoundingClientRect(); const right = pn.classList.contains('r'); x = r.left + r.width / 2 - fr.left + (right ? -62 : 62); y = r.top + r.height / 2 - fr.top; }
+      x = Math.min(fr.width - 44, Math.max(44, x));
+      const d = document.createElement('div'); d.className = 'gz-fm ' + (k === 's' ? 'st' : 'tx'); d.style.left = x + 'px'; d.style.top = y + 'px';
+      d.innerHTML = k === 's' ? (artSvg(v) || '🎟') : `<span>${esc(v)}</span>`; fl.appendChild(d); if (a) { a.classList.add('react'); setTimeout(() => a.classList.remove('react'), 1800); } setTimeout(() => d.remove(), 3500);
     }
-    if (!mine) { beep(k === 's' ? 700 : 560, .08, 'triangle'); const sh = $('gxSh'); if (!sh || !sh.classList.contains('open') || sh.dataset.tab !== 'chat') { S.unread = (S.unread || 0) + 1; badge(); } else paintSheet(); } else if ($('gxSh')) paintSheet();
+    if (!mine) { snd().msg(); const sh = $('gzSh'); if (!sh || !sh.classList.contains('open') || sh.dataset.tab !== 'chat') { S.unread = (S.unread || 0) + 1; badge(); } else paintSheet(); } else if ($('gzSh') && $('gzSh').dataset.tab) paintSheet();
   }
-  function badge() { const b = $('gxBadge'); if (!b) return; b.hidden = !S.unread; b.textContent = S.unread > 9 ? '9+' : S.unread; }
-  function sheet(tab) {
-    const fs = $('gxFs'); if (!fs) return; let sh = $('gxSh'); if (!sh) { sh = document.createElement('div'); sh.id = 'gxSh'; sh.className = 'gx-sh'; fs.appendChild(sh); }
-    sh.dataset.tab = tab; paintSheet(); requestAnimationFrame(() => sh.classList.add('open')); if (tab === 'chat') { S.unread = 0; badge(); }
-  }
-  function closeSheet() { const sh = $('gxSh'); if (!sh) return; sh.classList.remove('open'); setTimeout(() => sh.remove(), 260); }
+  function badge() { const b = $('gzBadge'); if (!b) return; b.hidden = !S.unread; b.textContent = S.unread > 9 ? '9+' : S.unread; }
+  function sheet(tab) { const f = $('gzFs'); if (!f) return; let sh = $('gzSh'); if (!sh) { sh = document.createElement('div'); sh.id = 'gzSh'; f.appendChild(sh); } sh.className = 'gz-sh dark'; sh.dataset.tab = tab; paintSheet(); requestAnimationFrame(() => sh.classList.add('open')); if (tab === 'chat') { S.unread = 0; badge(); } }
+  function closeSheet() { const sh = $('gzSh'); if (!sh) return; sh.classList.remove('open'); setTimeout(() => { if (sh.parentNode && !sh.classList.contains('open')) sh.remove(); }, 260); }
   function paintSheet() {
-    const sh = $('gxSh'); if (!sh || !S) return; const tab = sh.dataset.tab, cats = stkCats(); let body = '';
-    if (tab === 'chat') { body = `<div class="gx-msgs" id="gxMsgs">${S.log.length ? S.log.map(m => `<div class="gx-m${m.u === myU() ? ' me' : ''}"><small>${esc(whoName(m.u))}</small>${m.k === 's' ? `<div class="gx-ms">${artSvg(m.v) || '🎟'}</div>` : `<span>${esc(m.v)}</span>`}</div>`).join('') : '<p class="gx-ld">لا رسائل بعد — اكتب شيئاً أو أرسل ملصقاً 😄</p>'}</div>`; }
-    else { const c = cats[S.cat || 0]; body = cats.length ? `<div class="gx-cats">${cats.map((x, i) => `<button type="button" data-ct="${i}" class="${i === (S.cat || 0) ? 'on' : ''}">${x[0]}</button>`).join('')}</div><div class="gx-sgrid">${c[2].map(x => `<button type="button" data-sid="${x[0]}">${x[1]}</button>`).join('')}</div>` : '<p class="gx-ld">لا توجد ملصقات</p>'; }
-    sh.innerHTML = `<div class="gx-shb"><div class="gx-gr" data-shx></div><div class="gx-tabs"><button type="button" data-st="stk" class="${tab === 'stk' ? 'on' : ''}">🎭 ملصقات متحركة</button><button type="button" data-st="chat" class="${tab === 'chat' ? 'on' : ''}">💬 الدردشة</button></div>${body}</div>`;
-    const m = $('gxMsgs'); if (m) m.scrollTop = m.scrollHeight;
+    const sh = $('gzSh'); if (!sh || !S || !sh.dataset.tab) return; const tab = sh.dataset.tab, cats = stkCats(); let body = '';
+    const keep = $('gzTxt') ? $('gzTxt').value : '';
+    if (tab === 'chat') body = `<div class="gz-msgs" id="gzMsgs">${S.log.length ? S.log.map(m => `<div class="gz-m${m.u === myU() ? ' me' : ''}"><small>${esc(whoName(m.u))}</small>${m.k === 's' ? `<div class="gz-ms">${artSvg(m.v) || '🎟'}</div>` : `<span>${esc(m.v)}</span>`}</div>`).join('') : '<p style="text-align:center;opacity:.7">لا رسائل بعد — اكتب شيئاً أو أرسل ملصقاً 😄</p>'}</div><div class="gz-in"><input id="gzTxt" maxlength="80" placeholder="اكتب رسالة…" autocomplete="off"><button type="button" id="gzSend" aria-label="إرسال">➤</button></div>`;
+    else { const c = cats[S.cat || 0]; body = cats.length ? `<div class="gz-cats">${cats.map((x, i) => `<button type="button" data-ct="${i}" class="${i === (S.cat || 0) ? 'on' : ''}">${x[0]}</button>`).join('')}</div><div class="gz-sgrid">${c[2].map(x => `<button type="button" data-sid="${x[0]}" class="gz-sg">${x[1]}</button>`).join('')}</div>` : '<p style="text-align:center">لا توجد ملصقات</p>'; }
+    sh.innerHTML = `<div class="gz-shb"><div class="gz-gr" data-shx></div><div class="gz-tabs"><button type="button" data-st="stk" class="${tab === 'stk' ? 'on' : ''}">🎭 ملصقات متحركة</button><button type="button" data-st="chat" class="${tab === 'chat' ? 'on' : ''}">💬 الدردشة</button></div>${body}</div>`;
+    const m = $('gzMsgs'); if (m) m.scrollTop = m.scrollHeight; const ti = $('gzTxt'); if (ti) { ti.value = keep; ti.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } }; }
   }
 
-  /* ============ المكالمة الصوتية (WebRTC) ============ */
+  /* ===== المكالمة الصوتية ===== */
   const xsig = o => { if (S && S.room) api('/api/gm/x', { id: S.room.id, sig: JSON.stringify(o) }); };
-  const mb = pi => { if (!S || S.mode !== 'online') return ''; const me = pi === S.pi, on = me ? V.on : V.peer; const st = !on ? 'off' : (me ? V.muted : V.pmute) ? 'mut' : 'on'; return `<i class="gx-mb ${st}">${st === 'mut' ? I.off : I.mic}</i>`; };
-  function micUI() { const m = $('gxMic'), h = $('gxHang'); if (!m) return; m.classList.toggle('live', !!V.on && !V.muted); m.classList.toggle('mut', !!V.on && !!V.muted); m.firstChild.innerHTML = V.muted && V.on ? I.off : I.mic; try { S && S.ref && S.ref(); } catch (e) { } if (h) h.hidden = !V.on; }
-  async function micTap() {
-    if (!V.on) return voiceOn();
-    V.muted = V.muted ? 0 : 1; try { V.stream.getAudioTracks().forEach(t => t.enabled = !V.muted); } catch (e) { } xsig({ t: 'mute', v: V.muted }); micUI(); say(V.muted ? '🔇 المايك مغلق' : '🎙 المايك مفتوح'); if (V.muted) setTalk(myU(), 0);
-  }
+  const mb = pi => { if (!S || S.mode !== 'online') return ''; const me = pi === S.pi, on = me ? V.on : V.peer; const st = !on ? 'off' : (me ? V.muted : V.pmute) ? 'mut' : 'on'; return `<i class="gz-mb ${st}">${st === 'mut' ? I.off : I.mic}</i>`; };
+  function micUI() { const m = $('gzMic'), h = $('gzHang'), sp = $('gzSpk'); if (m) { m.classList.toggle('live', !!V.on && !V.muted); m.classList.toggle('pl-r', !!V.on && !!V.muted); m.classList.toggle('pl-g', !(V.on && V.muted)); m.innerHTML = (V.on && V.muted ? I.off : I.mic) + `<span>${!V.on ? 'المايك' : V.muted ? 'مكتوم' : 'مفتوح'}</span>`; } if (h) h.hidden = !V.on; if (sp) sp.innerHTML = (V.deaf ? I.sndoff : I.snd) + `<span>${V.deaf ? 'مكتومة' : 'السماعة'}</span>`; try { S && S.ref && S.ref(); } catch (e) { } }
+  async function micTap() { if (!V.on) return voiceOn(); V.muted = V.muted ? 0 : 1; try { V.stream.getAudioTracks().forEach(t => t.enabled = !V.muted); } catch (e) { } xsig({ t: 'mute', v: V.muted }); micUI(); say(V.muted ? '🔇 المايك مغلق — لا يسمعك صديقك' : '🎙 المايك مفتوح'); if (V.muted) setTalk(myU(), 0); }
+  function spkTap() { V.deaf = V.deaf ? 0 : 1; const a = $('gzAud'); if (a) a.muted = !!V.deaf; micUI(); say(V.deaf ? '🔇 أغلقتَ صوت صديقك' : '🔊 صوت صديقك مفتوح'); }
   async function voiceOn() {
-    if (V.on || !S || S.mode !== 'online') return;
-    if (!navigator.mediaDevices || !window.RTCPeerConnection) return say('جوالك لا يدعم المكالمات الصوتية');
+    if (V.on || !S || S.mode !== 'online') return; if (!navigator.mediaDevices || !window.RTCPeerConnection) return say('جوالك لا يدعم المكالمات الصوتية');
     try { V.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { return say('اسمح باستخدام المايكروفون ثم أعد المحاولة'); }
-    V.on = 1; V.muted = 0; V.sid = Math.random().toString(36).slice(2, 8); micUI(); watch(myU(), V.stream, 1); say('🎙 المكالمة الصوتية تعمل — بانتظار صديقك');
-    xsig({ t: 'join', sid: V.sid });
+    V.on = 1; V.muted = 0; micUI(); watch(myU(), V.stream, 1); say('🎙 المكالمة تعمل — بانتظار صديقك'); xsig({ t: 'join' });
     let ix = -1; V.bl.forEach((m, i) => { if (m.t === 'join') ix = i; }); const todo = ix >= 0 ? V.bl.slice(ix) : []; V.bl = []; todo.forEach(m => sigNow(m));
   }
-  function sigIn(m) { if (m.t === 'mute') { V.pmute = m.v ? 1 : 0; if (m.v) setTalk(1 - myU(), 0); try { S.ref && S.ref(); } catch (e) { } return; } if (!V.on) { V.bl.push(m); if (V.bl.length > 30) V.bl.shift(); return; } sigNow(m); }
+  function sigIn(m) { if (m.t === 'mute') { V.pmute = m.v ? 1 : 0; if (m.v) setTalk(1 - myU(), 0); micUI(); return; } if (!V.on) { V.bl.push(m); if (V.bl.length > 30) V.bl.shift(); return; } sigNow(m); }
   function sigNow(m) { V.chain = V.chain.then(() => sigDo(m)).catch(() => { }); }
   async function mkPc() {
     if (V.pc) { try { V.pc.close(); } catch (e) { } } V.q = [];
     const ice = ((await api('/api/call/ice')).j || {}).iceServers || [{ urls: 'stun:stun.l.google.com:19302' }];
     const pc = new RTCPeerConnection({ iceServers: ice }); V.pc = pc; V.stream.getTracks().forEach(t => pc.addTrack(t, V.stream));
     pc.onicecandidate = e => { if (e.candidate) xsig({ t: 'ice', c: e.candidate }); };
-    pc.ontrack = e => { let a = $('gxAud'); if (!a) { a = document.createElement('audio'); a.id = 'gxAud'; a.autoplay = true; a.playsInline = true; document.body.appendChild(a); } V.peer = 1; try { S.ref && S.ref(); } catch (e) { } a.srcObject = e.streams[0]; a.play().catch(() => { }); watch(1 - myU(), e.streams[0], 0); say('🎧 تم الاتصال الصوتي'); };
+    pc.ontrack = e => { let a = $('gzAud'); if (!a) { a = document.createElement('audio'); a.id = 'gzAud'; a.autoplay = true; a.playsInline = true; document.body.appendChild(a); } a.muted = !!V.deaf; a.srcObject = e.streams[0]; a.play().catch(() => { }); V.peer = 1; watch(1 - myU(), e.streams[0], 0); micUI(); say('🎧 تم الاتصال الصوتي'); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') say('تعذّر الاتصال الصوتي'); };
     return pc;
   }
@@ -190,129 +207,121 @@ window.games = (function () {
     if (m.t === 'offer') { const pc = await mkPc(); await pc.setRemoteDescription(m.d); for (const c of V.q) await pc.addIceCandidate(c).catch(() => { }); V.q = []; const a = await pc.createAnswer(); await pc.setLocalDescription(a); xsig({ t: 'answer', d: pc.localDescription }); return; }
     if (m.t === 'answer') { if (V.pc && V.pc.signalingState === 'have-local-offer') { await V.pc.setRemoteDescription(m.d); for (const c of V.q) await V.pc.addIceCandidate(c).catch(() => { }); V.q = []; } return; }
     if (m.t === 'ice') { if (V.pc && V.pc.remoteDescription) await V.pc.addIceCandidate(m.c).catch(() => { }); else V.q.push(m.c); return; }
-    if (m.t === 'bye') { if (V.pc) { try { V.pc.close(); } catch (e) { } V.pc = null; } setTalk(1 - myU(), 0); V.peer = 0; V.pmute = 0; try { S.ref && S.ref(); } catch (e) { } say('أغلق صديقك الصوت'); }
+    if (m.t === 'bye') { if (V.pc) { try { V.pc.close(); } catch (e) { } V.pc = null; } setTalk(1 - myU(), 0); V.peer = 0; V.pmute = 0; micUI(); say('أغلق صديقك الصوت'); }
   }
-  function watch(pi, stream, self) {
-    try { const C = window.AudioContext || window.webkitAudioContext; V.ac = V.ac || new C(); const src = V.ac.createMediaStreamSource(stream), an = V.ac.createAnalyser(); an.fftSize = 256; src.connect(an); const buf = new Uint8Array(an.frequencyBinCount); V.tm.push(setInterval(() => { an.getByteFrequencyData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i]; setTalk(pi, s / buf.length > 12 && !(self && V.muted)); }, 160)); } catch (e) { }
-  }
-  function setTalk(pi, on) { on = on ? 1 : 0; if (V.talk[pi] === on) return; V.talk[pi] = on; document.querySelectorAll('[data-pi="' + pi + '"]').forEach(e => e.classList.toggle('talk', !!on)); }
+  function watch(pi, stream, self) { try { const C = window.AudioContext || window.webkitAudioContext; V.ac = V.ac || new C(); const src = V.ac.createMediaStreamSource(stream), an = V.ac.createAnalyser(); an.fftSize = 256; src.connect(an); const buf = new Uint8Array(an.frequencyBinCount); V.tm.push(setInterval(() => { an.getByteFrequencyData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i]; setTalk(pi, s / buf.length > 12 && !(self && V.muted)); }, 160)); } catch (e) { } }
+  function setTalk(pi, on) { on = on ? 1 : 0; if (V.talk[pi] === on) return; V.talk[pi] = on; document.querySelectorAll('.gz-pn[data-pi="' + pi + '"]').forEach(e => e.classList.toggle('talk', !!on)); }
   function voiceOff() {
     if (!V.on) { V.bl = []; return; } try { xsig({ t: 'bye' }); } catch (e) { }
-    V.on = 0; V.muted = 0; V.tm.forEach(clearInterval); V.tm = []; V.talk = {}; V.pmute = 0; V.peer = 0; try { V.stream.getTracks().forEach(t => t.stop()); } catch (e) { } try { V.pc && V.pc.close(); } catch (e) { } V.pc = null; V.stream = null;
-    const a = $('gxAud'); if (a) a.remove(); document.querySelectorAll('.talk').forEach(e => e.classList.remove('talk')); micUI();
+    V.on = 0; V.muted = 0; V.deaf = 0; V.peer = 0; V.pmute = 0; V.tm.forEach(clearInterval); V.tm = []; V.talk = {}; try { V.stream.getTracks().forEach(t => t.stop()); } catch (e) { } try { V.pc && V.pc.close(); } catch (e) { } V.pc = null; V.stream = null;
+    const a = $('gzAud'); if (a) a.remove(); micUI();
+  }
+
+  const frameT = () => G().TH[G().cos().b];
+  function overlayHtml(T) { const sp = (T.k === 'candy' || T.k === 'ice') ? Array.from({ length: 9 }, (_, i) => `<span style="left:${8 + i * 10}%;width:${5 + (i % 3) * 3}px;height:${5 + (i % 3) * 3}px;animation-delay:${(i * .8).toFixed(1)}s;animation-duration:${6 + (i % 4)}s"></span>`).join('') : ''; return `<div class="gz-ov ${T.k}">${sp}</div>`; }
+
+  /* ================= لودو ================= */
+  function ludoUI() {
+    const st0 = S.mode === 'online' ? S.room.st : S.st; S.st = st0; const online = S.mode === 'online', seats = st0.seats, CS = G().cos(), T = G().TH[CS.b];
+    S.disp = {}; seats.forEach(s => S.disp[s] = st0.tok[s].slice()); S.busy = 0; S.q = []; S.mv = null; S.tum = -1;
+    const mySeat = online ? seats[S.pi] : 0, rot = (3 - mySeat + 4) % 4, dCorner = s => (s + rot) % 4;
+    const pOf = s => seats.indexOf(s), nm = s => S.names[pOf(s)] || COL[s].n;
+    const bd = G().boardSvg(CS.b, rot, { id: 'gzLb' });
+    const slot = d => { const s = seats.find(x => dCorner(x) === d); return `<div class="gz-slot${d === 1 || d === 2 ? ' r' : ''}">${s === undefined ? '' : '<span data-s="' + s + '"></span>'}</div>`; };
+    fs('', 'لودو', `<div class="gz-zone" id="gzZt">${slot(0)}${slot(1)}</div><div class="gz-bwrap"><div class="gz-frame" style="background:${T.frame}">${bd.svg}${overlayHtml(T)}</div></div><div class="gz-zone" id="gzZb">${slot(3)}${slot(2)}</div><div class="gz-dm" id="gzMsg"></div>${online ? '<div style="text-align:center"><button type="button" class="gz-btn ghost" id="gzRs" style="height:34px;font-size:12px">استسلام</button></div>' : ''}`, { dock: 1 });
+    const myTurn = () => { const st = S.st; if (st.win !== null || S.lock) return false; const s = GM.ludo.seat(st); if (online) return s === seats[S.pi]; return s === 0; };
+    const panel = s => {
+      const st = S.st, pi = pOf(s), act = st.win === null && GM.ludo.seat(st) === s, fin = st.tok[s].filter(p => p === 56).length, you = online ? pi === S.pi : pi === 0, right = dCorner(s) === 1 || dCorner(s) === 2;
+      const can = act && myTurn() && st.phase === 'roll' && !S.busy, shown = st.dseat === s && st.die ? st.die : 1, pick = act && myTurn() && st.phase === 'move' && !S.busy;
+      const dbox = `<button type="button" class="gz-dbox${can ? ' rdy' : ''}" ${can ? 'data-roll="1"' : ''} aria-label="النرد">${cubeHtml(shown, CS.d, S.tum === s ? 'tumble' : '')}<i class="gz-arr"></i><div class="gz-fx fx${CS.d}" data-fx="${s}"></div></button>`;
+      const showBank = st.dseat === s && st.dv && st.dv.length && st.win === null;
+      const bank = showBank ? st.dv.map((v, i) => `<span data-bi="${i}">${miniDie(v, (st.used[i] ? 'used ' : '') + (act && st.phase === 'move' && st.si === i && !st.used[i] ? 'sel ' : '') + (pick && !st.used[i] ? 'pick' : ''))}</span>`).join('') : '';
+      const tag = act ? (you ? (st.phase === 'roll' ? (st.dv && st.dv.length ? 'جاءت 6! ارمِ مجدداً' : 'ارمِ النرد') : 'اختر حجراً') : 'دوره') : '';
+      return `<div class="gz-pn${right ? ' r' : ''}${act ? ' act' : ''}${V.talk[pi] ? ' talk' : ''}" data-pi="${pi}" data-s="${s}" style="--c:${COL[s].a}"><div class="gz-avw"><span class="gz-ava"><span style="display:block;width:100%;height:100%;border-radius:50%;overflow:hidden">${av(online ? S.room.p[pi] : (you ? meU().id : ''), nm(s), [COL[s].a, COL[s].b])}</span>${mb(pi)}<i class="gz-ring"></i></span><div class="gz-nm">${esc(nm(s))}</div><div class="gz-fin">${[0, 1, 2, 3].map(k => `<u class="${k < fin ? 'on' : ''}"></u>`).join('')}</div></div><div class="gz-dw">${dbox}<div class="gz-tn">${tag}</div><div class="gz-bank">${bank}</div></div></div>`;
+    };
+    const panels = () => { document.querySelectorAll('#gzFs .gz-slot').forEach(sl => { const s = sl.firstElementChild ? +sl.firstElementChild.dataset.s : -1; if (s >= 0) sl.innerHTML = panel(s); }); };
+    const tokens = () => {
+      const st = S.st, g = $('gzTk'); if (!g) return; const cells = {}, items = [];
+      seats.forEach(s => S.disp[s].forEach((p, ti) => { const [r, c] = GM.ludo.cellOf(s, ti, p), k = r + ',' + c; (cells[k] = cells[k] || []).push(items.length); items.push({ s, ti, p, r, c, k }); }));
+      const mv = myTurn() && st.phase === 'move' ? GM.ludo.moves(st) : [], ms = GM.ludo.seat(st), order = items.map((t, i) => i).sort((a, b) => items[a].r - items[b].r);
+      g.innerHTML = order.map(i => { const t = items[i], grp = cells[t.k], idx = grp.indexOf(i), off = grp.length > 1 ? (idx - (grp.length - 1) / 2) * 3 : 0, x = t.c * 10 + 5 + off, y = t.r * 10 + 5 - Math.abs(off) * .3, can = mv.includes(t.ti) && t.s === ms, hop = S.mv && S.mv.s === t.s && S.mv.t === t.ti;
+        return `<g class="gz-tk${can ? ' can' : ''}${hop ? ' hop' : ''}" data-t="${t.ti}" style="transform:translate(${x}px,${y}px)"><g transform="rotate(${-rot * 90}) scale(.7)"><circle class="rg" r="8"/>${G().pawnG(CS.p, t.s, bd.uid)}</g><circle class="hit" r="9"/></g>`; }).join('');
+    };
+    const msg = () => { const st = S.st, m = $('gzMsg'); if (!m) return; if (st.win !== null) { m.textContent = '🏆 فاز ' + nm(st.win); return; } if (S.busy || S.lock) return; const s = GM.ludo.seat(st); m.innerHTML = `<b style="color:${COL[s].a}">●</b> ` + (myTurn() ? (st.phase === 'roll' ? 'دورك — اضغط النرد 🎲' : 'اختر حجراً (أو نرداً من القائمة)') : 'دور ' + esc(nm(s)) + '…'); };
+    const all = () => { panels(); tokens(); msg(); };
+    const fxBurst = s => { const el = document.querySelector('.gz-fx[data-fx="' + s + '"]'); if (!el) return; const d = CS.d; el.innerHTML = d === 0 ? '<i></i>' : d === 1 ? '<i></i><i></i>' : d === 3 ? '<i></i>' : Array.from({ length: d === 2 ? 6 : 7 }, () => { const a = Math.random() * 6.28, r = 28 + Math.random() * 18; return `<i style="--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px">${d === 2 ? '✦' : ''}</i>`; }).join(''); };
+    const stepTo = (s, ti, to, done) => { let cur = S.disp[s][ti]; S.mv = { s, t: ti }; const go = () => { if (!S) return; if (cur === to) { S.mv = null; return done(); } cur = cur === -1 ? 0 : cur + 1; S.disp[s][ti] = cur; tokens(); snd().step(CS.p); later(go, 170); }; go(); };
+    const settle = ns => {
+      const old = S.st, rolled = old.phase === 'roll' && ns.v > old.v, lm = ns.last, byMe = S.rolledByMe; S.rolledByMe = 0; S.st = ns; S.busy = 1;
+      const fin = () => { seats.forEach(s => S.disp[s] = ns.tok[s].slice()); S.busy = 0; S.mv = null; S.tum = -1; all(); if (lm && lm.cap) { snd().cap(); buzz(80); } else if (lm && lm.fin) snd().fin(); if (lm && lm.pass) say(lm.why === 'six3' ? '🎲 ثلاث ستات متتالية — ضاع الدور' : 'لا توجد حركة متاحة'); if (ns.win !== null) win(); if (S) next(); };
+      const play = () => { S.tum = -1; if (rolled) { panels(); fxBurst(ns.dseat); if (ns.die === 6) snd().six(); } if (lm && lm.to != null && lm.ti != null && lm.from != null) stepTo(lm.seat, lm.ti, lm.to, fin); else later(fin, rolled ? 450 : 0); };
+      if (rolled && !byMe) { S.tum = ns.dseat; S.st = old; panels(); S.st = ns; snd().roll(CS.d); later(play, 700); } else play();
+    };
+    const win = () => { snd().win(); buzz([80, 40, 80]); const w = document.createElement('div'); w.className = 'gz-over'; const s = S.st.win, you = online ? s === seats[S.pi] : s === 0; w.innerHTML = `<div><span>${you ? '🏆' : '😅'}</span><b>${you ? 'مبروك! فزت' : 'فاز ' + esc(nm(s))}</b><button class="gz-btn" id="gzAg">${online ? 'رجوع' : 'العب مجدداً'}</button><button class="gz-btn ghost" id="gzBk2">الألعاب</button></div>`; root().appendChild(w); $('gzBk2').onclick = () => render(); $('gzAg').onclick = () => { if (online) return render(); startLudo(seats.length, S.lvl); }; };
+    const apply = async (a, c) => {
+      if (S.busy) return; const st = S.st;
+      if (online) { const r = await api('/api/gm/act', { id: S.room.id, a, c }); if (r.j && r.j.room) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v) { settle(JSON.parse(JSON.stringify(r.j.room.st))); return; } } all(); return; }
+      const ns = JSON.parse(JSON.stringify(st)); const err = a === 'roll' ? GM.ludo.roll(ns, Math.random()) : a === 'sel' ? GM.ludo.sel(ns, c) : GM.ludo.move(ns, c); if (err) return; if (a === 'sel') { S.st = ns; all(); return; } settle(ns);
+    };
+    const rollNow = () => { S.tum = GM.ludo.seat(S.st); S.rolledByMe = 1; S.busy = 1; panels(); snd().roll(CS.d); later(() => { S.busy = 0; apply('roll'); }, 750); };
+    S.sync = ns => { if (S.busy) { S.q.push(ns); return; } if (ns.v === S.st.v) return; settle(JSON.parse(JSON.stringify(ns))); };
+    S.ref = () => { if (S && S.st) all(); };
+    const next = () => {
+      while (S.q && S.q.length && S.q[0].v <= S.st.v) S.q.shift(); if (S.q && S.q.length && !S.busy) { const ns = S.q.shift(); return settle(JSON.parse(JSON.stringify(ns))); }
+      const st = S.st; if (st.win !== null || S.lock) return;
+      if (S.mode === 'ai' && GM.ludo.seat(st) !== 0) {
+        if (st.phase === 'roll') later(() => { if (!S || S.busy || S.st.phase !== 'roll') return; rollNow(); }, 650);
+        if (st.phase === 'move') later(() => { if (!S || S.busy) return; apply('move', GM.ludo.ai(S.st)); }, 750);
+      }
+      msg(); panels();
+    };
+    S.next = next;
+    $('gzFs').addEventListener('click', e => {
+      const d = e.target.closest('[data-roll]'); if (d) { if (!S.busy && myTurn() && S.st.phase === 'roll') rollNow(); return; }
+      const b = e.target.closest('[data-bi]'); if (b && !S.busy && myTurn() && S.st.phase === 'move') { const i = +b.dataset.bi; if (!S.st.used[i] && S.st.si !== i) apply('sel', i); }
+    });
+    $('gzTk').onclick = e => { const g = e.target.closest('.gz-tk'); if (!g || !g.classList.contains('can') || S.busy) return; apply('move', +g.dataset.t); };
+    const rs = $('gzRs'); if (rs) rs.onclick = async () => { if (confirm('تستسلم وتنهي المباراة؟')) { await api('/api/gm/act', { id: S.room.id, a: 'resign' }); render(); } };
+    all(); if (!S.lock) next();
   }
 
   /* ================= إكس أو ================= */
   function xoUI() {
-    const st0 = S.mode === 'online' ? S.room.st : S.st; S.st = st0; const n = st0.n;
-    shell('❌⭕ إكس – أو', `<div class="gx-pl" id="gxPl"></div><div class="gx-xwrap"><div class="gx-xo n${n}" id="gxBd"></div><svg class="gx-wl" id="gxWl" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div><p class="gx-msg" id="gxMsg"></p><div class="gx-bt"><button type="button" class="btn" id="gxNx" hidden>جولة جديدة</button>${S.mode === 'online' ? '<button type="button" class="btn ghost" id="gxRs">استسلام</button>' : ''}</div>`, 1);
-    const nm = i => S.names[i], mark = i => i === 0 ? '❌' : '⭕';
-    const paint = (anim) => {
-      const st = S.st; $('gxBd').innerHTML = st.b.map((v, i) => `<button type="button" data-c="${i}" class="${v ? 'f ' + v : ''}${st.last === i && anim ? ' pop' : ''}${st.win && st.win.includes(i) ? ' win' : ''}" ${v || st.over ? 'disabled' : ''}>${v === 'X' ? '<svg viewBox="0 0 40 40"><path d="M9 9L31 31M31 9L9 31"/></svg>' : v === 'O' ? '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11"/></svg>' : ''}</button>`).join('');
-      const ap = i => S.mode === 'online' ? S.room.p[i] : '';
-      $('gxPl').innerHTML = [0, 1].map(i => { const act = !st.over && st.turn === i, you = S.mode === 'online' ? i === S.pi : S.mode === 'ai' ? i === 0 : false; return `<div class="gx-p p${i}${act ? ' act' : ''}${V.talk[i] ? ' talk' : ''}" data-pi="${i}"><span class="gx-ava">${av(ap(i), nm(i), i ? ['#5fd0ff', '#1558b8'] : ['#ff6f9f', '#b8202e'])}${mb(i)}</span><div class="gx-inf"><b>${esc(nm(i))}${you ? ' (أنت)' : ''}</b><small>${mark(i)} ${act ? (you ? 'دورك الآن' : 'دوره الآن') : ''}</small></div><em>${st.w[i]}</em></div>`; }).join(`<div class="gx-vs"><small>جولة ${st.round}</small><span>تعادل ${st.d}</span></div>`);
-      const wl = $('gxWl'); wl.innerHTML = ''; if (st.win) { const a = st.win[0], z = st.win[st.win.length - 1], c = i => [(i % st.n + .5) * 100 / st.n, (Math.floor(i / st.n) + .5) * 100 / st.n]; const [x1, y1] = c(a), [x2, y2] = c(z); wl.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="1"/>`; }
-      let m; if (st.over) m = st.win ? (S.mode === 'ai' ? (st.turn === 0 ? '🎉 فزت!' : '😅 فاز الجهاز') : '🎉 فاز ' + nm(st.turn)) : '🤝 تعادل'; else m = S.mode === 'online' ? (st.turn === S.pi ? 'دورك — ' + mark(S.pi) : 'دور ' + nm(st.turn) + '…') : S.mode === 'ai' ? (st.turn === 0 ? 'دورك ❌' : 'الجهاز يفكّر…') : 'دور ' + nm(st.turn) + ' ' + mark(st.turn);
-      $('gxMsg').textContent = m; $('gxNx').hidden = !st.over;
+    const st0 = S.mode === 'online' ? S.room.st : S.st; S.st = st0; const online = S.mode === 'online', T = frameT();
+    fs('', 'إكس – أو', `<div class="gz-xwrap"><div class="gz-xo" id="gzBd" style="background:${T.frame};--xc:${T.cell}"></div><svg class="gz-wl" id="gzWl" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div><div class="gz-sc" id="gzSc"></div><div class="gz-dm" id="gzMsg"></div><div style="text-align:center"><button type="button" class="gz-btn" id="gzNx" hidden>جولة جديدة</button> ${online ? '<button type="button" class="gz-btn ghost" id="gzRs" style="height:34px;font-size:12px">استسلام</button>' : ''}</div><div style="display:flex;justify-content:space-between;direction:ltr;padding:0 8px" id="gzXb"></div>`, { dock: 1 });
+    const nm = i => S.names[i], mark = i => i === 0 ? '❌' : '⭕', cl = ['#ff4d6d', '#2d9bff'];
+    const pn = (i, st) => { const act = !st.over && st.turn === i, you = online ? i === S.pi : i === 0; return `<div class="gz-pn${i ? ' r' : ''}${act ? ' act' : ''}${V.talk[i] ? ' talk' : ''}" data-pi="${i}" style="--c:${cl[i]}"><div class="gz-avw"><span class="gz-ava"><span style="display:block;width:100%;height:100%;border-radius:50%;overflow:hidden">${av(online ? S.room.p[i] : (you ? meU().id : ''), nm(i), i ? ['#5fd0ff', '#1558b8'] : ['#ff6f9f', '#b8202e'])}</span>${mb(i)}<i class="gz-ring"></i></span><div class="gz-nm">${esc(nm(i))}</div></div><div class="gz-dw" style="justify-content:center;min-height:60px"><div style="font-size:30px">${mark(i)}</div><div class="gz-tn">${act ? (you ? 'دورك' : 'دوره') : ''}</div></div></div>`; };
+    const paint = anim => {
+      const st = S.st; $('gzBd').innerHTML = st.b.map((v, i) => `<button type="button" data-c="${i}" class="${v ? v : ''}${st.last === i && anim ? ' pop' : ''}${st.win && st.win.includes(i) ? ' win' : ''}" ${v || st.over || S.lock ? 'disabled' : ''}>${v === 'X' ? '<svg viewBox="0 0 40 40"><path d="M9 9L31 31M31 9L9 31"/></svg>' : v === 'O' ? '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11"/></svg>' : ''}</button>`).join('');
+      $('gzXb').innerHTML = pn(0, st) + pn(1, st); $('gzSc').innerHTML = `<span>${esc(nm(0))} <b>${st.w[0]}</b></span><span>تعادل <b>${st.d}</b></span><span>${esc(nm(1))} <b>${st.w[1]}</b></span>`;
+      const wl = $('gzWl'); wl.innerHTML = ''; if (st.win) { const a = st.win[0], z = st.win[st.win.length - 1], c = i => [(i % st.n + .5) * 100 / st.n, (Math.floor(i / st.n) + .5) * 100 / st.n]; const [x1, y1] = c(a), [x2, y2] = c(z); wl.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="1"/>`; }
+      let m; if (st.over) m = st.win ? (S.mode === 'ai' ? (st.turn === 0 ? '🎉 فزت!' : '😅 فاز الجهاز') : '🎉 فاز ' + nm(st.turn)) : '🤝 تعادل'; else m = online ? (st.turn === S.pi ? 'دورك — ' + mark(S.pi) : 'دور ' + nm(st.turn) + '…') : (st.turn === 0 ? 'دورك ❌' : 'الجهاز يفكّر…');
+      $('gzMsg').textContent = m; $('gzNx').hidden = !st.over;
     };
-    const snd = () => { beep(S.st.last >= 0 && S.st.b[S.st.last] === 'X' ? 520 : 400, .12); if (S.st.over && S.st.win) { beep(780, .35, 'triangle'); buzz(60); } };
-    S.sync = ns => { const ov = S.st.v; S.st = ns; paint(ns.v !== ov); if (ns.v !== ov) snd(); };
+    const sfx = () => { snd().step(S.st.last >= 0 && S.st.b[S.st.last] === 'X' ? 0 : 4); if (S.st.over && S.st.win) { snd().win(); buzz(60); } };
+    S.sync = ns => { const ov = S.st.v; S.st = ns; paint(ns.v !== ov); if (ns.v !== ov) sfx(); };
+    S.ref = () => { if (S && S.st) paint(false); };
     const doMove = async c => {
-      const st = S.st; if (st.over) return;
-      if (S.mode === 'online') { if (st.turn !== S.pi) return; const r = await api('/api/gm/act', { id: S.room.id, a: 'move', c }); if (r.j && r.j.room) { S.room = r.j.room; S.sync(S.room.st); } return; }
-      if (S.mode === 'ai' && st.turn !== 0) return;
-      if (GM.xo.move(st, st.turn, c)) return; snd(); paint(true); aiTurn();
+      const st = S.st; if (st.over || S.lock) return;
+      if (online) { if (st.turn !== S.pi) return; const r = await api('/api/gm/act', { id: S.room.id, a: 'move', c }); if (r.j && r.j.room) { S.room = r.j.room; S.sync(S.room.st); } return; }
+      if (st.turn !== 0) return; if (GM.xo.move(st, 0, c)) return; sfx(); paint(true); aiTurn();
     };
-    const aiTurn = () => { if (S.mode !== 'ai' || S.st.over || S.st.turn !== 1) return; later(() => { if (!S || S.mode !== 'ai') return; GM.xo.move(S.st, 1, GM.xo.ai(S.st, S.lvl)); snd(); paint(true); }, 550); };
-    $('gxBd').onclick = e => { const b = e.target.closest('[data-c]'); if (b) doMove(+b.dataset.c); };
-    $('gxNx').onclick = async () => { if (S.mode === 'online') { const r = await api('/api/gm/act', { id: S.room.id, a: 'next' }); if (r.j && r.j.room) { S.room = r.j.room; S.sync(S.room.st); } return; } GM.xo.next(S.st); paint(false); aiTurn(); };
-    const rs = $('gxRs'); if (rs) rs.onclick = async () => { if (confirm('تستسلم وتنهي المباراة؟')) { await api('/api/gm/act', { id: S.room.id, a: 'resign' }); render(); } };
-    S.ref = () => paint(false); paint(false); if (S.mode === 'ai' && S.st.turn === 1) aiTurn();
-  }
-
-  /* ================= لودو ================= */
-  const COL = [{ n: 'أحمر', a: '#ff5a64', b: '#b8202e', l: '#ffb3b8' }, { n: 'أخضر', a: '#3ddc84', b: '#12894a', l: '#a9f0c8' }, { n: 'أصفر', a: '#ffd23f', b: '#c99a00', l: '#fff0a8' }, { n: 'أزرق', a: '#4aa8ff', b: '#1558b8', l: '#b2d8ff' }];
-  function boardSvg() {
-    const c = 10, P = GM.ludo.PATH; let s = `<svg viewBox="0 0 150 150" class="gx-lb" id="gxLb"><defs>${COL.map((k, i) => `<linearGradient id="lg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${k.a}"/><stop offset="1" stop-color="${k.b}"/></linearGradient><radialGradient id="tg${i}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${k.l}"/><stop offset=".5" stop-color="${k.a}"/><stop offset="1" stop-color="${k.b}"/></radialGradient>`).join('')}<radialGradient id="cs" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#efe3cc"/></radialGradient><filter id="sh" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="1.1" stdDeviation=".9" flood-opacity=".55"/></filter></defs><rect width="150" height="150" rx="6" class="gx-bg"/>`;
-    const YO = [[0, 0], [0, 9], [9, 9], [9, 0]];
-    YO.forEach((o, i) => { s += `<g class="gx-yg" data-s="${i}"><rect class="gx-yq" x="${o[1] * c}" y="${o[0] * c}" width="60" height="60" fill="url(#lg${i})"/><rect x="${o[1] * c + 8}" y="${o[0] * c + 8}" width="44" height="44" rx="10" class="gx-yd"/>`; [[1.5, 1.5], [1.5, 3.5], [3.5, 1.5], [3.5, 3.5]].forEach(y => { s += `<circle cx="${(o[1] + y[1]) * c + 5}" cy="${(o[0] + y[0]) * c + 5}" r="4.7" fill="url(#lg${i})" opacity=".28"/><circle cx="${(o[1] + y[1]) * c + 5}" cy="${(o[0] + y[0]) * c + 5}" r="4.7" fill="none" stroke="${COL[i].b}" stroke-opacity=".35" stroke-width=".5"/>`; }); s += '</g>'; });
-    P.forEach((p, i) => { const st = i % 13 === 0, sf = i % 13 === 8, sd = st ? i / 13 : -1; s += `<rect x="${p[1] * c + .4}" y="${p[0] * c + .4}" width="9.2" height="9.2" rx="1.8" class="gx-cl" ${st ? `style="fill:url(#lg${sd})"` : ''}/>${sf ? `<text x="${p[1] * c + 5}" y="${p[0] * c + 7.3}" class="gx-st">★</text>` : ''}${st ? `<text x="${p[1] * c + 5}" y="${p[0] * c + 6.9}" class="gx-st w">▶</text>` : ''}`; });
-    GM.ludo.HOME.forEach((h, i) => h.forEach(p => { s += `<rect x="${p[1] * c + .4}" y="${p[0] * c + .4}" width="9.2" height="9.2" rx="1.8" fill="url(#lg${i})"/><rect x="${p[1] * c + 1.6}" y="${p[0] * c + 1.2}" width="6.8" height="2.4" rx="1.2" fill="#fff" opacity=".18"/>`; }));
-    s += `<polygon points="60,60 90,60 75,75" fill="url(#lg1)"/><polygon points="90,60 90,90 75,75" fill="url(#lg2)"/><polygon points="90,90 60,90 75,75" fill="url(#lg3)"/><polygon points="60,90 60,60 75,75" fill="url(#lg0)"/><circle cx="75" cy="75" r="3.2" fill="url(#cs)" stroke="#c9a14a" stroke-width=".6"/>`;
-    return s + '<g id="gxTk"></g></svg>';
-  }
-  const xy = (r, c) => [c * 10 + 5, r * 10 + 5];
-  const PIP = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-  const faceHtml = n => `<div class="fc f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIP[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`;
-  const cubeHtml = (v, cls) => `<div class="gx-cube ${cls || ''}" data-v="${v}">${[1, 2, 3, 4, 5, 6].map(faceHtml).join('')}</div>`;
-  function ludoUI() {
-    const st0 = S.mode === 'online' ? S.room.st : S.st; S.st = st0; const online = S.mode === 'online', seats = st0.seats;
-    S.disp = {}; seats.forEach(s => S.disp[s] = st0.tok[s].slice()); S.busy = 0; S.q = []; S.mv = null; S.tum = -1;
-    const topS = seats.filter(s => s === 0 || s === 1), botS = seats.filter(s => s === 2 || s === 3).reverse();
-    shell('🎲 لودو', `<div class="gx-lz" id="gxZt"></div><div class="gx-bwrap"><div class="gx-frame">${boardSvg()}</div></div><div class="gx-lz" id="gxZb"></div><div class="gx-dm" id="gxMsg"></div>${online ? '<div class="gx-bt"><button type="button" class="btn ghost" id="gxRs">استسلام</button></div>' : ''}`, 1);
-    const pOf = s => seats.indexOf(s), nm = s => S.names[pOf(s)] || COL[s].n;
-    const myTurn = () => { const st = S.st; if (st.win !== null) return false; const s = GM.ludo.seat(st); if (online) return s === seats[S.pi]; if (S.mode === 'ai') return s === 0; return true; };
-    const panel = s => {
-      const st = S.st, pi = pOf(s), act = st.win === null && GM.ludo.seat(st) === s, fin = st.tok[s].filter(p => p === 56).length, you = online ? pi === S.pi : S.mode === 'ai' ? pi === 0 : false;
-      const can = act && myTurn() && st.phase === 'roll' && !S.busy; let die = '';
-      if (act) { const v = st.dseat === s && st.die ? st.die : 1, tum = S.tum === s; die = `<button type="button" class="gx-dsl${can ? ' rdy' : ''}${st.dseat === s && st.phase === 'move' ? ' live' : ''}" data-roll="1" aria-label="النرد">${cubeHtml(v, (tum ? 'tumble ' : '') + (S.settle === s ? 'settle' : ''))}</button>`; }
-      else if (st.dseat === s && st.die && st.win === null && !S.busy) die = `<span class="gx-dsl dim">${cubeHtml(st.die, '')}</span>`;
-      const tag = act ? `<span class="gx-tn">${you ? (can ? 'ارمِ النرد' : st.phase === 'move' ? 'حرّك حجراً' : 'دورك') : 'دوره'}</span>` : '';
-      return `<div class="gx-lpp${act ? ' act' : ''}${V.talk[pi] ? ' talk' : ''}${you ? ' me' : ''}" data-pi="${pi}" data-s="${s}" style="--c:${COL[s].a};--d:${COL[s].b}"><div class="gx-ava">${av(online ? S.room.p[pi] : '', nm(s), [COL[s].a, COL[s].b])}${mb(pi)}</div><div class="gx-inf"><b>${esc(nm(s))}${you && nm(s) !== 'أنت' ? ' (أنت)' : ''}</b><small class="gx-fl">${I.flag}${[0,1,2,3].map(k => `<u class="${k < fin ? 'on' : ''}"></u>`).join('')}</small>${tag}</div>${die}</div>`;
-    };
-    const panels = () => {
-      const st = S.st; $('gxZt').innerHTML = topS.map(panel).join(''); $('gxZb').innerHTML = botS.map(panel).join(''); $('gxZb').style.display = botS.length ? '' : 'none';
-      document.querySelectorAll('.gx-yg').forEach(g => g.classList.toggle('act', st.win === null && GM.ludo.seat(st) === +g.dataset.s));
-    };
-    const tokens = () => {
-      const st = S.st, g = $('gxTk'); if (!g) return; const cells = {}, items = [];
-      seats.forEach(s => S.disp[s].forEach((p, ti) => { const [r, c] = GM.ludo.cellOf(s, ti, p), k = r + ',' + c; (cells[k] = cells[k] || []).push(items.length); items.push({ s, ti, p, r, c, k }); }));
-      const mv = myTurn() && st.phase === 'move' ? GM.ludo.moves(st) : [], ms = GM.ludo.seat(st);
-      const order = items.map((t, i) => i).sort((a, b) => items[a].r - items[b].r);
-      g.innerHTML = order.map(i => { const t = items[i], grp = cells[t.k], idx = grp.indexOf(i), off = grp.length > 1 ? ((idx - (grp.length - 1) / 2) * 2.8) : 0; const [x, y] = xy(t.r, t.c), can = mv.includes(t.ti) && t.s === ms, hop = S.mv && S.mv.s === t.s && S.mv.t === t.ti;
-        return `<g class="gx-tk${can ? ' can' : ''}${hop ? ' hop' : ''}" data-s="${t.s}" data-t="${t.ti}" style="transform:translate(${x + off}px,${y - Math.abs(off) * .3}px)"><ellipse class="gx-sd" cx="0" cy="3.6" rx="4.4" ry="1.5"/><circle class="gx-ring" r="6.6"/><g class="gx-pw" filter="url(#sh)"><path d="M-3.7 3.4Q-3.3 -.3 -1.5 -1.7L1.5 -1.7Q3.3 -.3 3.7 3.4Z" fill="url(#tg${t.s})" stroke="#fff" stroke-width=".7"/><circle cy="-3.6" r="2.7" fill="url(#tg${t.s})" stroke="#fff" stroke-width=".7"/><ellipse cx="-1" cy="-4.6" rx="1" ry=".7" fill="#fff" opacity=".7"/></g><circle r="9" fill="transparent" class="hit"/></g>`; }).join('');
-    };
-    const msg = () => { const st = S.st, m = $('gxMsg'); if (!m) return; if (st.win !== null) { m.textContent = '🏆 فاز ' + nm(st.win); return; } if (S.busy) return; const s = GM.ludo.seat(st), who = nm(s); m.innerHTML = myTurn() ? `<b style="color:${COL[s].a}">●</b> ${S.mode === 'local' ? 'دور ' + esc(who) : 'دورك'} — ${st.phase === 'roll' ? 'اضغط النرد 🎲' : 'اختر حجراً لتحريكه 👆'}` : `<b style="color:${COL[s].a}">●</b> دور ${esc(who)}…`; };
-    const all = () => { panels(); tokens(); msg(); };
-    const stepTo = (s, ti, to, done) => { let cur = S.disp[s][ti]; S.mv = { s, t: ti }; const go = () => { if (!S) return; if (cur === to) { S.mv = null; return done(); } cur = cur === -1 ? 0 : cur + 1; S.disp[s][ti] = cur; tokens(); beep(300 + cur * 4, .06, 'square'); later(go, 160); }; go(); };
-    const settle = (ns, cb) => {
-      const old = S.st, rolled = old.phase === 'roll' && ns.v > old.v && ns.dv && ns.dv.length, lm = ns.last; S.st = ns; S.busy = 1;
-      const fin = () => { seats.forEach(s => S.disp[s] = ns.tok[s].slice()); S.busy = 0; S.mv = null; S.tum = -1; all(); if (lm && lm.cap) { beep(180, .25, 'sawtooth'); buzz(80); } if (ns.win !== null) win(); cb && cb(); if (S) next(); };
-      const play = () => { S.settle = ns.dseat; panels(); if (lm && lm.to != null && lm.ti != null && lm.from != null) stepTo(lm.seat, lm.ti, lm.to, fin); else fin(); };
-      const mine = old.phase === 'roll' && S.rolledByMe; S.rolledByMe = 0;
-      if (rolled && !mine && ns.dseat !== undefined) { S.tum = ns.dseat; S.st = old; panels(); S.st = ns; later(() => { S.tum = -1; play(); }, 650); } else play();
-    };
-    const win = () => { beep(660, .2, 'triangle'); later(() => beep(880, .3, 'triangle'), 180); buzz([80, 40, 80]); const r = root(), w = document.createElement('div'); w.className = 'gx-over'; const s = S.st.win, you = online ? s === seats[S.pi] : (S.mode === 'ai' ? s === 0 : true); w.innerHTML = `<div class="gx-conf"></div><div><span>${you ? '🏆' : '😅'}</span><b>${you && S.mode !== 'local' ? 'مبروك! فزت' : 'فاز ' + esc(nm(s))}</b><button class="btn" id="gxAg">${online ? 'رجوع' : 'العب مجدداً'}</button><button class="btn ghost" id="gxBk2">الألعاب</button></div>`; r.appendChild(w); $('gxBk2').onclick = () => render(); $('gxAg').onclick = () => { if (online) return render(); startLudo(S.mode, seats.length); }; };
-    const apply = async (a, c) => {
-      if (S.busy) return; const st = S.st;
-      if (online) { const r = await api('/api/gm/act', { id: S.room.id, a, c }); if (r.j && r.j.room) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v) { settle(JSON.parse(JSON.stringify(r.j.room.st))); return; } } all(); return; }
-      const ns = JSON.parse(JSON.stringify(st)); const err = a === 'roll' ? GM.ludo.roll(ns, Math.random()) : GM.ludo.move(ns, c); if (err) return; settle(ns);
-    };
-    const rollAnim = after => { S.tum = GM.ludo.seat(S.st); S.rolledByMe = 1; panels(); beep(240, .2, 'square'); later(() => { after(); }, 750); };
-    S.sync = ns => { if (S.busy) { S.q.push(ns); return; } if (ns.v === S.st.v) return; settle(JSON.parse(JSON.stringify(ns))); };
-    const next = () => {
-      while (S.q && S.q.length && S.q[0].v <= S.st.v) S.q.shift(); if (S.q && S.q.length && !S.busy) { const ns = S.q.shift(); return settle(JSON.parse(JSON.stringify(ns))); }
-      const st = S.st; if (st.win !== null) return;
-      if (S.mode === 'ai' && GM.ludo.seat(st) !== 0) { if (st.phase === 'roll') later(() => { if (!S || S.busy || S.st.phase !== 'roll') return; rollAnim(() => apply('roll')); }, 600); if (st.phase === 'move') later(() => { if (!S || S.busy) return; apply('move', GM.ludo.ai(S.st)); }, 700); }
-      msg(); panels();
-    };
-    const fs = $('gxFs'); fs.addEventListener('click', e => { const d = e.target.closest('[data-roll]'); if (d && d.classList.contains('rdy')) { if (S.busy || !myTurn() || S.st.phase !== 'roll') return; rollAnim(() => apply('roll')); } });
-    $('gxTk').onclick = e => { const g = e.target.closest('.gx-tk'); if (!g || !g.classList.contains('can') || S.busy) return; apply('move', +g.dataset.t); };
-    const rs = $('gxRs'); if (rs) rs.onclick = async () => { if (confirm('تستسلم وتنهي المباراة؟')) { await api('/api/gm/act', { id: S.room.id, a: 'resign' }); render(); } };
-    S.ref = all; all(); next();
+    const aiTurn = () => { if (S.mode !== 'ai' || S.st.over || S.st.turn !== 1) return; later(() => { if (!S || S.mode !== 'ai') return; GM.xo.move(S.st, 1, GM.xo.ai(S.st, 'mid')); sfx(); paint(true); }, 600); };
+    S.next = aiTurn;
+    $('gzBd').onclick = e => { const b = e.target.closest('[data-c]'); if (b) doMove(+b.dataset.c); };
+    $('gzNx').onclick = async () => { if (online) { const r = await api('/api/gm/act', { id: S.room.id, a: 'next' }); if (r.j && r.j.room) { S.room = r.j.room; S.sync(S.room.st); } return; } GM.xo.next(S.st); paint(false); aiTurn(); };
+    const rs = $('gzRs'); if (rs) rs.onclick = async () => { if (confirm('تستسلم وتنهي المباراة؟')) { await api('/api/gm/act', { id: S.room.id, a: 'resign' }); render(); } };
+    paint(false); if (!S.lock) aiTurn();
   }
 
   /* ================= الذاكرة ================= */
   function mem() {
-    const ic = ['🌙', '⭐', '💖', '🌸', '🦋', '🍓', '🎈', '🔥'], deck = ic.concat(ic).sort(() => Math.random() - .5);
-    S = { mode: 'mem', d: deck, open: [], done: new Set(), mv: 0, lock: false, log: [], cat: 0 };
-    shell('🧠 لعبة الذاكرة', `<div class="gm-score"><span id="gmMv">الحركات: 0</span></div><div class="gm-mem" id="gmMem"></div><p class="gm-msg" id="gmMsg"></p><button type="button" class="btn" id="gmAg">لعبة جديدة</button>`);
+    const ic2 = ['🌙', '⭐', '💖', '🌸', '🦋', '🍓', '🎈', '🔥'], deck = ic2.concat(ic2).sort(() => Math.random() - .5);
+    S = { mode: 'mem', d: deck, open: [], done: new Set(), mv: 0, lock: false, log: [], cat: 0 }; const r = $('gmRoot');
+    r.innerHTML = `<div class="gm-top"><button type="button" class="btn ghost gm-bk" id="gmBk">‹ الألعاب</button><b>🧠 لعبة الذاكرة</b></div><div class="gm-score"><span id="gmMv">الحركات: 0</span></div><div class="gm-mem" id="gmMem"></div><p class="gm-msg" id="gmMsg"></p><button type="button" class="btn" id="gmAg">لعبة جديدة</button>`;
+    r.onclick = null; $('gmBk').onclick = () => render();
     const paint = () => { $('gmMem').innerHTML = S.d.map((v, i) => { const on = S.open.includes(i) || S.done.has(i); return `<button type="button" data-c="${i}" class="${on ? 'f' : ''}${S.done.has(i) ? ' ok' : ''}"><span>${on ? v : '🌙'}</span></button>`; }).join(''); $('gmMv').textContent = 'الحركات: ' + S.mv; };
-    $('gmMem').onclick = e => {
-      const b = e.target.closest('[data-c]'); if (!b || S.lock) return; const i = +b.dataset.c; if (S.open.includes(i) || S.done.has(i)) return;
-      S.open.push(i); beep(500, .06); paint();
-      if (S.open.length === 2) { S.mv++; const [a, c] = S.open; if (S.d[a] === S.d[c]) { S.done.add(a); S.done.add(c); S.open = []; beep(760, .15, 'triangle'); paint(); if (S.done.size === S.d.length) $('gmMsg').textContent = '🎉 أحسنت! أنهيتها في ' + S.mv + ' حركة'; } else { S.lock = true; later(() => { if (!S) return; S.open = []; S.lock = false; paint(); }, 800); } }
-    };
+    $('gmMem').onclick = e => { const b = e.target.closest('[data-c]'); if (!b || S.lock) return; const i = +b.dataset.c; if (S.open.includes(i) || S.done.has(i)) return; S.open.push(i); snd().step(0); paint(); if (S.open.length === 2) { S.mv++; const [a, c] = S.open; if (S.d[a] === S.d[c]) { S.done.add(a); S.done.add(c); S.open = []; snd().fin(); paint(); if (S.done.size === S.d.length) $('gmMsg').textContent = '🎉 أحسنت! أنهيتها في ' + S.mv + ' حركة'; } else { S.lock = true; later(() => { if (!S) return; S.open = []; S.lock = false; paint(); }, 800); } } };
     $('gmAg').onclick = mem; paint();
   }
   return { render };
