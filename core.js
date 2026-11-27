@@ -90,7 +90,7 @@ const VOICES = [
   ['Charon', 'Charon · هادئ رجولي'], ['Orus', 'Orus · عميق رجولي'], ['Fenrir', 'Fenrir · حماسي'],
   ['Puck', 'Puck · مرح'], ['Kore', 'Kore · ناعم'], ['Aoede', 'Aoede · دافئ']
 ];
-const THEMES = [['rose', 'وردي', '#ff8fb8'], ['midnight', 'ليل', '#8fa6ff'], ['gold', 'ذهب', '#ffb066'], ['lavender', 'لافندر', '#d59cff']];
+const THEMES = [['rose', 'وردي', '#ff8fb8'], ['midnight', 'ليل', '#8fa6ff'], ['gold', 'ذهب', '#ffb066'], ['lavender', 'لافندر', '#d59cff'], ['royal', 'ملكي ذهبي', '#ffd24a'], ['aurora', 'شفق', '#5ef2d6'], ['neon', 'نيون', '#ff2bd6'], ['rosegold', 'روز جولد', '#f4b6a6'], ['obsidian', 'أوبسيديان', '#c0c4d0']];
 const PEOPLE = {
   g: { name: 'غدير', icon: '🎀', y: 1998, m: 4, d: 16, gender: 'f' },
   m: { name: 'مصطفى', icon: '🎩', y: 2001, m: 2, d: 25, gender: 'm' }
@@ -194,7 +194,7 @@ const petals = (() => {
   function start() { if (on) return; on = true; colors(); size(); P = Array.from({ length: Math.min(18, Math.round(innerWidth / 38)) }, () => mk(true)); raf = requestAnimationFrame(frame); c.style.display = ''; }
   function stop() { on = false; cancelAnimationFrame(raf); x.clearRect(0, 0, W, H); c.style.display = 'none'; }
   function sync() {
-    const want = isIn() && cfg().fx && !reduced.matches && !document.hidden && !$('stage').classList.contains('on');
+    const want = false; /* أُزيلت القلوب المتطايرة */
     want ? (on ? colors() : start()) : stop();
   }
   addEventListener('resize', () => { if (on) size(); });

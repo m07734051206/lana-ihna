@@ -21,3 +21,7 @@ authBoot();
   }
   window.lanaLite = { on: () => { apply(true); try { localStorage.removeItem(KEY); } catch (e) {} }, off: () => { apply(false); document.body.classList.add('fx'); try { localStorage.setItem(KEY, '0'); } catch (e) {} } };
 })();
+
+/* تحديث تلقائي عند الرجوع للتطبيق */
+(function () { let t = 0; const run = () => { if (document.hidden || Date.now() - t < 1500) return; t = Date.now(); [() => refresh(), () => MAIN.pull(), () => pollNotifs(), () => checkInc()].forEach(f => { try { f(); } catch (e) { } }); };
+  addEventListener('pageshow', run); addEventListener('focus', run); addEventListener('online', run); document.addEventListener('visibilitychange', run); })();

@@ -5,6 +5,8 @@ window.GXA = (function () {
     neon: [['#ff3d8b', '#a0005a', '#ffb0d4'], ['#39ff88', '#008a40', '#c0ffd9'], ['#ffe53d', '#a88a00', '#fff7a8'], ['#38b6ff', '#0040c0', '#b8e4ff']],
     marble: [['#d0364a', '#7a0f22', '#f4aab6'], ['#1f9d6a', '#0a5a3b', '#a6e3c8'], ['#e0b13a', '#8a6410', '#f7e2a0'], ['#2e62c8', '#14336f', '#a9c2f2']],
     candy: [['#ff8fb0', '#e0517f', '#ffd6e3'], ['#8de8b5', '#3cb877', '#d4f8e5'], ['#ffe27a', '#f0b92c', '#fff3c2'], ['#8ec9ff', '#4a8fe0', '#d8ecff']],
+    obsidian: [['#ff4d6d', '#8f1030', '#ffc2cf'], ['#2ee6a6', '#067a58', '#b8f7e3'], ['#ffcf40', '#9c7000', '#fff0b0'], ['#4da3ff', '#0b3f9c', '#bcdcff']],
+    aurora: [['#ff7ad9', '#8a2be2', '#ffd1f3'], ['#5ef2d6', '#0c8f86', '#c9fbf3'], ['#ffd86b', '#e08a2c', '#fff2c2'], ['#7aa8ff', '#4b3fe0', '#d3e1ff']],
     ice: [['#ff8d9c', '#d63a55', '#ffd0d7'], ['#6ff2d0', '#14a58a', '#c9fbef'], ['#fff08a', '#d9b72a', '#fffbd0'], ['#7fd0ff', '#2a7fd8', '#d6efff']]
   };
   const TH = [
@@ -13,9 +15,11 @@ window.GXA = (function () {
     { k: 'marble', n: 'رخام ملكي', frame: 'linear-gradient(145deg,#f2cf72,#a77a1c 55%,#d9ae45)', base: '#f3f0ea', cell: '#fbfaf7', st: '#cfc8b8', safe: '#e3ddd0', yard: '#faf8f3', fx: 'بريق ذهبي يمر على الإطار' },
     { k: 'candy', n: 'حلوى مرِحة', frame: 'linear-gradient(145deg,#ff9fc0,#e0517f)', base: '#fff3f8', cell: '#fff', st: '#f3c6d8', safe: '#ffe3ee', yard: '#fffafc', fx: 'فقاعات تتطاير' },
     { k: 'ice', n: 'جليد كريستال', frame: 'linear-gradient(145deg,#cfeaff,#6aa9e6 55%,#a9d3fa)', base: '#eef8ff', cell: '#fbfdff', st: '#b9d6ee', safe: '#d9ecfa', yard: '#f6fbff', fx: 'ثلج يتساقط' }
+    , { k: 'obsidian', n: 'أوبسيديان ذهبي', frame: 'linear-gradient(145deg,#3a3a46,#0a0a10 55%,#2a2a34)', base: '#101018', cell: '#1b1b27', st: '#3a3a4c', safe: '#2a2a3a', yard: '#14141e', glow: 1, fx: 'لمعة معدنية' },
+    { k: 'aurora', n: 'شفق متدرج', frame: 'linear-gradient(145deg,#5ef2d6,#8a2be2 55%,#ff7ad9)', base: '#150a2e', cell: '#241048', st: '#4a2a8a', safe: '#341a66', yard: '#1c0e3a', glow: 1, fx: 'ألوان شفق' }
   ];
-  const PN = ['كلاسيكي', 'عملة بتاج', 'جوهرة', 'كرة زجاجية', 'قلعة'];
-  const DN = ['عاجي كلاسيكي', 'زجاج بلّوري', 'ذهبي فاخر', 'نيون متوهج', 'خشب محفور'];
+  const PN = ['كلاسيكي', 'عملة بتاج', 'جوهرة', 'كرة زجاجية', 'قلعة', 'حجر مجسّم', 'كبسولة لامعة'];
+  const DN = ['عاجي كلاسيكي', 'زجاج بلّوري', 'ذهبي فاخر', 'نيون متوهج', 'خشب محفور', 'أسود مطفي ذهبي', 'ياقوت أحمر'];
   const KEY = 'gx_cos';
   const cos = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return { b: +o.b || 0, d: +o.d || 0, p: +o.p || 0 }; } catch (e) { return { b: 0, d: 0, p: 0 }; } };
   const setCos = o => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(cos(), o))); } catch (e) { } };
@@ -27,6 +31,8 @@ window.GXA = (function () {
     if (st === 1) return `<ellipse cy="1.2" rx="4.6" ry="2.2" fill="${D}"/><ellipse cy=".2" rx="4.6" ry="2.2" fill="${F}" stroke="#fff" stroke-width=".5"/><path d="M-2.4 .6L-2.8 -2.2L-1.2 -.9L0 -3.2L1.2 -.9L2.8 -2.2L2.4 .6Z" fill="#fff" opacity=".95"/><ellipse cx="-1.6" cy="-.8" rx="1.2" ry=".5" fill="#fff" opacity=".5"/>`;
     if (st === 2) return `<path d="M0 -6.4L3.6 -2.2L0 3.8L-3.6 -2.2Z" fill="${F}" stroke="#fff" stroke-width=".5"/><path d="M-3.6 -2.2L3.6 -2.2M0 -6.4L-1.4 -2.2L0 3.8L1.4 -2.2Z" stroke="#fff" stroke-opacity=".7" stroke-width=".35" fill="none"/><path d="M-3.6 -2.2L0 -6.4L1.4 -2.2Z" fill="#fff" opacity=".35"/>`;
     if (st === 3) return `<circle cy="-.8" r="4.6" fill="${F}" stroke="#fff" stroke-width=".5"/><circle cy="-.8" r="2.4" fill="${D}" opacity=".35"/><ellipse cx="-1.7" cy="-2.6" rx="1.5" ry=".8" fill="#fff" opacity=".8"/>`;
+    if (st === 5) return `<ellipse cy="2.9" rx="3.6" ry="1.3" fill="${D}"/><path d="M-3.2 2.8C-3 .4 -1.6 -.3 -1.2 -1.4L1.2 -1.4C1.6 -.3 3 .4 3.2 2.8Z" fill="${F}" stroke="${D}" stroke-width=".3"/><circle cy="-3" r="2.5" fill="${F}" stroke="${D}" stroke-width=".3"/><ellipse cx="-.9" cy="-3.9" rx=".9" ry=".6" fill="#fff" opacity=".7"/><path d="M-3.2 2.8C-2.6 2.2 2.6 2.2 3.2 2.8" stroke="#fff" stroke-opacity=".35" fill="none" stroke-width=".3"/>`;
+    if (st === 6) return `<ellipse cy="3.5" rx="3.6" ry="1" fill="${D}"/><rect x="-2.6" y="-5.6" width="5.2" height="9" rx="2.6" fill="${F}" stroke="#fff" stroke-width=".45"/><rect x="-1.5" y="-4.6" width="1.1" height="6" rx=".55" fill="#fff" opacity=".55"/>`;
     return `<path d="M-3.8 3.4L-3.4 -.4L-4 -.4L-4 -3.2L-2.6 -3.2L-2.6 -2L-1 -2L-1 -3.2L1 -3.2L1 -2L2.6 -2L2.6 -3.2L4 -3.2L4 -.4L3.4 -.4L3.8 3.4Z" fill="${F}" stroke="${D}" stroke-width=".35"/><rect x="-3.9" y="-.6" width="7.8" height="1.1" fill="${D}" opacity=".4"/><ellipse cx="-1.4" cy="1.6" rx=".7" ry="1.4" fill="#fff" opacity=".4"/>`;
   }
   const pawnG = (st, seat, uid) => `<ellipse class="gz-shd" cy="3.4" rx="4.6" ry="1.6"/><g class="gz-pb">${pawnInner(st, PAL.classic[seat], 'url(#' + uid + 'p' + seat + ')')}</g>`;

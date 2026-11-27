@@ -1,5 +1,5 @@
 /* قمران — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
-const CACHE = 'lana-shell-v50';
+const CACHE = 'lana-shell-v51';
 const SHELL = ['/', 'index.html', 'style.css', 'q2.css', 'q4.css', './q5.css', 'stickers.js', 'stickers2.js', 'gm-core.js', 'gx-art.js', 'gz.css', 'games.js', 'stkpanel.html', 'q2.js', 'q5.js', 'policies.js', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'perms.js', 'feed.js', 'weather.js', 'events.js', 'asal.js', 'datepick.js', 'fprofile.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'back.js', 'call.js', 'splash.jpg', 'manifest.json', 'icon-192.png', 'bot.jpg'];
 const VIB = { msg: [70], ping: [70, 80, 70], touch: [90, 70, 90, 420, 90, 70, 90] };
 

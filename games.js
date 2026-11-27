@@ -31,7 +31,7 @@ window.games = (function () {
   function fs(cls, title, body, opt) {
     opt = opt || {}; let f = $('gzFs'); if (!f) { f = document.createElement('div'); f.id = 'gzFs'; document.body.appendChild(f); document.body.classList.add('gz-open'); }
     f.className = cls || ''; const online = S && S.mode === 'online';
-    f.innerHTML = `<div class="gz-tb"><button type="button" class="gz-ib" data-bk aria-label="رجوع">${I.x}</button><b>${title}</b><button type="button" class="gz-ib" id="gzSnd">${soundOn ? I.snd : I.sndoff}</button></div><div class="gz-stage${opt.scroll ? ' gz-scroll' : ''}" id="gzStage">${body}</div>${opt.dock ? `<div class="gz-dk">${online ? `<button type="button" class="gz-pl pl-g" id="gzMic">${I.mic}<span>المايك</span></button><button type="button" class="gz-pl pl-b" id="gzSpk">${I.snd}<span>السماعة</span></button><button type="button" class="gz-pl pl-r" id="gzHang" hidden>${I.hang}</button>` : ''}<button type="button" class="gz-pl pl-y" id="gzStk">${I.smile}<span>ملصق</span></button><button type="button" class="gz-pl pl-p" id="gzChat">${I.chat}<span>دردشة</span><i class="gz-bdg" id="gzBadge" hidden></i></button></div>` : ''}<div class="gz-float" id="gzFl"></div>`;
+    f.innerHTML = `<div class="gz-tb"><button type="button" class="gz-ib" data-bk aria-label="رجوع">${I.x}</button><b>${title}</b><button type="button" class="gz-ib" id="gzSnd">${soundOn ? I.snd : I.sndoff}</button></div><div class="gz-stage${opt.scroll ? ' gz-scroll' : ''}" id="gzStage">${body}</div>${opt.dock ? `<div class="gz-dk">${online ? `<button type="button" class="gz-pl pl-g" id="gzMic">${I.mic}<span>المايك</span></button><button type="button" class="gz-pl pl-b" id="gzSpk">${I.snd}<span>السماعة</span></button>` : ''}<button type="button" class="gz-pl pl-y" id="gzStk">${I.smile}<span>ملصق</span></button><button type="button" class="gz-pl pl-p" id="gzChat">${I.chat}<span>دردشة</span><i class="gz-bdg" id="gzBadge" hidden></i></button></div>` : ''}<div class="gz-float" id="gzFl"></div>`;
     f.onclick = e => {
       if (e.target.closest('[data-bk]')) return exit();
       const s = e.target.closest('#gzSnd'); if (s) { soundOn = !soundOn; snd().set(soundOn); s.innerHTML = soundOn ? I.snd : I.sndoff; return; }
@@ -55,12 +55,11 @@ window.games = (function () {
     r.innerHTML = `<div id="gzInv"></div><div class="gz-hub">
       <button type="button" class="gz-hc l" data-g="ludo"><h3>لودو</h3><p>نرد واحد · الـ6 رمية إضافية<br>مكالمة صوتية مباشرة</p><div class="gz-go">العب ▶</div><div class="gz-art"><div class="gz-dc r" style="left:60px;top:44px;width:56px;height:56px;transform:rotate(16deg)">${pipI(5)}</div><div class="gz-dc" style="left:6px;top:66px;width:50px;height:50px;transform:rotate(-14deg)">${pipI(6)}</div></div></button>
       <button type="button" class="gz-hc x" data-g="xo"><h3>إكس – أو</h3><p>3×3 · ضد الجهاز أو صديق</p><div class="gz-go">العب ▶</div><div class="gz-art" style="font-size:60px;font-weight:900;text-shadow:0 8px 0 rgba(0,0,0,.2)">✕<span style="color:#ffe06b">◯</span></div></button>
-      <button type="button" class="gz-hc m" data-g="mem"><h3>لعبة الذاكرة</h3><p>اقلب الأوراق وطابقها</p><div class="gz-go">العب ▶</div></button>
-      <div class="gz-cu" id="gzCu"></div></div>`;
+      </div>`;
     r.onclick = e => {
       const a = e.target.closest('[data-inv]'); if (a) return invAct(a.dataset.inv, a.dataset.id);
       const cc = e.target.closest('[data-cu]'); if (cc) { const [k, i] = cc.dataset.cu.split(':'); G().setCos({ [k]: +i }); if (k === 'd') snd().roll(+i); return cust(); }
-      const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g; g === 'mem' ? mem() : lobby(g);
+      const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g; lobby(g);
     };
     cust(); loadInv(); hubPoll = setInterval(() => { const r2 = $('gmRoot'); if (!r2 || S || !r2.querySelector('#gzInv')) { clearInterval(hubPoll); hubPoll = 0; return; } if (r2.offsetParent !== null) loadInv(); }, 5000);
   }
@@ -71,6 +70,12 @@ window.games = (function () {
       row('b', 'شكل الخريطة', A.TH.map(t => t.n), i => A.boardSvg(i, 0, { tk: 'gzPv' + i }).svg) +
       row('d', 'شكل النرد (اضغط لسماع صوته)', A.DN, i => cubeHtml(5, i)) +
       row('p', 'شكل الأحجار', A.PN, i => `<div style="display:flex">${[0, 2].map(k => A.pawnSvg(i, k, A.TH[o.b].k)).join('')}</div>`);
+  }
+  function custSheet(open) {
+    open = open || ''; const A = G(), o = A.cos();
+    const rows = [['b', '🗺️', 'شكل الخريطة', A.TH.map(t => t.n), i => A.boardSvg(i, 0, { tk: 'gzPv' + i }).svg], ['d', '🎲', 'شكل النرد', A.DN, i => cubeHtml(5, i)], ['p', '♟️', 'شكل الأحجار', A.PN, i => `<div style="display:flex">${[0, 2].map(k => A.pawnSvg(i, k, A.TH[o.b].k)).join('')}</div>`]];
+    const sh = sheetHtml(`<h3 class="gz-ch">🎨 تخصيص اللودو</h3>` + rows.map(([k, ic, t, list, pv]) => `<div class="gz-bar${open === k ? ' open' : ''}"><button type="button" class="gz-bh" data-bar="${k}"><span>${ic}</span><b>${t}</b><em>${list[o[k]] || ''}</em><i>▾</i></button><div class="gz-bb"><div class="gz-cur">${list.map((n, i) => `<button type="button" class="gz-cc${o[k] === i ? ' on' : ''}" data-cu="${k}:${i}"><div class="gz-pv">${pv(i)}</div>${n}</button>`).join('')}</div></div></div>`).join(''), true);
+    sh.onclick = e => { const h = e.target.closest('[data-bar]'); if (h) return custSheet(open === h.dataset.bar ? '' : h.dataset.bar); const c = e.target.closest('[data-cu]'); if (c) { const [k, i] = c.dataset.cu.split(':'); A.setCos({ [k]: +i }); if (k === 'd') snd().roll(+i); return custSheet(k); } if (e.target.closest('[data-shx]')) sh.classList.remove('open'); };
   }
   async function loadInv() {
     const { ok, j } = await api('/api/gm/inbox'); const box = $('gzInv'); if (!box || !ok || !j) return;
@@ -92,8 +97,8 @@ window.games = (function () {
     clearT(); S = null; const isL = g === 'ludo';
     fs('green', isL ? 'لودو' : 'إكس – أو', `<div class="gz-logo"><b>${isL ? 'LUDO' : 'X · O'}</b><small>${isL ? 'لودو — قمران' : 'إكس أو — قمران'}</small></div>
       <button type="button" class="gz-big gz-b1" data-m="ai"><h3>ضد الجهاز</h3><p>${isL ? 'العب فوراً · 2 أو 3 أو 4 لاعبين' : 'العب فوراً ضد الجهاز'}</p><div class="gz-go">ابدأ ▶</div><div class="gz-art"><div class="gz-dc r" style="left:60px;top:44px;width:56px;height:56px;transform:rotate(16deg)">${pipI(4)}</div><div style="position:absolute;left:44px;top:-6px;font-size:54px">🤖</div></div></button>
-      <button type="button" class="gz-big gz-b2" data-m="online"><h3>مع صديق أونلاين</h3><p>دعوة · مكالمة صوتية مباشرة</p><div class="gz-go" style="color:#0b4a12">دعوة ✉</div><div class="gz-art"><div style="position:absolute;left:8px;top:30px;width:48px;height:48px;border-radius:50%;background:#ff6f9f;border:3px solid #fff;display:grid;place-items:center;font-weight:900">م</div><div style="position:absolute;left:62px;top:60px;width:48px;height:48px;border-radius:50%;background:#4aa8ff;border:3px solid #fff;display:grid;place-items:center;font-weight:900">س</div><div style="position:absolute;left:84px;top:14px;font-size:30px">🎙</div></div></button>`, {
-      scroll: 1, click: e => { const m = e.target.closest('[data-m]'); if (!m) return; if (m.dataset.m === 'online') return friendList(g); isL ? aiSheet() : startXo('ai'); }
+      <button type="button" class="gz-big gz-b2" data-m="online"><h3>مع صديق أونلاين</h3><p>دعوة · مكالمة صوتية مباشرة</p><div class="gz-go" style="color:#0b4a12">دعوة ✉</div><div class="gz-art"><div style="position:absolute;left:8px;top:30px;width:48px;height:48px;border-radius:50%;background:#ff6f9f;border:3px solid #fff;display:grid;place-items:center;font-weight:900">م</div><div style="position:absolute;left:62px;top:60px;width:48px;height:48px;border-radius:50%;background:#4aa8ff;border:3px solid #fff;display:grid;place-items:center;font-weight:900">س</div><div style="position:absolute;left:84px;top:14px;font-size:30px">🎙</div></div></button>${isL ? '<button type="button" class="gz-big gz-b3" data-m="cust"><h3>🎨 تخصيص</h3><p>الخريطة · النرد · الأحجار</p><div class="gz-go">فتح ▶</div></button>' : ''}`, {
+      scroll: 1, click: e => { const m = e.target.closest('[data-m]'); if (!m) return; if (m.dataset.m === 'cust') return custSheet(); if (m.dataset.m === 'online') return friendList(g); isL ? aiSheet() : startXo('ai'); }
     });
   }
   function sheetHtml(inner, dark) { const f = $('gzFs'); let sh = $('gzSh'); if (!sh) { sh = document.createElement('div'); sh.id = 'gzSh'; f.appendChild(sh); } sh.className = 'gz-sh' + (dark ? ' dark' : ''); sh.innerHTML = `<div class="gz-shb"><div class="gz-gr" data-shx></div>${inner}</div>`; requestAnimationFrame(() => sh.classList.add('open')); return sh; }

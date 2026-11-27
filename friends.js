@@ -94,10 +94,11 @@
 
   /* ---------- شارات ---------- */
   function paintBadges() {
-    const b = $$('bellBtn'); if (b) { let i = b.querySelector('.nbd'); if (!i) { i = document.createElement('i'); i.className = 'nbd'; b.appendChild(i); } const n = F.unread - msgUnread(); const t = F.unread; i.textContent = ''; i.classList.add('dot'); i.style.display = t ? '' : 'none'; void n; }
-    const m = msgUnread(), q = $$('qbChat'); if (q) { const t = m + F.incoming.length; q.textContent = ''; q.classList.add('dot'); q.style.display = t ? '' : 'none'; }
+    const b = $$('bellBtn'); if (b) { let i = b.querySelector('.nbd'); if (!i) { i = document.createElement('i'); i.className = 'nbd'; b.appendChild(i); } const n = F.unread - msgUnread(); const t = F.unread; i.classList.remove('dot'); i.textContent = t > 99 ? '99+' : t; i.style.display = t ? '' : 'none'; void n; }
+    const m = msgUnread(), q = $$('qbChat'); if (q) { const t = m + F.incoming.length; q.classList.remove('dot'); q.textContent = t > 99 ? '99+' : t; q.style.display = t ? '' : 'none'; }
     const nb = document.querySelector('#nav [data-nav="home"]'); void nb;
     try { window.people && people().paintBadgesExt && 0; } catch (e) { }
+    try { [['games', 'game'], ['movies', 'cine']].forEach(([nv, k]) => { const h = document.querySelector('#nav [data-nav="' + nv + '"]'); if (!h) return; let b = h.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; h.appendChild(b); } const c = (F.items || []).filter(x => x.k === k && !x.r).length; b.classList.remove('dot'); b.textContent = c > 99 ? '99+' : c; b.style.display = c ? '' : 'none'; }); } catch (e) { }
     paintChip();
   }
   function paintChip() {
@@ -105,7 +106,7 @@
     n.textContent = 'الأصدقاء'; const s = $$('hhPtS'); s.textContent = m ? m + ' جديد' : F.friends.length ? (on ? on + ' متصل' : F.friends.length + ' صديق') : 'أضف صديقاً'; s.className = on ? 'on' : '';
     const top = F.friends.slice().sort((a, b) => online(b) - online(a)).slice(0, 4);
     $$('hhPtAv').innerHTML = top.length ? top.map(f => `<span class="stk-i${online(f) ? ' on' : ''}">${people().avatar(f.id, 'pav hh-pav')}</span>`).join('') : '<span class="pav ini gf hh-pav">👥</span>'; $$('hhPt').classList.toggle('online', !!on);
-    const nb = document.querySelector('#nav [data-nav="friends"]'); if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = ''; b.classList.add('dot'); b.style.display = m ? '' : 'none'; }
+    const nb = document.querySelector('#nav [data-nav="friends"]'); if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.classList.remove('dot'); b.textContent = m > 99 ? '99+' : m; b.style.display = m ? '' : 'none'; }
   }
 
   /* ---------- الواجهات ---------- */
@@ -118,7 +119,7 @@
     <div class="fr-tabs" id="frTabs"><button type="button" data-t="chats">💬 المحادثات</button><button type="button" data-t="list">👥 أصدقائي</button><button type="button" data-t="reqs">📨 الطلبات<i class="nbd" id="frReqB"></i></button><button type="button" data-t="find">🔎 بحث</button></div>
     <div id="frBody" class="fr-body"></div>`);
   mkView('notifs', `<div class="page-head"><div><h2 class="gold">الإشعارات</h2><p id="ntSub"></p></div><button type="button" class="btn ghost sm" data-go="home"><svg class="i"><use href="#i-back"/></svg>رجوع</button></div>
-    <div class="fr-tabs sm" id="ntFilt"><button type="button" data-f="all">الكل</button><button type="button" data-f="msg">رسائل</button><button type="button" data-f="touch">لمسات</button><button type="button" data-f="friend">أصدقاء</button></div>
+    <div class="fr-tabs sm" id="ntFilt"><button type="button" data-f="all">الكل</button><button type="button" data-f="msg">رسائل</button><button type="button" data-f="game">ألعاب</button><button type="button" data-f="cine">سينما</button></div>
     <div class="nt-bar"><button type="button" class="btn sm" id="ntAll">✓ تعليم الكل كمقروء</button><button type="button" class="btn ghost sm" id="ntClr">🗑 مسح الكل</button></div>
     <div id="ntBody" class="fr-body"></div>`);
 
@@ -250,7 +251,7 @@
   function closeSheet() { const d = $$('frSheet'); if (d) d.remove(); }
 
   /* ---------- فكّرت بك ---------- */
-  const TK = [['think', '💭', 'فكّرت بك'], ['heart', '💓', 'لمسة قلب'], ['kiss', '😘', 'قبلة'], ['miss', '🥺', 'اشتقت لك'], ['morning', '☀️', 'صباح الخير']];
+  const TK = [['think', '💭', 'فكّرت بك']];
   function think(pre) {
     if (!F.friends.length) { toast('أضف صديقاً أولاً'); window.go('friends'); F.tab = 'find'; paintFriends(); return; }
     let sel = pre || lsGet('lana_lastfr', '') || ''; if (!F.friends.find(f => f.id === sel)) sel = F.friends[0].id;
@@ -271,7 +272,7 @@
   function touchQuick() {
     if (!F.friends.length) { think(); return; }
     const last = lsGet('lana_lastfr', ''); const id = F.friends.find(f => f.id === last) ? last : F.friends.length === 1 ? F.friends[0].id : '';
-    if (id) sendTouch(id, 'heart'); else think();
+    if (id) sendTouch(id, 'think'); else think();
   }
 
   /* ---------- ألعاب صغيرة بين صديقين ---------- */

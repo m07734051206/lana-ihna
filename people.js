@@ -305,7 +305,7 @@
   }
   function paintBadges() {
     const n = unread(), nb = document.querySelector('#nav [data-nav="chat"]');
-    if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.textContent = ''; b.classList.add('dot'); b.style.display = n ? '' : 'none'; }
+    if (nb) { let b = nb.querySelector('.nbd'); if (!b) { b = document.createElement('i'); b.className = 'nbd'; nb.appendChild(b); } b.classList.remove('dot'); b.textContent = n > 99 ? '99+' : n; b.style.display = n ? '' : 'none'; }
     const q = $$('qbChat'); if (q) { q.textContent = ''; q.classList.add('dot'); q.style.display = n ? '' : 'none'; }
     try { if (navigator.setAppBadge) { n ? navigator.setAppBadge() : navigator.clearAppBadge(); } } catch (e) { }
     if (document.hidden && n) document.title = '• ' + baseTitle; else document.title = baseTitle;
