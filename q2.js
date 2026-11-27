@@ -69,7 +69,8 @@
     v.innerHTML = `<div class="page-head"><div><h2 class="gold">المزيد</h2><p>كل شيء في مكان واحد</p></div></div>
       <button type="button" class="q2-mecard big" data-q2="profile"><span class="q2-mav">${u.id ? av(u.id, 'pav', u) : '👤'}</span><span><b>${esc(u.name || 'حسابي')}</b><small dir="ltr">@${esc(u.login || '')}</small></span><i>‹</i></button>
       <div class="q2-tiles">${TILES.filter(t => t[0] !== 'profile').map(t => tileHtml(t, 'q2-tile')).join('')}</div>
-      <button type="button" class="q2-logout wide" data-q2="logout"><span>⎋</span>تسجيل الخروج</button>`;
+      <button type="button" class="q2-logout wide" data-q2="logout"><span>⎋</span>تسجيل الخروج</button>
+      <div class="about"><div class="orn">♡</div><span>قمران يجمعنا 🌙</span></div>`;
   }
   renderMore();
 
@@ -389,7 +390,7 @@
   function founderId() { return FND.f ? FND.f.id : ''; }
   async function founderRow() {
     if (!FND.ok) await loadWA(); const f = FND.f; if (!f) return '';
-    return `<button type="button" class="q2-fnd" data-fprof="${esc(f.id)}"><span class="q2-fglow"></span><span class="q2-fav">${av(f.id, 'pav', { id: f.id, name: f.name, photo: f.photo })}</span><span class="q2-ft"><b class="q2n-shine">${esc(f.name)}</b><small dir="ltr">@${esc(f.login)}</small><em>مؤسس قمران</em></span><i>✦</i></button>`;
+    return `<button type="button" class="q2-fnd" data-fprof="${esc(f.id)}"><span class="q2-fglow"></span><span class="q2-fav">${av(f.id, 'pav', { id: f.id, name: f.name, photo: f.photo })}</span><span class="q2-ft"><b class="q2n-shine">${esc(f.name)}</b><small dir="ltr">@${esc(f.login)}</small><em>👑 مؤسس قمران</em></span><i>✦</i></button>`;
   }
   const FXO = {
     theme: [['', '⛔ بدون', 'إيقاف الثيم فقط'], ['royal', '👑 ملكي', 'ذهبي دافئ وخلفية ملكية للملف كله'], ['sakura', '🌸 ساكورا', 'وردي حالم ناعم'], ['ocean', '🌊 محيط', 'أزرق عميق هادئ'], ['galaxy', '🪐 مجرّة', 'بنفسجي كوني بنجوم متوهجة'], ['emerald', '💚 زمرد', 'أخضر زمردي فخم'], ['sunset', '🌇 غروب', 'تدرجات برتقالي ووردي'], ['mono', '🖤 أسود فاخر', 'أسود وفضي أنيق'], ['aurora', '🌌 شفق', 'ألوان الشفق القطبي المتحركة'], ['rosegold', '🌷 ذهب وردي', 'ذهبي وردي راقٍ'], ['cyber', '🤖 سايبر', 'نيون سماوي وبنفسجي مستقبلي'], ['desert', '🏜 صحراء', 'رمال دافئة وغروب ذهبي'], ['midnight', '🌙 منتصف الليل', 'أزرق ليلي مع قمر ونجوم'], ['candy', '🍬 حلوى', 'ألوان حلوى مرحة'], ['forest', '🌲 غابة', 'أخضر غامق هادئ'], ['ice', '🧊 جليد', 'أزرق جليدي منعش'], ['lava', '🌋 حمم', 'أحمر وبرتقالي ناري'], ['vapor', '📼 فيبور', 'وردي وسماوي بطابع الثمانينات'], ['crimson', '🍷 قرمزي', 'أحمر عميق فخم']],
@@ -460,7 +461,6 @@
       try { decorate(pv, { id, name, fx: Object.assign({}, s), founder: false }, true); } catch (e) { }
     };
     paintPv();
-    try { window.q5fx && q5fx.picker(d); } catch (e) { }
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
     const ci0 = d.querySelector('#fxAc'); if (ci0) ci0.oninput = () => { s.ac = ci0.value; const em = d.querySelector('[data-ak=ac] .q4-ach em'); if (em) em.textContent = s.ac; paintPv(); };
     const tt = d.querySelector('#fxTt'); if (tt) tt.oninput = () => { s.title = tt.value.replace(/[<>]/g, '').slice(0, 22); if (s.title && !s.ts) s.ts = 'gold'; paintPv(); };
@@ -479,6 +479,7 @@
     if (!d || !P) return;
     const h = d.querySelector('.fp-body h2'), fx = P.fx || {};
     if (h && !h.querySelector('.q4-nt')) { const nt = document.createElement('span'); nt.className = 'q4-nt'; while (h.firstChild) nt.appendChild(h.firstChild); h.appendChild(nt); }
+    if (P.founder && h && !h.querySelector('.q2-crown')) h.insertAdjacentHTML('beforeend', '<span class="q2-crown" title="مؤسس قمران">👑</span>');
     if (fx.badge && h && !h.querySelector('.q4-bdg')) h.insertAdjacentHTML('beforeend', bdgHtml(fx.badge, fx.bs));
     if (fx.title && h && !d.querySelector('.q4-title')) { const tx = OLDT[fx.title] || fx.title, ts = fx.ts || (OLDT[fx.title] ? fx.title : 'gold'); h.insertAdjacentHTML('afterend', `<span class="q4-title q4t-${esc(ts)}"><span>${esc(tx)}</span></span>`); }
     if (['ac', 'aura', 'frame', 'name', 'bg', 'theme', 'ring', 'fly', 'card', 'entry', 'shape', 'cov', 'stat', 'btn', 'beam', 'font', 'bio'].some(k => fx[k])) {
@@ -489,14 +490,12 @@
       if (fx.ring) { const a0 = d.querySelector('.fp-av'); if (a0) { a0.classList.add('q4-ring', 'q4r-' + fx.ring); if (!a0.querySelector('.q4-rg')) a0.insertAdjacentHTML('afterbegin', '<u class="q4-rg"></u><u class="q4-rg q4-rg2"></u>'); } }
       if (fx.fly) { const c0 = d.querySelector('.fp-cover'); if (c0 && !c0.querySelector('.q4-fly')) c0.insertAdjacentHTML('beforeend', `<span class="q4-fly q4f-${esc(fx.fly)}">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.1 + 4) % 96}%;--d:${-((i * 0.61) % 5).toFixed(2)}s;--t:${4 + (i * 0.37) % 4}s;--z:${0.7 + (i % 5) * 0.2};--h:${(i * 47) % 360}"></i>`).join('')}</span>`); }
       if (h && fx.name) { const nt = h.querySelector('.q4-nt'); (nt || h).classList.add('q2n-' + fx.name); if (nt) nt.dataset.t = nt.textContent; }
-      const a = d.querySelector('.fp-av'); if (a && fx.frame) { a.classList.add('q2-frame'); }
+      const a = d.querySelector('.fp-av'); if (a && fx.frame) { a.classList.add('q2-frame'); if (fx.frame === 'crown') a.insertAdjacentHTML('afterbegin', '<b class="q2-fcrown">👑</b>'); }
       const c = d.querySelector('.fp-cover'); if (c && (fx.aura || fx.bg)) c.insertAdjacentHTML('beforeend', (fx.aura ? '<span class="q2-aura"></span>' : '') + '<span class="q2-spark"></span>');
     }
-    try { window.q5fx && q5fx.paint(d, fx); } catch (e) { }
     const acts = d.querySelector('.fp-acts'), mkb = (cls, txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.onclick = fn; acts.appendChild(b); };
     if (acts) {
       if (FND.me || isAdm()) mkb('btn ghost q2-fxb', isMe ? '✨ إضافات الملف' : '🎁 منح إضافات الملف', () => fxSheet(P.id, P.name, P.fx, isMe ? '' : 'grant'));
-      if (isAdm() && isMe) mkb('btn ghost', '✒ تنسيق توقيعي', () => { const m = me(); sigSheet({ id: m.id, name: m.name, sig: m.sig, sg: m.sg, sigs: m.sigs, sigl: m.sigl }); });
       if (isAdm() && !isMe) mkb('btn ghost', '✒ كتابة توقيع', () => sigSheet({ id: P.id, name: P.name, sig: P.sig, sg: P.sg, sigs: P.sigs, sigl: P.sigl }));
       if (!isMe) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-repb'; b.dataset.q2rep = 'user:' + P.id; b.textContent = '🚩 إبلاغ'; acts.appendChild(b); }
     }

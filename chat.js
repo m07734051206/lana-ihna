@@ -6,11 +6,10 @@ function dayLabel(ts) {
   const d = new Date(ts), t = today0(), diff = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);
   return diff === 0 ? 'اليوم' : diff === 1 ? 'أمس' : d.toLocaleDateString(LOC, { day: 'numeric', month: 'long' });
 }
-const myAv = () => { try { const m = window.people && people.me && people.me(); return (m && m.photo) || USER_AV; } catch (e) { return USER_AV; } };
 function bubble(m, i) {
   const time = m.t ? `<time>${fmtTime(m.t)}</time>` : '';
   if (m.kid) return `<div class="crow me kidm"><div class="bub me" style="background:linear-gradient(135deg,#ff8fc4,#c46bff)">👧 ${esc(m.text)}${time}</div></div>`;
-  if (m.role === 'user') return `<div class="crow me"><img class="av" src="${myAv()}" alt=""><div class="bub me">${esc(m.text)}${time}</div></div>`;
+  if (m.role === 'user') return `<div class="crow me"><img class="av" src="${USER_AV}" alt=""><div class="bub me">${esc(m.text)}${time}</div></div>`;
   if (m.err) return `<div class="crow bot"><div class="bub err">${esc(m.text)}<div class="retry"><button type="button" class="btn ghost sm" data-retry="1">${ic('refresh')}إعادة المحاولة</button></div></div><img class="av" src="${bot.av()}" alt=""></div>`;
   return `<div class="crow bot"><div class="bub bot">${esc(m.text)}<div class="bact"><button type="button" class="speak" data-speak="${i}">${ic('speaker')}اسمعه</button>${time}</div></div><img class="av" src="${bot.av()}" alt=""></div>`;
 }
@@ -41,71 +40,32 @@ function pushMsg(role, text, err) {
   history_.push({ role: role === 'user' ? 'user' : 'model', text, err: !!err, t: Date.now() });
   history_ = history_.slice(-40); store.set('chat', history_);
 }
-function friendlyErr(err) {
-  const w = (err && err.why) || '', m = String(err && err.message || err || '');
-  const f = bot.botOn() ? '' : 'ي';
-  if (w === 'quota' || /quota|429|exhaust|rate/i.test(m)) return 'الحصة خلصت مؤقتاً، جرّب بعد شوية ⏳';
-  if (w === 'net' || /fetch|network|timeout|abort/i.test(m)) return 'تأكد من الإنترنت وجرّب مرة ثانية 📶';
-  if (w === 'key') return 'مفتاح الذكاء الاصطناعي مرفوض أو منتهي (يحتاج المسؤول يحدّثه) 🔑';
-  if (w === 'model') return 'موديل الذكاء الاصطناعي غير متاح حالياً، المسؤول يحتاج يحدّثه 🛠';
-  return 'صار خلل بسيط، جرّب مرة ثانية 💗';
-}
-/* ---- الذكاء الاصطناعي: مفاتيح متعددة × موديلات متعددة + مهلة + إعادة محاولة + سبب واضح ---- */
-const AI_MAX_MSG = 3500;
-function aiKeys() { const ks = [typeof API_KEY === 'string' ? API_KEY : '', typeof KID_KEY === 'string' ? KID_KEY : '', ...(typeof KID_KEYS_EXTRA !== 'undefined' ? KID_KEYS_EXTRA : [])]; return ks.filter((k, i, a) => k && a.indexOf(k) === i); }
-function aiReason(status, msg) {
+function friendlyErr(msg) { if (bot.botOn()) return /quota|429|exhaust|rate/i.test(String(msg)) ? 'الحصة خلصت مؤقتاً، جرّب بعد شوية ⏳' : 'صار خلل بسيط، جرّب مرة ثانية 💗';
   const m = String(msg || '');
-  if (status === 429 || /quota|exhaust|rate/i.test(m)) return 'quota';
-  if (status === 401 || status === 403 || /api key|leaked|permission|denied|disabled|expired|invalid/i.test(m)) return 'key';
-  if (status === 404 || /not found|not supported/i.test(m)) return 'model';
-  if (status === 0 || /abort|timeout|fetch|network|failed to/i.test(m)) return 'net';
-  return 'other';
-}
-async function aiCall(model, key, body, ms) {
-  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { status: res.status, err: (data.error && data.error.message) || ('HTTP ' + res.status) };
-    const cand = (data.candidates || [])[0] || {};
-    const text = ((cand.content && cand.content.parts) || []).map(p => p.text || '').join('').trim();
-    if (text) return { text };
-    return { status: 200, err: data.promptFeedback && data.promptFeedback.blockReason ? 'blocked ' + data.promptFeedback.blockReason : 'رد فارغ ' + (cand.finishReason || '') };
-  } catch (e) { return { status: 0, err: e && e.name === 'AbortError' ? 'timeout' : (e.message || 'network') }; }
-  finally { clearTimeout(to); }
+  if (/quota|429|exhaust|rate/i.test(m)) return 'الحصة خلصت مؤقتاً، جرّبي بعد شوية ⏳';
+  if (/fetch|network|failed|load|connect/i.test(m)) return 'تأكدي من الإنترنت وجرّبي مرة ثانية 📶';
+  return 'صار خلل بسيط، جرّبي مرة ثانية 💗';
 }
 async function askChat() {
-  /* سجل صالح: يبدأ بـ user، أدوار متناوبة (يدمج المتتالية)، نص غير فارغ ومقصوص */
-  const raw = history_.filter(m => !m.err && m.text && String(m.text).trim()).slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'model', text: String(m.kid ? 'ابنتكم الصغيرة تكتب لك: ' + m.text : m.text).slice(0, AI_MAX_MSG) }));
-  const contents = [];
-  for (const m of raw) { const l = contents[contents.length - 1]; if (l && l.role === m.role) l.parts[0].text += '\n' + m.text; else contents.push({ role: m.role, parts: [{ text: m.text }] }); }
-  while (contents.length && contents[0].role !== 'user') contents.shift();
-  if (!contents.length) throw new Error('لا توجد رسالة');
-  const sys = bot.system() + (typeof kidCtx === 'function' ? kidCtx() : '') + (history_.length && history_[history_.length - 1].kid ? '\nملاحظة: آخر رسالة جاءتك من ابنتكم الصغيرة (طفلة) وليس من غدير. ردّ عليها كأب حنون بجملة أو جملتين قصيرتين وبسيطتين.' : '');
-  const bodyFor = model => { const gc = { temperature: 0.9, maxOutputTokens: 600 }; if (/gemini-2\.5/.test(model)) gc.thinkingConfig = { thinkingBudget: 0 }; return JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: gc }); };
-  /* 1) وكيل السيرفر إن كان مفتاحه مضبوطاً (المفتاح لا يظهر بالتطبيق) */
-  try {
-    const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', authorization: 'Bearer ' + getToken() }, body: JSON.stringify({ system: sys, contents }) });
-    if (r.ok) { const j = await r.json().catch(() => null); if (j && j.text) return j.text; }
-  } catch (e) { }
-  /* 2) مباشرة: كل موديل × كل مفتاح، وإعادة محاولة واحدة لأخطاء الشبكة/الخادم */
-  const keys = aiKeys(), seen = {}; let last = { status: 0, err: 'لا يوجد مفتاح' }, bad = {};
-  outer: for (const model of CHAT_MODELS) {
-    for (const key of keys) {
-      if (bad[key]) continue;
-      for (let t = 0; t < 2; t++) {
-        const r = await aiCall(model, key, bodyFor(model), 20000);
-        if (r.text) return r.text;
-        last = r; const why = aiReason(r.status, r.err); seen[why] = (seen[why] || 0) + 1;
-        if (why === 'key') { bad[key] = 1; break; }
-        if (why === 'quota' || why === 'model') break;
-        if (t === 0 && (why === 'net' || r.status >= 500)) { await new Promise(x => setTimeout(x, 700)); continue; }
-        break;
-      }
-    }
+  const contents = history_.filter(m => !m.err).slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.kid ? 'ابنتكم الصغيرة تكتب لك: ' + m.text : m.text }] }));
+  if (contents.length && contents[0].role !== 'user') contents.shift();
+  let lastErr = '';
+  for (const model of CHAT_MODELS) {
+    try {
+      const gc = { temperature: 0.9, maxOutputTokens: 600 };
+      if (/gemini-2\.5/.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: bot.system() + (typeof kidCtx === 'function' ? kidCtx() : '') + (history_.length && history_[history_.length - 1].kid ? '\nملاحظة: آخر رسالة جاءتك من ابنتكم الصغيرة (طفلة) وليس من غدير. ردّ عليها كأب حنون بجملة أو جملتين قصيرتين وبسيطتين.' : '') }] }, contents, generationConfig: gc })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { lastErr = (data.error && data.error.message) || ('HTTP ' + res.status); continue; }
+      const text = (((data.candidates || [])[0] || {}).content?.parts || []).map(p => p.text || '').join('').trim();
+      if (text) return text;
+      lastErr = 'رد فارغ';
+    } catch (e) { lastErr = e.message || 'تعذّر الاتصال'; }
   }
-  try { console.warn('[chat-ai] failed', last, seen); } catch (e) { }
-  const e = new Error(last.err || 'خطأ'); e.why = seen.quota ? 'quota' : (seen.net && !seen.key && !seen.model) ? 'net' : seen.key ? 'key' : seen.model ? 'model' : 'other'; e.status = last.status; throw e;
+  throw new Error(lastErr);
 }
 async function respond() {
   showTyping(); $('chatSend').disabled = true;
@@ -114,7 +74,7 @@ async function respond() {
     pushMsg('model', reply);
     if (cfg().speak) speak(reply);
   } catch (err) {
-    pushMsg('model', '⚠️ ما كدرت أرد هسه. ' + friendlyErr(err), true);
+    pushMsg('model', '⚠️ ما كدرت أرد هسه. ' + friendlyErr(err.message), true);
   } finally {
     hideTyping(); $('chatSend').disabled = false; renderChat();
   }

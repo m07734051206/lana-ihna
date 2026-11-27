@@ -114,7 +114,7 @@
     const l = $$('adList'); if (!l) return;
     $$('adCnt').textContent = 'عدد النتائج: ' + S.total + (S.ov ? ' من ' + S.ov.counts.total : '');
     l.innerHTML = S.users.map(u => `<button type="button" class="glass ad-u" data-u="${u.id}"><span class="ad-av ${u.gender === 'm' ? 'gm' : u.gender === 'f' ? 'gf' : ''}">${ini(u)}</span>
-      <span class="ad-ui"><b>${esc(u.name)} ${flags(u)}</b><small dir="ltr">@${esc(u.login)}</small><small>${ago(u.seen || u.last)}</small></span>${badge(u)}</button>`).join('') || '<div class="glass ad-card"><p class="muted">لا توجد نتائج مطابقة.</p></div>';
+      <span class="ad-ui"><b>${esc(u.name)} ${u.role === 'admin' ? '<em class="ad-crown">👑</em>' : ''}${flags(u)}</b><small dir="ltr">@${esc(u.login)}</small><small>${ago(u.seen || u.last)}</small></span>${badge(u)}</button>`).join('') || '<div class="glass ad-card"><p class="muted">لا توجد نتائج مطابقة.</p></div>';
   }
 
   /* ---------- النوافذ ---------- */

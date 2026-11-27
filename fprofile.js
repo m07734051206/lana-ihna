@@ -52,11 +52,11 @@
     const chips = [P.gender ? (P.gender === 'f' ? '👩 أنثى' : '👨 ذكر') : '', P.age ? '🎂 ' + P.age + ' سنة' : '', P.city ? '📍 ' + P.city : ''].filter(Boolean);
     const acts = isMe ? '<button type="button" class="btn" data-fp="edit">✎ تعديل الملف</button>' : rel === 'ok' ? '<button type="button" class="btn" data-fp="chat">💬 مراسلة</button><button type="button" class="btn ghost" data-fp="call">📞 اتصال</button>' : rel === 'in' ? '<button type="button" class="btn" data-fp="accept">قبول الصداقة</button>' : rel === 'out' ? '<button type="button" class="btn ghost" data-fp="cancel">تم الإرسال · إلغاء</button>' : '<button type="button" class="btn" data-fp="add">➕ إضافة صديق</button>';
     const bar = o.overlay ? `<div class="fp-bar"><button type="button" class="fp-b" data-fp="x" aria-label="رجوع">✕</button>${rel === 'ok' ? '<button type="button" class="fp-b" data-fp="menu" aria-label="خيارات">⋮</button>' : '<span></span>'}</div>` : '';
-    const sig = isMe ? '' : (() => { try { return window.q2 && q2.sigHtml ? q2.sigHtml(P) : ''; } catch (e) { return ''; } })();   /* التوقيع يظهر للآخرين فقط */
+    const sig = (() => { try { return window.q2 && q2.sigHtml ? q2.sigHtml(P) : ''; } catch (e) { return ''; } })();
     d.innerHTML = `<div class="fp-cover" style="background:${bg}">${bar}</div>
       <div class="fp-body"><div class="fp-av ${st && st.story ? 'has' : ''}" data-fp="story">${people.avatar(P.id, 'fp-pav')}</div>
       <h2>${esc(P.name)}</h2><small class="fp-un" dir="ltr">@${esc(P.login || '')}</small>
-      ${isAdm ? '<span class="fp-role">' + (P.founder ? 'مؤسس قمران' : 'مسؤول') + '</span>' : ''}${isPt ? '<span class="fp-pt">💞 شريكك</span>' : ''}
+      ${isAdm ? '<span class="fp-role">👑 ' + (P.founder ? 'مؤسس قمران' : 'مسؤول') + '</span>' : ''}${isPt ? '<span class="fp-pt">💞 شريكك</span>' : ''}${P.status ? `<span class="pf-status">${esc(P.status)}</span>` : ''}
       ${P.bio ? `<p class="fp-bio">${esc(P.bio)}</p>` : ''}${sig}
       <div class="fp-chips">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>
       ${st ? `<div class="fp-stats"><div><b>${st.posts}</b><small>منشور</small></div><div><b>${st.friends < 0 ? '🔒' : st.friends}</b><small>صديق</small></div><div><b>${P.created ? Math.max(1, Math.round((Date.now() - P.created) / 864e5)) : '—'}</b><small>يوم معنا</small></div></div>` : '<p class="fp-lock">🔒 أضفه كصديق لترى منشوراته ومعلوماته.</p>'}
