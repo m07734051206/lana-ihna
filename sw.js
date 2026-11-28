@@ -1,6 +1,6 @@
 /* قمران — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
-const CACHE = 'lana-shell-v51';
-const SHELL = ['/', 'index.html', 'style.css', 'q2.css', 'q4.css', './q5.css', 'q6.css', 'q7.css', 'q7.js', 'q8.css', 'q8.js', 'q6.js','stickers.js', 'stickers2.js', 'gm-core.js', 'gx-art.js', 'gz.css', 'games.js', 'stkpanel.html', 'q2.js', 'q5.js', 'policies.js', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'perms.js', 'feed.js', 'weather.js', 'events.js', 'asal.js', 'datepick.js', 'fprofile.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'back.js', 'call.js', 'splash.jpg', 'manifest.json', 'icon-192.png', 'bot.jpg'];
+const CACHE = 'lana-shell-v52';
+const SHELL = ['/', 'index.html', 'style.css', 'q2.css', 'q4.css', './q5.css', 'q6.css', 'q7.css', 'q7.js', 'q8.css', 'q8.js', 'q9.css', 'q9.js', 'q6.js','stickers.js', 'stickers2.js', 'gm-core.js', 'gx-art.js', 'gz.css', 'games.js', 'stkpanel.html', 'q2.js', 'q5.js', 'policies.js', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'perms.js', 'feed.js', 'weather.js', 'events.js', 'asal.js', 'datepick.js', 'fprofile.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'back.js', 'call.js', 'splash.jpg', 'manifest.json', 'icon-192.png', 'bot.jpg'];
 const VIB = { msg: [70], ping: [70, 80, 70] };
 
 self.addEventListener('install', e => {
@@ -21,12 +21,18 @@ self.addEventListener('fetch', e => {
   if (/\.(m4a|mp3|mp4|wav|apk)$/i.test(u.pathname) || /^\/get(\.html)?$/.test(u.pathname)) return;
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
-    const hit = (await c.match(r, { ignoreSearch: r.mode !== 'navigate' ? false : true }));
-    const net = fetch(r).then(res => { if (res.ok && res.type === 'basic') c.put(r, res.clone()).catch(() => { }); return res; });
-    if (hit) { e.waitUntil(net.catch(() => { })); return hit; }          // فتح سريع: من الذاكرة فوراً، ونحدّثها بالخلفية للمرة القادمة
-    try { return await net; } catch (err) {
-      return (r.mode === 'navigate' ? (await c.match('index.html')) || (await c.match('/')) : undefined) || Response.error();
-    }
+    const nav = r.mode === 'navigate';
+    const key = nav ? 'index.html' : r;
+    /* الشبكة أولاً (حتى لا تختلط نسخ قديمة وجديدة من الملفات)، والذاكرة عند بطء الشبكة أو انقطاعها */
+    const net = fetch(r, { cache: 'no-cache' }).then(res => { if (res.ok && res.type === 'basic') c.put(nav ? 'index.html' : r, res.clone()).catch(() => { }); return res; });
+    const slow = new Promise(res => setTimeout(() => res(null), 3500));
+    try {
+      const first = await Promise.race([net.catch(() => null), slow]);
+      if (first && (first.ok || first.status < 500)) return first;
+    } catch (err) { }
+    const hit = await c.match(key, { ignoreSearch: true }) || (nav ? await c.match('/') : null);
+    if (hit) { e.waitUntil(net.catch(() => { })); return hit; }
+    try { return await net; } catch (err) { return Response.error(); }
   })());
 });
 

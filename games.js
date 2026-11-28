@@ -9,7 +9,8 @@ window.games = (function () {
   const COL = [{ n: 'أحمر', a: '#ff5a64', b: '#b8202e' }, { n: 'أخضر', a: '#3ddc84', b: '#12894a' }, { n: 'أصفر', a: '#ffd23f', b: '#c99a00' }, { n: 'أزرق', a: '#4aa8ff', b: '#1558b8' }];
   let S = null, timers = [], poll = 0, xpoll = 0, hubPoll = 0, soundOn = true;
   const V = { on: 0, muted: 0, deaf: 0, peer: 0, pmute: 0, pc: null, stream: null, q: [], bl: [], tm: [], talk: {}, chain: Promise.resolve() };
-  const clearT = () => { timers.forEach(clearTimeout); timers = []; [poll, xpoll, hubPoll].forEach(i => i && clearInterval(i)); poll = xpoll = hubPoll = 0; };
+  let pollGen = 0;
+  const clearT = () => { timers.forEach(clearTimeout); timers = []; [poll, xpoll, hubPoll].forEach(i => i && clearInterval(i)); poll = xpoll = hubPoll = 0; pollGen++; };
   const later = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; };
   const buzz = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) { } };
   const ic = d => `<svg class="gz-i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -114,15 +115,21 @@ window.games = (function () {
   function openRoom(room, fresh) {
     clearT(); S = { mode: 'online', room, pi: room.pi || 0, game: room.game, names: room.names, log: [], xc: 0, xs: 0, unread: 0, cat: 0, fresh: fresh };
     if (room.status === 'invite') waitScreen(); else enterGame();
-    poll = setInterval(async () => {
-      if (!S || S.mode !== 'online') return; const r = await api('/api/gm/get?id=' + S.room.id + '&v=' + S.room.v); if (!r.ok || !r.j || r.j.same || !r.j.room) { if (r.s === 404) { clearT(); say('انتهت المباراة'); render(); } return; }
-      const was = S.room.status; S.room = r.j.room;
-      if (was === 'invite' && S.room.status === 'live') { S.fresh = 1; return enterGame(); }
-      if (S.room.status === 'declined') { clearT(); say('رفض الدعوة'); return render(); }
-      if (S.room.status === 'ended') return endNote();
-      if (S.sync) S.sync(S.room.st);
-    }, 1200);
-    xpoll = setInterval(xTick, 800);
+    const gen = ++pollGen, rid = room.id;
+    (async () => {
+      while (pollGen === gen && S && S.mode === 'online' && S.room.id === rid) {
+        const t0 = Date.now(), r = await api('/api/gm/get?id=' + rid + '&v=' + S.room.v + '&w=1');
+        if (pollGen !== gen || !S) return;
+        if (!r.ok || !r.j) { if (r.s === 404) { clearT(); say('انتهت المباراة'); render(); return; } await new Promise(k => setTimeout(k, 1200)); continue; }
+        if (r.j.same || !r.j.room) { if (Date.now() - t0 < 300) await new Promise(k => setTimeout(k, 350)); continue; }
+        const was = S.room.status; S.room = r.j.room;
+        if (was === 'invite' && S.room.status === 'live') { S.fresh = 1; enterGame(); continue; }
+        if (S.room.status === 'declined') { clearT(); say('رفض الدعوة'); return render(); }
+        if (S.room.status === 'ended') return endNote();
+        if (S.sync) S.sync(S.room.st);
+      }
+    })();
+    xpoll = setInterval(xTick, 450);
   }
   async function xTick() {
     if (!S || S.mode !== 'online' || !S.room || S.room.status !== 'live') return;
@@ -249,20 +256,24 @@ window.games = (function () {
     const msg = () => { const st = S.st, m = $('gzMsg'); if (!m) return; if (st.win !== null) { m.textContent = '🏆 فاز ' + nm(st.win); return; } if (S.busy || S.lock) return; const s = GM.ludo.seat(st); m.innerHTML = `<b style="color:${COL[s].a}">●</b> ` + (myTurn() ? (st.phase === 'roll' ? 'دورك — اضغط النرد 🎲' : 'اختر حجراً (أو نرداً من القائمة)') : 'دور ' + esc(nm(s)) + '…'); };
     const all = () => { panels(); tokens(); msg(); };
     const fxBurst = s => { const el = document.querySelector('.gz-fx[data-fx="' + s + '"]'); if (!el) return; const d = CS.d; el.innerHTML = d === 0 ? '<i></i>' : d === 1 ? '<i></i><i></i>' : d === 3 ? '<i></i>' : Array.from({ length: d === 2 ? 6 : 7 }, () => { const a = Math.random() * 6.28, r = 28 + Math.random() * 18; return `<i style="--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px">${d === 2 ? '✦' : ''}</i>`; }).join(''); };
-    const stepTo = (s, ti, to, done) => { let cur = S.disp[s][ti]; S.mv = { s, t: ti }; const go = () => { if (!S) return; if (cur === to) { S.mv = null; return done(); } cur = cur === -1 ? 0 : cur + 1; S.disp[s][ti] = cur; tokens(); snd().step(CS.p); later(go, 170); }; go(); };
+    const stepTo = (s, ti, to, done) => { let cur = S.disp[s][ti]; S.mv = { s, t: ti }; const go = () => { if (!S) return; if (cur === to) { S.mv = null; return done(); } cur = cur === -1 ? 0 : cur + 1; S.disp[s][ti] = cur; tokens(); snd().step(CS.p); later(go, 120); }; go(); };
     const settle = ns => {
       const old = S.st, rolled = old.phase === 'roll' && ns.v > old.v, lm = ns.last, byMe = S.rolledByMe; S.rolledByMe = 0; S.st = ns; S.busy = 1;
       const fin = () => { seats.forEach(s => S.disp[s] = ns.tok[s].slice()); S.busy = 0; S.mv = null; S.tum = -1; all(); if (lm && lm.cap) { snd().cap(); buzz(80); } else if (lm && lm.fin) snd().fin(); if (lm && lm.pass) say(lm.why === 'six3' ? '🎲 ثلاث ستات متتالية — ضاع الدور' : 'لا توجد حركة متاحة'); if (ns.win !== null) win(); if (S) next(); };
       const play = () => { S.tum = -1; if (rolled) { panels(); fxBurst(ns.dseat); if (ns.die === 6) snd().six(); } if (lm && lm.to != null && lm.ti != null && lm.from != null) stepTo(lm.seat, lm.ti, lm.to, fin); else later(fin, rolled ? 450 : 0); };
-      if (rolled && !byMe) { S.tum = ns.dseat; S.st = old; panels(); S.st = ns; snd().roll(CS.d); later(play, 700); } else play();
+      if (rolled && !byMe) { S.tum = ns.dseat; S.st = old; panels(); S.st = ns; snd().roll(CS.d); later(play, 450); } else play();
     };
     const win = () => { snd().win(); buzz([80, 40, 80]); const w = document.createElement('div'); w.className = 'gz-over'; const s = S.st.win, you = online ? s === seats[S.pi] : s === 0; w.innerHTML = `<div><span>${you ? '🏆' : '😅'}</span><b>${you ? 'مبروك! فزت' : 'فاز ' + esc(nm(s))}</b><button class="gz-btn" id="gzAg">${online ? 'رجوع' : 'العب مجدداً'}</button><button class="gz-btn ghost" id="gzBk2">الألعاب</button></div>`; root().appendChild(w); $('gzBk2').onclick = () => render(); $('gzAg').onclick = () => { if (online) return render(); startLudo(seats.length, S.lvl); }; };
-    const apply = async (a, c) => {
-      if (S.busy) return; const st = S.st;
-      if (online) { const r = await api('/api/gm/act', { id: S.room.id, a, c }); if (r.j && r.j.room) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v) { settle(JSON.parse(JSON.stringify(r.j.room.st))); return; } } all(); return; }
+    const apply = async (a, c, rp) => {
+      if (S.busy && !rp) return; const st = S.st;
+      if (online && !rp && (a === 'move' || a === 'sel')) {
+        const ns = JSON.parse(JSON.stringify(st)); const err = a === 'sel' ? GM.ludo.sel(ns, c) : GM.ludo.move(ns, c);
+        if (!err) { const q = api('/api/gm/act', { id: S.room.id, a, c }); if (a === 'sel') { S.st = ns; all(); } else settle(ns); q.then(r => { if (r.j && r.j.room && S) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v) S.sync(r.j.room.st); } }); return; }
+      }
+      if (online) { const r = await (rp || api('/api/gm/act', { id: S.room.id, a, c })); if (rp) S.busy = 0; if (r.j && r.j.room) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v) { settle(JSON.parse(JSON.stringify(r.j.room.st))); return; } } all(); return; }
       const ns = JSON.parse(JSON.stringify(st)); const err = a === 'roll' ? GM.ludo.roll(ns, Math.random()) : a === 'sel' ? GM.ludo.sel(ns, c) : GM.ludo.move(ns, c); if (err) return; if (a === 'sel') { S.st = ns; all(); return; } settle(ns);
     };
-    const rollNow = () => { S.tum = GM.ludo.seat(S.st); S.rolledByMe = 1; S.busy = 1; panels(); snd().roll(CS.d); later(() => { S.busy = 0; apply('roll'); }, 750); };
+    const rollNow = () => { S.tum = GM.ludo.seat(S.st); S.rolledByMe = 1; S.busy = 1; panels(); snd().roll(CS.d); if (online) { const rp = api('/api/gm/act', { id: S.room.id, a: 'roll' }); later(() => apply('roll', null, rp), 450); } else later(() => { S.busy = 0; apply('roll'); }, 750); };
     S.sync = ns => { if (S.busy) { S.q.push(ns); return; } if (ns.v === S.st.v) return; settle(JSON.parse(JSON.stringify(ns))); };
     S.ref = () => { if (S && S.st) all(); };
     const next = () => {
@@ -302,7 +313,7 @@ window.games = (function () {
     S.ref = () => { if (S && S.st) paint(false); };
     const doMove = async c => {
       const st = S.st; if (st.over || S.lock) return;
-      if (online) { if (st.turn !== S.pi) return; const r = await api('/api/gm/act', { id: S.room.id, a: 'move', c }); if (r.j && r.j.room) { S.room = r.j.room; S.sync(S.room.st); } return; }
+      if (online) { if (st.turn !== S.pi) return; const bak = JSON.parse(JSON.stringify(st)); if (GM.xo.move(st, S.pi, c)) return; sfx(); paint(true); const r = await api('/api/gm/act', { id: S.room.id, a: 'move', c }); if (r.j && r.j.room && S) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v || JSON.stringify(r.j.room.st.b) !== JSON.stringify(S.st.b)) S.sync(S.room.st); } else if (!r.ok && S) { S.st = bak; paint(false); } return; }
       if (st.turn !== 0) return; if (GM.xo.move(st, 0, c)) return; sfx(); paint(true); aiTurn();
     };
     const aiTurn = () => { if (S.mode !== 'ai' || S.st.over || S.st.turn !== 1) return; later(() => { if (!S || S.mode !== 'ai') return; GM.xo.move(S.st, 1, GM.xo.ai(S.st, 'mid')); sfx(); paint(true); }, 600); };
