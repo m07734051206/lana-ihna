@@ -161,31 +161,26 @@ body.gz-open{overflow:hidden}body.gz-open nav,body.gz-open .bnav,body.gz-open #n
 .gz-dk{gap:5px;padding-left:6px;padding-right:6px}.gz-pl{padding:0 9px;font-size:10px;gap:4px;min-width:0;flex:0 1 auto}.gz-pl .gz-i{width:17px;height:17px}
 #gzHang{width:40px;padding:0;flex:none}
 .gz-hc.m{height:140px}.gz-hc.m p{max-width:60%}
-
-/* ===== نرد حديث بمنظور حقيقي ===== */
-.gz-cube[data-v="1"]{transform:perspective(460px) rotateX(-24deg) rotateY(30deg)}
-.gz-cube[data-v="2"]{transform:perspective(460px) rotateX(-24deg) rotateY(-60deg)}
-.gz-cube[data-v="3"]{transform:perspective(460px) rotateX(-114deg) rotateY(30deg)}
-.gz-cube[data-v="4"]{transform:perspective(460px) rotateX(66deg) rotateY(30deg)}
-.gz-cube[data-v="5"]{transform:perspective(460px) rotateX(-24deg) rotateY(120deg)}
-.gz-cube[data-v="6"]{transform:perspective(460px) rotateX(-24deg) rotateY(210deg)}
-.gz-cube .fc{border-radius:24%;padding:16%;overflow:hidden}
-.gz-cube .fc i{margin:0}
-.gz-cube .fc::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.5),transparent 42%,rgba(0,0,0,.2))}
-.dst3{--fb:linear-gradient(145deg,#1b1450,#0b0620)}
-/* ===== أشرطة التخصيص ===== */
-.gz-ch{margin:4px 0 12px;font-size:18px}
-.gz-bar{margin:0 0 10px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);overflow:hidden}
-.gz-bh{display:flex;align-items:center;gap:10px;width:100%;padding:14px;background:none;border:0;color:inherit;font:inherit;text-align:right}
-.gz-bh b{flex:1;font-size:15px}.gz-bh em{font-style:normal;opacity:.7;font-size:12px}.gz-bh i{font-style:normal;transition:transform .25s}
-.gz-bar.open .gz-bh i{transform:rotate(180deg)}
-.gz-bb{display:none;padding:0 10px 12px}.gz-bar.open .gz-bb{display:block}
-.gz-b3{background:linear-gradient(135deg,#7b3fe4,#c04fd8)}
-
-.dst5{--fb:linear-gradient(145deg,#2c2c34,#0d0d12);--fs:inset 0 0 8px rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.4);--fbd:1px solid rgba(255,214,102,.5);--pp:radial-gradient(circle at 35% 30%,#fff1b0,#d9a21b)}
-.dst6{--fb:linear-gradient(145deg,#ff6b7d,#a40f2a 60%,#d6334b);--fs:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(0,0,0,.3);--pp:radial-gradient(circle at 35% 30%,#fff,#ffd9de)}
-/* إكس-أو حديث */
-.gz-xo{background:linear-gradient(145deg,#1c1240,#0a0620)!important;border:1px solid rgba(255,255,255,.18);gap:10px;padding:14px;border-radius:32px;box-shadow:0 30px 60px -20px #000,0 0 0 1px rgba(255,255,255,.06) inset}
-.gz-xo button{background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 18px -8px #000}
-.gz-xo .X svg{stroke:#ff5c8a;filter:drop-shadow(0 0 8px #ff5c8a)}
-.gz-xo .O svg{stroke:#4dd0ff;filter:drop-shadow(0 0 8px #4dd0ff)}
+/* ===== v51: نرد واقعي + قائمة التخصيص ===== */
+.gz-ct{font-size:19px;font-weight:900;text-align:center;padding:2px 0 8px;background:linear-gradient(90deg,#ffe06b,#fff,#ffb347);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gz-cc{position:relative;transition:transform .15s}.gz-cc:active{transform:scale(.95)}
+.gz-cc.on::after{content:"✓";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:#ffd36a;color:#4a2a00;font-size:11px;display:grid;place-items:center;font-weight:900}
+.gz-cc .gz-pv{height:78px}.gz-cc .gz-cube{--s:38px;transform:rotateX(-24deg) rotateY(32deg)}
+.gz-cu,.gz-cur{scrollbar-width:none}.gz-cur::-webkit-scrollbar{display:none}
+.gz-cube{filter:none!important}
+.gz-cube .fc{border-radius:calc(var(--s)*.2);padding:calc(var(--s)*.14);overflow:hidden}
+.gz-cube .fc::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,0) 45%,rgba(0,0,0,.28));mix-blend-mode:soft-light}
+.gz-cube .fc::before{content:"";position:absolute;inset:2px;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 1px rgba(255,255,255,.7),inset 0 -2px 3px rgba(0,0,0,.25)}
+.gz-cube .f1{filter:brightness(1.08)}.gz-cube .f2{filter:brightness(.86)}.gz-cube .f5{filter:brightness(.8)}.gz-cube .f3{filter:brightness(1.15)}.gz-cube .f4{filter:brightness(.7)}.gz-cube .f6{filter:brightness(.78)}
+.gz-cube .fc i{margin:8%;box-shadow:inset 0 2px 3px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.45)}
+.gz-cube .fc i.on{box-shadow:inset 0 2px 3px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.5)}
+.dst1 .fc i.on{box-shadow:0 0 6px #fff,inset 0 0 3px rgba(80,140,255,.6)}
+.dst3{--fb:linear-gradient(145deg,#1a0b45,#06020f);--fs:inset 0 0 14px rgba(0,255,255,.55),0 0 10px rgba(0,255,255,.55);--fbd:1.5px solid #5ff;--pp:radial-gradient(circle,#fff,#5ff);--ps:0 0 8px #5ff,0 0 14px #0ff}
+.dst3 .fc i.on{box-shadow:0 0 8px #5ff,0 0 14px #0ff}
+.gz-dbox{filter:drop-shadow(0 8px 6px rgba(0,0,0,.45))}
+/* XO عصري */
+.gz-xo{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(10px);gap:10px;padding:14px}
+.gz-xo button{background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.3);box-shadow:0 8px 16px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.45);border-radius:22px}
+.gz-xo .X svg{stroke:#ff5a7a;stroke-width:7;filter:drop-shadow(0 0 8px #ff2d55) drop-shadow(0 0 16px rgba(255,45,85,.6))}
+.gz-xo .O svg{stroke:#4fe3ff;stroke-width:7;filter:drop-shadow(0 0 8px #19c6ff) drop-shadow(0 0 16px rgba(25,198,255,.6))}
+.gz-xo .win{background:linear-gradient(145deg,rgba(255,211,106,.5),rgba(255,160,40,.2));border-color:#ffd36a}

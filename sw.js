@@ -1,7 +1,7 @@
 /* قمران — عامل الخدمة: تشغيل بلا إنترنت + إشعارات الدفع + تحديث تلقائي */
-const CACHE = 'lana-shell-v49';
-const SHELL = ['/', 'index.html', 'style.css', 'q2.css', 'q4.css', 'stickers.js', 'stickers2.js', 'gm-core.js', 'games.js', 'stkpanel.html', 'q2.js', 'policies.js', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'perms.js', 'feed.js', 'weather.js', 'events.js', 'asal.js', 'datepick.js', 'fprofile.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'back.js', 'call.js', 'splash.jpg', 'manifest.json', 'icon-192.png', 'bot.jpg'];
-const VIB = { msg: [70], ping: [70, 80, 70], touch: [90, 70, 90, 420, 90, 70, 90] };
+const CACHE = 'lana-shell-v51';
+const SHELL = ['/', 'index.html', 'style.css', 'q2.css', 'q4.css', './q5.css', 'q6.css', 'q7.css', 'q7.js', 'q8.css', 'q8.js', 'q6.js','stickers.js', 'stickers2.js', 'gm-core.js', 'gx-art.js', 'gz.css', 'games.js', 'stkpanel.html', 'q2.js', 'q5.js', 'policies.js', 'core.js', 'sync.js', 'blobsync.js', 'home.js', 'celebrations.js', 'album.js', 'chat.js', 'bot.js', 'songs.js', 'occasions.js', 'garden.js', 'weather-news.js', 'guards.js', 'kidroom.js', 'kid-extras.js', 'live.js', 'people.js', 'identity.js', 'friends.js', 'perms.js', 'feed.js', 'weather.js', 'events.js', 'asal.js', 'datepick.js', 'fprofile.js', 'spaces.js', 'places.js', 'cinema.js', 'admin.js', 'boot.js', 'back.js', 'call.js', 'splash.jpg', 'manifest.json', 'icon-192.png', 'bot.jpg'];
+const VIB = { msg: [70], ping: [70, 80, 70] };
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -38,17 +38,17 @@ self.addEventListener('push', e => {
     if (cl.some(c => c.visibilityState === 'visible')) { cl.forEach(c => c.postMessage({ push: d })); return; }   // التطبيق أمامك: المتصفح يعرضه داخلياً
     await self.registration.showNotification(d.title || 'قمران', {
       body: d.body || '', tag: d.tag || ('lana-' + (d.kind || 'msg')), renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
-      vibrate: VIB[d.kind] || [100], data: { go: d.go || 'home' }
+      vibrate: VIB[d.kind] || [100], data: { go: d.go || 'home', from: d.from || '' }
     });
   })());
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const go = (e.notification.data && e.notification.data.go) || 'home';
+  const nd = e.notification.data || {}, go = nd.go || 'home', from = nd.from || '';
   e.waitUntil((async () => {
     const cl = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (cl.length) { const c = cl[0]; try { await c.focus(); } catch (x) { } c.postMessage({ go }); return; }
-    await self.clients.openWindow('/#go=' + go);
+    if (cl.length) { const c = cl[0]; try { await c.focus(); } catch (x) { } c.postMessage({ go, from }); return; }
+    await self.clients.openWindow('/#go=' + go + (from ? '&from=' + from : ''));
   })());
 });

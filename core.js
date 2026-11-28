@@ -194,7 +194,7 @@ const petals = (() => {
   function start() { if (on) return; on = true; colors(); size(); P = Array.from({ length: Math.min(18, Math.round(innerWidth / 38)) }, () => mk(true)); raf = requestAnimationFrame(frame); c.style.display = ''; }
   function stop() { on = false; cancelAnimationFrame(raf); x.clearRect(0, 0, W, H); c.style.display = 'none'; }
   function sync() {
-    const want = isIn() && cfg().fx && !reduced.matches && !document.hidden && !$('stage').classList.contains('on');
+    const want = false; /* أُزيلت القلوب الصغيرة المتطايرة من الخلفية نهائياً */
     want ? (on ? colors() : start()) : stop();
   }
   addEventListener('resize', () => { if (on) size(); });

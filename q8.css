@@ -1,0 +1,17 @@
+/* قمران — q8.css: شارات العدد الحمراء + إصلاحات عرض الإشعارات */
+.q8-rel{position:relative}
+.q8-b{position:absolute;top:2px;left:calc(50% + 6px);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#ff3b5c;color:#fff;font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1;border:2px solid rgba(20,8,40,.9);box-sizing:content-box;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgba(255,59,92,.45)}
+#nav .q8-b{top:0}
+[data-q2] .q8-b,.more-grid .q8-b,.q2-mlist .q8-b{top:8px;left:10px}
+.q2-mlist [data-q2="notifs"] .q8-b{position:static;margin-inline-start:6px}
+
+/* شارات الأرقام بدل النقاط (الجرس + التنقل + تبويبات الإشعارات) */
+.bell-btn .nbd,#nav .nbd,.qb,.fr-tabs .nbd{background:#ff3b5c;color:#fff;font-size:11px;font-weight:800;min-width:19px;height:19px;font-variant-numeric:tabular-nums;border:2px solid rgba(20,8,40,.9);box-sizing:content-box;box-shadow:0 2px 8px rgba(255,59,92,.45)}
+.fr-tabs .nbd{display:grid;top:-5px;left:-1px}   /* يُخفى/يُظهر بـ style.display من الجافاسكربت */
+.fr-tabs.sm button{font-size:12px}
+.fr-tabs.sm button.on .nbd{border-color:#fff}
+
+/* الإشعار: يحترم سطور الرسالة المجمّعة ولا يقصّ العنوان الطويل */
+.nt-it .fr-t small{white-space:pre-line;overflow-wrap:anywhere}
+.nt-it .fr-t b{overflow-wrap:anywhere}
+.fr-tabs .nbd:empty{display:none}

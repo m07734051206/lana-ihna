@@ -22,7 +22,7 @@
   const TILES = [
     ['profile', '👤', 'ملفي', '189,140,255'], ['asal', '👧', 'عسل', '255,200,140'], ['weather', '🌤', 'الطقس', '90,170,255'],
     ['occ', '🎉', 'المناسبات', '255,190,90'], ['couple', '💞', 'أنا وحبيبي', '255,143,184'], ['miles', '🏆', 'مسار أيامنا', '244,215,159'],
-    ['cinema', '🎬', 'السينما', '255,120,100'], ['settings', '⚙️', 'الإعدادات', '143,166,255'], ['help', '🆘', 'المساعدة', '95,208,255']
+    ['cinema', '🎬', 'السينما', '255,120,100'], ['qt', '🖼', 'ثيمات التطبيق', '255,200,90'], ['settings', '⚙️', 'الإعدادات', '143,166,255'], ['help', '🆘', 'المساعدة', '95,208,255']
   ];
   const tileHtml = (t, cls) => `<button type="button" class="${cls}" data-q2="${t[0]}" style="--t:${t[3]}"><span class="q2-ti">${t[1]}</span><b>${t[2]}</b></button>`;
   function act(a) {
@@ -32,6 +32,7 @@
     if (a === 'adm') return go('admin');
     if (a === 'notifs') return go('notifs');
     if (a === 'themes') return themesSheet();
+    if (a === 'qt') return window.q7 && q7.open();
     if (a === 'privacy') return window.people && people.edit && people.edit();
     if (a === 'account') return accountSheet();
     if (a === 'asalset') return asalSheet();
@@ -69,8 +70,7 @@
     v.innerHTML = `<div class="page-head"><div><h2 class="gold">المزيد</h2><p>كل شيء في مكان واحد</p></div></div>
       <button type="button" class="q2-mecard big" data-q2="profile"><span class="q2-mav">${u.id ? av(u.id, 'pav', u) : '👤'}</span><span><b>${esc(u.name || 'حسابي')}</b><small dir="ltr">@${esc(u.login || '')}</small></span><i>‹</i></button>
       <div class="q2-tiles">${TILES.filter(t => t[0] !== 'profile').map(t => tileHtml(t, 'q2-tile')).join('')}</div>
-      <button type="button" class="q2-logout wide" data-q2="logout"><span>⎋</span>تسجيل الخروج</button>
-      <div class="about"><div class="orn">♡</div><span>قمران يجمعنا 🌙</span></div>`;
+      <button type="button" class="q2-logout wide" data-q2="logout"><span>⎋</span>تسجيل الخروج</button>`;
   }
   renderMore();
 
@@ -219,6 +219,7 @@
       <button type="button" data-q2="ntfset"><span class="q2-si" style="--t:255,220,120">🔔</span><span><b>الإشعارات</b><small>أصوات المكالمات · الرسائل · النظام</small></span><i>‹</i></button>
       <button type="button" data-q2="asalset"><span class="q2-si" style="--t:255,170,210">🧚</span><span><b>عسل</b><small>تفعيل/تعطيل ظهورها وأوامرها وطلباتها</small></span><i>‹</i></button>
       <button type="button" data-q2="perf"><span class="q2-si" style="--t:120,230,160">⚡</span><span><b>الأداء</b><small>سلس · كامل · تلقائي</small></span><i>‹</i></button>
+      <button type="button" data-q2="qt"><span class="q2-si" style="--t:255,200,90">🖼</span><span><b>ثيمات التطبيق</b><small>ذهبي · نيون · محيط · ناري · جليدي وأكثر</small></span><i>‹</i></button>
       <button type="button" data-q2="themes"><span class="q2-si" style="--t:255,143,184">🎨</span><span><b>الثيمات</b><small>ألوان وأجواء التطبيق</small></span><i>‹</i></button>
       <button type="button" data-q2="help"><span class="q2-si" style="--t:95,208,255">🆘</span><span><b>المساعدة</b><small>تواصل · شروط · خصوصية</small></span><i>‹</i></button></div>`);
   }
@@ -390,7 +391,7 @@
   function founderId() { return FND.f ? FND.f.id : ''; }
   async function founderRow() {
     if (!FND.ok) await loadWA(); const f = FND.f; if (!f) return '';
-    return `<button type="button" class="q2-fnd" data-fprof="${esc(f.id)}"><span class="q2-fglow"></span><span class="q2-fav">${av(f.id, 'pav', { id: f.id, name: f.name, photo: f.photo })}</span><span class="q2-ft"><b class="q2n-shine">${esc(f.name)}</b><small dir="ltr">@${esc(f.login)}</small><em>👑 مؤسس قمران</em></span><i>✦</i></button>`;
+    return `<button type="button" class="q2-fnd" data-fprof="${esc(f.id)}"><span class="q2-fglow"></span><span class="q2-fav">${av(f.id, 'pav', { id: f.id, name: f.name, photo: f.photo })}</span><span class="q2-ft"><b class="q2n-shine">${esc(f.name)}</b><small dir="ltr">@${esc(f.login)}</small><em>مؤسس قمران</em></span><i>✦</i></button>`;
   }
   const FXO = {
     theme: [['', '⛔ بدون', 'إيقاف الثيم فقط'], ['royal', '👑 ملكي', 'ذهبي دافئ وخلفية ملكية للملف كله'], ['sakura', '🌸 ساكورا', 'وردي حالم ناعم'], ['ocean', '🌊 محيط', 'أزرق عميق هادئ'], ['galaxy', '🪐 مجرّة', 'بنفسجي كوني بنجوم متوهجة'], ['emerald', '💚 زمرد', 'أخضر زمردي فخم'], ['sunset', '🌇 غروب', 'تدرجات برتقالي ووردي'], ['mono', '🖤 أسود فاخر', 'أسود وفضي أنيق'], ['aurora', '🌌 شفق', 'ألوان الشفق القطبي المتحركة'], ['rosegold', '🌷 ذهب وردي', 'ذهبي وردي راقٍ'], ['cyber', '🤖 سايبر', 'نيون سماوي وبنفسجي مستقبلي'], ['desert', '🏜 صحراء', 'رمال دافئة وغروب ذهبي'], ['midnight', '🌙 منتصف الليل', 'أزرق ليلي مع قمر ونجوم'], ['candy', '🍬 حلوى', 'ألوان حلوى مرحة'], ['forest', '🌲 غابة', 'أخضر غامق هادئ'], ['ice', '🧊 جليد', 'أزرق جليدي منعش'], ['lava', '🌋 حمم', 'أحمر وبرتقالي ناري'], ['vapor', '📼 فيبور', 'وردي وسماوي بطابع الثمانينات'], ['crimson', '🍷 قرمزي', 'أحمر عميق فخم']],
@@ -461,12 +462,13 @@
       try { decorate(pv, { id, name, fx: Object.assign({}, s), founder: false }, true); } catch (e) { }
     };
     paintPv();
+    try { window.q5fx && q5fx.picker(d); } catch (e) { }
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
     const ci0 = d.querySelector('#fxAc'); if (ci0) ci0.oninput = () => { s.ac = ci0.value; const em = d.querySelector('[data-ak=ac] .q4-ach em'); if (em) em.textContent = s.ac; paintPv(); };
     const tt = d.querySelector('#fxTt'); if (tt) tt.oninput = () => { s.title = tt.value.replace(/[<>]/g, '').slice(0, 22); if (s.title && !s.ts) s.ts = 'gold'; paintPv(); };
     d.onclick = e => { const h = e.target.closest('.q4-ach'); if (h) { const r = h.parentElement, was = r.classList.contains('open'); d.querySelectorAll('.q4-acc.open').forEach(x => x.classList.remove('open')); if (!was) { r.classList.add('open'); setTimeout(() => { try { r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) { } }, 60); } return; }
       const ab = e.target.closest('[data-ac]'); if (ab) { s.ac = ab.dataset.ac; const ci = $('fxAc'); if (ci && s.ac) ci.value = s.ac; const em = ab.closest('.q4-acc').querySelector('.q4-ach em'); if (em) em.textContent = curLb('ac'); paintPv(); return; }
-      const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; if (!k) return; s[k] = b.dataset.v; { const ar = b.closest('.q4-acc'); if (ar) { const em = ar.querySelector('.q4-ach em'); if (em) em.textContent = curLb(k); ar.classList.remove('open'); } } b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paintPv();
+      const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; if (!k) return; s[k] = b.dataset.v; { const ar = b.closest('.q4-acc'); if (ar) { const em = ar.querySelector('.q4-ach em'); if (em) em.textContent = curLb(k); } } b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); { const sh = d.querySelector('.q2-sheet'), st = sh ? sh.scrollTop : 0; paintPv(); if (sh) sh.scrollTop = st; }
       const it = k === 'badge' ? [b.dataset.v, (BDG[b.dataset.v] || ['بدون'])[0], 'شارة عصرية منفصلة بجانب الاسم لا تتأثر بتأثير الاسم'] : (FXO[k].find(o => o[0] === b.dataset.v) || ['', '', '']); const dsc = $('fxDsc'); if (dsc) dsc.innerHTML = `<b>${esc(FXN[k][1])}: ${esc(String(it[1]).replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim() || it[1])}</b><span>${esc(it[2] || (b.dataset.v ? '' : 'إيقاف هذه الإضافة فقط'))}${b.dataset.v ? ' — اضغط «حفظ» ليظهر في الملف' : ''}</span>`; };
     const save = async (clear) => {
       if (clear) FXK.forEach(k => s[k] = '');
@@ -479,7 +481,6 @@
     if (!d || !P) return;
     const h = d.querySelector('.fp-body h2'), fx = P.fx || {};
     if (h && !h.querySelector('.q4-nt')) { const nt = document.createElement('span'); nt.className = 'q4-nt'; while (h.firstChild) nt.appendChild(h.firstChild); h.appendChild(nt); }
-    if (P.founder && h && !h.querySelector('.q2-crown')) h.insertAdjacentHTML('beforeend', '<span class="q2-crown" title="مؤسس قمران">👑</span>');
     if (fx.badge && h && !h.querySelector('.q4-bdg')) h.insertAdjacentHTML('beforeend', bdgHtml(fx.badge, fx.bs));
     if (fx.title && h && !d.querySelector('.q4-title')) { const tx = OLDT[fx.title] || fx.title, ts = fx.ts || (OLDT[fx.title] ? fx.title : 'gold'); h.insertAdjacentHTML('afterend', `<span class="q4-title q4t-${esc(ts)}"><span>${esc(tx)}</span></span>`); }
     if (['ac', 'aura', 'frame', 'name', 'bg', 'theme', 'ring', 'fly', 'card', 'entry', 'shape', 'cov', 'stat', 'btn', 'beam', 'font', 'bio'].some(k => fx[k])) {
@@ -490,12 +491,14 @@
       if (fx.ring) { const a0 = d.querySelector('.fp-av'); if (a0) { a0.classList.add('q4-ring', 'q4r-' + fx.ring); if (!a0.querySelector('.q4-rg')) a0.insertAdjacentHTML('afterbegin', '<u class="q4-rg"></u><u class="q4-rg q4-rg2"></u>'); } }
       if (fx.fly) { const c0 = d.querySelector('.fp-cover'); if (c0 && !c0.querySelector('.q4-fly')) c0.insertAdjacentHTML('beforeend', `<span class="q4-fly q4f-${esc(fx.fly)}">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.1 + 4) % 96}%;--d:${-((i * 0.61) % 5).toFixed(2)}s;--t:${4 + (i * 0.37) % 4}s;--z:${0.7 + (i % 5) * 0.2};--h:${(i * 47) % 360}"></i>`).join('')}</span>`); }
       if (h && fx.name) { const nt = h.querySelector('.q4-nt'); (nt || h).classList.add('q2n-' + fx.name); if (nt) nt.dataset.t = nt.textContent; }
-      const a = d.querySelector('.fp-av'); if (a && fx.frame) { a.classList.add('q2-frame'); if (fx.frame === 'crown') a.insertAdjacentHTML('afterbegin', '<b class="q2-fcrown">👑</b>'); }
+      const a = d.querySelector('.fp-av'); if (a && fx.frame) { a.classList.add('q2-frame'); }
       const c = d.querySelector('.fp-cover'); if (c && (fx.aura || fx.bg)) c.insertAdjacentHTML('beforeend', (fx.aura ? '<span class="q2-aura"></span>' : '') + '<span class="q2-spark"></span>');
     }
+    try { window.q5fx && q5fx.paint(d, fx); } catch (e) { }
     const acts = d.querySelector('.fp-acts'), mkb = (cls, txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.onclick = fn; acts.appendChild(b); };
     if (acts) {
       if (FND.me || isAdm()) mkb('btn ghost q2-fxb', isMe ? '✨ إضافات الملف' : '🎁 منح إضافات الملف', () => fxSheet(P.id, P.name, P.fx, isMe ? '' : 'grant'));
+      if (isAdm() && isMe) mkb('btn ghost', '✒ تنسيق توقيعي', () => { const m = me(); sigSheet({ id: m.id, name: m.name, sig: m.sig, sg: m.sg, sigs: m.sigs, sigl: m.sigl }); });
       if (isAdm() && !isMe) mkb('btn ghost', '✒ كتابة توقيع', () => sigSheet({ id: P.id, name: P.name, sig: P.sig, sg: P.sg, sigs: P.sigs, sigl: P.sigl }));
       if (!isMe) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-repb'; b.dataset.q2rep = 'user:' + P.id; b.textContent = '🚩 إبلاغ'; acts.appendChild(b); }
     }
