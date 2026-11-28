@@ -42,3 +42,15 @@
 .pf-sgq .pf-sga{font-size:13px;font-weight:800;background:rgba(255,200,90,.16);color:#ffd36a}
 .fp-sigs.fl-row .fp-sig{width:auto;flex:0 0 auto;max-width:100%;padding:8px 16px 10px;border-radius:16px}
 .fp-sigs.fl-row .fp-sig .sg-r{min-width:0}
+.pf-sgp{margin:4px 0 12px;padding:10px;border-radius:16px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.14)}
+.pf-sgp small{display:block;opacity:.65;margin-bottom:8px;font-size:12px}
+.pf-sgp .fp-sigs,.pf-sgp .fp-sig{margin-top:0;margin-bottom:0}
+.q9-sgl{display:grid;gap:6px;margin:6px 0 10px}
+.q9-sgi{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.q9-sgi.on{border-color:rgba(255,211,106,.7);background:rgba(255,200,90,.1)}
+.q9-sgi b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);font-size:12px;flex:none}
+.q9-sgi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.q9-sgi span em{opacity:.5;font-weight:400}
+.q9-sgi button{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.08);color:inherit;font-size:14px;flex:none}
+.q9-sgi button:disabled{opacity:.25}
+.q9-sgbtn{width:100%}

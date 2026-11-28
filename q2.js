@@ -146,6 +146,7 @@
     const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall"><div class="q2-grab"></div><h3>✒ ${tg ? 'توقيعات ' + esc(u.name || '') : 'توقيعاتي'}</h3><p class="q2-sub">${tg ? 'يكتبها المسؤول وتظهر في ملف هذا المستخدم' : 'تظهر في ملفك الشخصي'} — حتى 6 توقيعات بأشكال مختلفة، وترى النتيجة فوراً قبل الحفظ.</p>
       <div class="q4-pvs"><div class="q4-sgp" id="sgPrev"></div><div class="q4-dsc" id="sgDsc"><b>التواقيع</b><span>اكتب النص ثم اختر الخط والتأثير</span></div></div>
       <div class="q4-sgt" id="sgTabsQ"></div>
+      <div class="q9-sgl" id="sgList"></div>
       <div class="q4-fxr"><div class="q4-fxh"><i>🧩</i><div><b>ترتيب التواقيع</b></div></div>${opt('lay', SGL)}</div>
       <label class="pf-f"><span>نص هذا التوقيع</span><input id="sgTx" maxlength="90" placeholder="مثال: أحبّ فأبقى · قمران يجمعنا"></label>
       ${row('🔤', 'الخط', 'f', SGF)}${row('🎨', 'اللون', 'c', SGC, 1)}${row('✨', 'التأثير المتحرك', 'e', SGE)}${row('🖼', 'شكل البطاقة', 'b', SGB)}${row('🌹', 'زخرفة الجانبين', 'o', SGO)}${row('➖', 'الفاصل', 'd', SGD)}${row('🔲', 'حدود البطاقة', 'r', SGR)}${row('🌑', 'ظل الحروف', 'h', SGH)}${row('⏱', 'سرعة الحركة', 'v', SGV)}
@@ -157,16 +158,21 @@
       const ok = items.filter(x => x.sig.trim());
       $('sgPrev').innerHTML = sigHtml({ sigs: items.map((x, i) => ({ sig: x.sig.trim() || (i === cur ? 'توقيعك هنا ✒' : ''), sg: x.sg })).filter(x => x.sig), sigl: lay });
       $('sgTabsQ').innerHTML = items.map((x, i) => `<button type="button" data-tab="${i}" class="${i === cur ? 'on' : ''}">${i + 1}</button>`).join('') + (items.length < 6 ? '<button type="button" data-add="1" class="add">＋ توقيع</button>' : '');
+      { const L = $('sgList'); if (L) L.innerHTML = items.map((x, i) => `<div class="q9-sgi${i === cur ? ' on' : ''}" data-row="${i}"><b>${i + 1}</b><span>${x.sig.trim() ? esc(x.sig) : '<em>فارغ</em>'}</span><button type="button" data-up="${i}" ${i ? '' : 'disabled'} aria-label="أعلى">▲</button><button type="button" data-dn="${i}" ${i < items.length - 1 ? '' : 'disabled'} aria-label="أسفل">▼</button><button type="button" data-ed="${i}" aria-label="تعديل">✎</button><button type="button" data-dl="${i}" aria-label="حذف">🗑</button></div>`).join(''); }
       d.querySelectorAll('[data-sk]').forEach(r => r.querySelectorAll('button[data-v]').forEach(b => b.classList.toggle('on', r.dataset.sk === 'lay' ? lay === b.dataset.v : S()[r.dataset.sk] === b.dataset.v)));
       $('sgQ').classList.toggle('on', !!S().q); $('sgTx').value = items[cur].sig; $('sgSz').value = S().s; void ok;
     };
     paint();
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
     const upd = () => { const ok = items.filter(x => x.sig.trim()); $('sgPrev').innerHTML = sigHtml({ sigs: items.map((x, i) => ({ sig: x.sig.trim() || (i === cur ? 'توقيعك هنا ✒' : ''), sg: x.sg })).filter(x => x.sig), sigl: lay }); void ok; };
-    $('sgTx').oninput = e => { items[cur].sig = e.target.value; upd(); }; $('sgSz').oninput = e => { S().s = +e.target.value; upd(); };
+    $('sgTx').oninput = e => { items[cur].sig = e.target.value; upd(); const rs = d.querySelector('.q9-sgi.on span'); if (rs) rs.innerHTML = e.target.value.trim() ? esc(e.target.value) : '<em>فارغ</em>'; }; $('sgSz').oninput = e => { S().s = +e.target.value; upd(); };
     $('sgQ').onclick = () => { S().q = S().q ? 0 : 1; paint(); };
     d.onclick = e => {
       const t = e.target.closest('[data-tab]'); if (t) { cur = +t.dataset.tab; return paint(); }
+      { const ed = e.target.closest('[data-ed],[data-row]'); const dl = e.target.closest('[data-dl]'), up = e.target.closest('[data-up]'), dn = e.target.closest('[data-dn]');
+        if (dl) { cur = +dl.dataset.dl; return $('sgRm').onclick(); }
+        if (up || dn) { const i = +(up || dn).dataset[up ? 'up' : 'dn'], j = up ? i - 1 : i + 1; if (items[j]) { [items[i], items[j]] = [items[j], items[i]]; cur = j; paint(); } return; }
+        if (ed) { cur = +(ed.dataset.ed != null ? ed.dataset.ed : ed.dataset.row); paint(); return $('sgTx').focus(); } }
       if (e.target.closest('[data-add]')) { items.push({ sig: '', sg: Object.assign({}, items[cur].sg) }); cur = items.length - 1; paint(); return $('sgTx').focus(); }
       const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.sk; if (!k) return;
       if (k === 'lay') lay = b.dataset.v; else S()[k] = b.dataset.v; paint();
@@ -440,8 +446,9 @@
   const bdgHtml = (k, st) => BDG[k] ? `<span class="q4-bdg q4b-${esc(st || 'float')}" data-b="${esc(k)}" title="${esc(BDG[k][0])}" style="--bc:${BDG[k][2]}">${bdgSvg(k)}</span>` : `<span class="q4-bdg q4b-${esc(st || 'float')} em">${esc(k)}</span>`;
   const OLDT = { legend: '🏆 أسطورة قمران', star: '⭐ نجم قمران', vip: '💎 VIP', prince: '🤴 أمير القمر', queen: '👸 أميرة القمر' };
   const FXK = ['ac', 'theme', 'frame', 'ring', 'shape', 'beam', 'aura', 'cov', 'bg', 'name', 'font', 'badge', 'bs', 'title', 'ts', 'card', 'bio', 'stat', 'btn', 'fly', 'entry'];
-  function fxSheet(id, name, cur, who) {
+  function fxSheet(id, name, cur, who, tgt) {
     const s = {}; FXK.forEach(k => s[k] = ''); Object.assign(s, cur || {}); delete s.on; if (!s.bs) s.bs = 'float'; if (s.title && !s.ts) s.ts = OLDT[s.title] ? s.title : 'gold'; if (OLDT[s.title]) s.title = OLDT[s.title].replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim();
+    const sgCount = () => { const T = who ? (tgt || {}) : me(); const n = Array.isArray(T.sigs) && T.sigs.length ? T.sigs.length : (T.sig ? 1 : 0); return n ? n + ' توقيع' : 'بدون'; };
     const pill = (k, o) => `<button type="button" data-v="${esc(o[0])}" class="${s[k] === o[0] ? 'on' : ''}">${o[1]}</button>`;
     const curLb = k => { if (k === 'ac') return s.ac ? s.ac : 'بدون'; if (k === 'badge') return s.badge ? (BDG[s.badge] ? BDG[s.badge][0] : s.badge) : 'بدون'; const o = FXO[k].find(x => x[0] === s[k]); return o ? String(o[1]).replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim() || o[1] : 'بدون'; };
     const acc = (k, inner) => `<div class="q4-fxr q4-acc" data-ak="${k}"><button type="button" class="q4-ach"><i>${FXN[k][0]}</i><b>${FXN[k][1]}</b><em>${esc(curLb(k))}</em><span>▾</span></button>${inner}</div>`;
@@ -454,7 +461,7 @@
     const d = ov('q2Sh', 'q2-sh', `<div class="q2-bg" data-close></div><div class="q2-sheet tall q9fx"><div class="q2-grab"></div>
       <h3>✨ إضافات الملف</h3><p class="q2-sub">${esc(name)} — ${who === 'grant' ? 'تمنحها أنت لهذا المستخدم وتظهر لكل من يفتح ملفه' : 'كل إضافة تعمل أو تتوقف لوحدها'}. ترى النتيجة فوراً قبل الحفظ.</p>
       <div class="q4-pvs"><div class="q4-pvw"><div class="fp fp2 q4-pv" id="fxPv"></div></div><div class="q4-dsc" id="fxDsc"><b>معاينة مباشرة</b><span>اضغط أي خيار لترى شكله وطريقة عمله</span></div></div>
-      <div class="q9-list" id="q9List">${FXG.map(g => `<h4 class="q4-gh">${g[0]}</h4>` + g[1].map(row).join('')).join('')}</div>
+      <div class="q9-list" id="q9List">${isAdm() ? `<div class="q4-fxr"><button type="button" class="q4-ach q9-sgbtn" id="fxSgBtn"><i>✒</i><b>التواقيع</b><em>${sgCount()}</em><span>◂</span></button></div>` : ''}${FXG.map(g => `<h4 class="q4-gh">${g[0]}</h4>` + g[1].map(row).join('')).join('')}</div>
       <div class="q4-fxbar"><button type="button" class="btn ghost" id="q2FxOff">إيقاف الكل</button><button type="button" class="btn" id="q2FxGo">حفظ</button></div></div>`);
     const paintPv = () => {
       const pv = $('fxPv'); if (!pv) return; pv.className = 'fp fp2 q4-pv'; Object.keys(pv.dataset).forEach(k => delete pv.dataset[k]);
@@ -466,7 +473,7 @@
     d.querySelector('.q2-bg').onclick = () => shut('q2Sh');
     const ci0 = d.querySelector('#fxAc'); if (ci0) ci0.oninput = () => { s.ac = ci0.value; const em = d.querySelector('[data-ak=ac] .q4-ach em'); if (em) em.textContent = s.ac; paintPv(); };
     const tt = d.querySelector('#fxTt'); if (tt) tt.oninput = () => { s.title = tt.value.replace(/[<>]/g, '').slice(0, 22); if (s.title && !s.ts) s.ts = 'gold'; paintPv(); };
-    d.onclick = e => { const h = e.target.closest('.q4-ach'); if (h) { const r = h.parentElement, was = r.classList.contains('open'); d.querySelectorAll('.q4-acc.open').forEach(x => x.classList.remove('open')); if (!was) { r.classList.add('open'); setTimeout(() => { try { r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) { } }, 60); } return; }
+    d.onclick = e => { if (e.target.closest('#fxSgBtn')) { shut('q2Sh'); const m = me(), T = who ? (tgt || {}) : m; return sigSheet({ id: T.id || id, name: T.name || name, sig: T.sig, sg: T.sg, sigs: T.sigs, sigl: T.sigl }); } const h = e.target.closest('.q4-ach'); if (h) { const r = h.parentElement, was = r.classList.contains('open'); d.querySelectorAll('.q4-acc.open').forEach(x => x.classList.remove('open')); if (!was) { r.classList.add('open'); setTimeout(() => { try { r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) { } }, 60); } return; }
       const ab = e.target.closest('[data-ac]'); if (ab) { s.ac = ab.dataset.ac; const ci = $('fxAc'); if (ci && s.ac) ci.value = s.ac; const em = ab.closest('.q4-acc').querySelector('.q4-ach em'); if (em) em.textContent = curLb('ac'); paintPv(); return; }
       const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.fk; if (!k) return; s[k] = b.dataset.v; { const ar = b.closest('.q4-acc'); if (ar) { const em = ar.querySelector('.q4-ach em'); if (em) em.textContent = curLb(k); } } b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); { const sh = d.querySelector('#q9List') || d.querySelector('.q2-sheet'), st = sh ? sh.scrollTop : 0; paintPv(); if (sh) sh.scrollTop = st; }
       const it = k === 'badge' ? [b.dataset.v, (BDG[b.dataset.v] || ['بدون'])[0], 'شارة عصرية منفصلة بجانب الاسم لا تتأثر بتأثير الاسم'] : (FXO[k].find(o => o[0] === b.dataset.v) || ['', '', '']); const dsc = $('fxDsc'); if (dsc) dsc.innerHTML = `<b>${esc(FXN[k][1])}: ${esc(String(it[1]).replace(/^[^؀-ۿA-Za-z0-9]+/, '').trim() || it[1])}</b><span>${esc(it[2] || (b.dataset.v ? '' : 'إيقاف هذه الإضافة فقط'))}${b.dataset.v ? ' — اضغط «حفظ» ليظهر في الملف' : ''}</span>`; };
@@ -497,7 +504,7 @@
     try { window.q5fx && q5fx.paint(d, fx); } catch (e) { }
     const acts = d.querySelector('.fp-acts'), mkb = (cls, txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.onclick = fn; acts.appendChild(b); };
     if (acts) {
-      if (FND.me || isAdm()) mkb('btn ghost q2-fxb', isMe ? '✨ إضافات الملف' : '🎁 منح إضافات الملف', () => fxSheet(P.id, P.name, P.fx, isMe ? '' : 'grant'));
+      if (FND.me || isAdm()) mkb('btn ghost q2-fxb', isMe ? '✨ إضافات الملف' : '🎁 منح إضافات الملف', () => fxSheet(P.id, P.name, P.fx, isMe ? '' : 'grant', P));
       if (isAdm() && isMe) mkb('btn ghost', '✒ تنسيق توقيعي', () => { const m = me(); sigSheet({ id: m.id, name: m.name, sig: m.sig, sg: m.sg, sigs: m.sigs, sigl: m.sigl }); });
       if (isAdm() && !isMe) mkb('btn ghost', '✒ كتابة توقيع', () => sigSheet({ id: P.id, name: P.name, sig: P.sig, sg: P.sg, sigs: P.sigs, sigl: P.sigl }));
       if (!isMe) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost q2-repb'; b.dataset.q2rep = 'user:' + P.id; b.textContent = '🚩 إبلاغ'; acts.appendChild(b); }
