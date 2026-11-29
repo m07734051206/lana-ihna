@@ -2,6 +2,7 @@
 window.games = (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><linearGradient id="gzE1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffe3a3"/></linearGradient></defs><rect x="3" y="8" width="42" height="28" rx="6" fill="url(#gzE1)" stroke="#b36a00" stroke-width="2.4"/><path d="M5 12l19 14L43 12" fill="none" stroke="#b36a00" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 17c-3-4-8 0-4.5 3.4L24 24l4.5-3.6C32 17 27 13 24 17z" fill="#ff4d79" transform="translate(0,-2) scale(1)"/><circle cx="40" cy="8" r="6" fill="#ff4d4d" stroke="#fff" stroke-width="2"/><path d="M37.5 8l2 2 3-3.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const say = m => { try { toast(m); } catch (e) { } };
   const tk = () => { try { return getToken(); } catch (e) { return ''; } };
   async function api(p, body) { try { const r = await fetch(p, body ? { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers: { authorization: 'Bearer ' + tk() } }); let j = null; try { j = await r.json(); } catch (e) { } return { ok: r.ok, s: r.status, j }; } catch (e) { return { ok: false, s: 0, j: null }; } }
@@ -47,7 +48,18 @@ window.games = (function () {
     };
     micUI(); return f;
   }
-  function exit() { if (S && S.mode === 'online' && S.room && S.room.status === 'live' && !confirm('الخروج ينهي المباراة. تخرج؟')) return; leave(); render(); }
+  function ask(title, msg, yes, no, cb) {
+    const f = $('gzFs') || document.body; const o = document.createElement('div'); o.className = 'gz-ask';
+    o.innerHTML = `<div class="gz-akb"><div class="gz-aki">${I.x}</div><b>${title}</b><p>${msg}</p><div class="gz-akr"><button type="button" class="gz-btn" data-a="1">${yes}</button><button type="button" class="gz-btn ghost" data-a="0">${no}</button></div></div>`;
+    o.onclick = e => { const b = e.target.closest('[data-a]'); if (!b && e.target !== o) return; o.remove(); if (b && b.dataset.a === '1') cb(); };
+    f.appendChild(o);
+  }
+  function exit() {
+    const playing = S && S.st && !(S.st.over) && (S.mode === 'ai' || (S.room && S.room.status === 'live'));
+    const out = () => { leave(); render(); };
+    if (playing) return ask('الخروج من المباراة؟', S.mode === 'online' ? 'الخروج ينهي المباراة ويُحسب انسحابك.' : 'سيضيع التقدم الحالي في هذه المباراة.', 'نعم، اخرج', 'أكمل اللعب', out);
+    out();
+  }
   function leave() { voiceOff(); if (S && S.mode === 'online' && S.room && (S.room.status === 'live' || S.room.status === 'invite')) api('/api/gm/act', { id: S.room.id, a: 'leave' }); }
 
   /* ===== الصفحة الرئيسية للألعاب + التخصيص ===== */
@@ -85,7 +97,7 @@ window.games = (function () {
     clearT(); S = null; const isL = g === 'ludo';
     fs('green', isL ? 'لودو' : 'إكس – أو', `<div class="gz-logo"><b>${isL ? 'LUDO' : 'X · O'}</b><small>${isL ? 'لودو — قمران' : 'إكس أو — قمران'}</small></div>
       <button type="button" class="gz-big gz-b1" data-m="ai"><h3>ضد الجهاز</h3><p>${isL ? 'العب فوراً · 2 أو 3 أو 4 لاعبين' : 'العب فوراً ضد الجهاز'}</p><div class="gz-go">ابدأ ▶</div><div class="gz-art"><div class="gz-dc r" style="left:60px;top:44px;width:56px;height:56px;transform:rotate(16deg)">${pipI(4)}</div><div style="position:absolute;left:44px;top:-6px;font-size:54px">🤖</div></div></button>
-      <button type="button" class="gz-big gz-b2" data-m="online"><h3>مع صديق أونلاين</h3><p>دعوة · مكالمة صوتية مباشرة</p><div class="gz-go" style="color:#0b4a12">دعوة ✉</div><div class="gz-art"><div style="position:absolute;left:8px;top:30px;width:48px;height:48px;border-radius:50%;background:#ff6f9f;border:3px solid #fff;display:grid;place-items:center;font-weight:900">م</div><div style="position:absolute;left:62px;top:60px;width:48px;height:48px;border-radius:50%;background:#4aa8ff;border:3px solid #fff;display:grid;place-items:center;font-weight:900">س</div><div style="position:absolute;left:84px;top:14px;font-size:30px">🎙</div></div></button>${isL ? `<button type="button" class="gz-big gz-b3" data-m="cust" style="height:120px"><h3>تخصيص اللعبة</h3><p>الخريطة · النرد · الأحجار</p><div class="gz-go" style="color:#0b3a8a">اختر ▶</div><div class="gz-art" style="top:18px">${G().pawnSvg(G().cos().p, 0, G().TH[G().cos().b].k)}${G().pawnSvg(G().cos().p, 3, G().TH[G().cos().b].k)}</div></button>` : ''}`, {
+      <button type="button" class="gz-big gz-b2" data-m="online"><h3>مع صديق أونلاين</h3><p>دعوة · مكالمة صوتية مباشرة</p><div class="gz-go gz-inv-go">${ENV}<span>دعوة</span></div><div class="gz-art"><div style="position:absolute;left:8px;top:30px;width:48px;height:48px;border-radius:50%;background:#ff6f9f;border:3px solid #fff;display:grid;place-items:center;font-weight:900">م</div><div style="position:absolute;left:62px;top:60px;width:48px;height:48px;border-radius:50%;background:#4aa8ff;border:3px solid #fff;display:grid;place-items:center;font-weight:900">س</div><div style="position:absolute;left:84px;top:14px;font-size:30px">🎙</div></div></button>${isL ? `<button type="button" class="gz-big gz-b3" data-m="cust" style="height:120px"><h3>تخصيص اللعبة</h3><p>الخريطة · النرد · الأحجار</p><div class="gz-go" style="color:#0b3a8a">اختر ▶</div><div class="gz-art" style="top:18px">${G().pawnSvg(G().cos().p, 0, G().TH[G().cos().b].k)}${G().pawnSvg(G().cos().p, 3, G().TH[G().cos().b].k)}</div></button>` : ''}`, {
       scroll: 1, click: e => { const m = e.target.closest('[data-m]'); if (!m) return; if (m.dataset.m === 'cust') return custSheet(); if (m.dataset.m === 'online') return friendList(g); isL ? aiSheet() : startXo('ai'); }
     });
   }
@@ -109,7 +121,7 @@ window.games = (function () {
     const { ok, j } = await api('/api/friends'); if (!ok || !j) { box.textContent = 'تعذّر تحميل الأصدقاء'; return; }
     const now = j.now || Date.now(), fr = (j.friends || []).slice().sort((a, b) => (b.pres || 0) - (a.pres || 0));
     if (!fr.length) { box.textContent = 'ما عندك أصدقاء بعد — أضف صديقاً من تبويب الأصدقاء'; return; }
-    box.outerHTML = fr.map(f => { const on = now - (f.pres || 0) < 120000; return `<button type="button" class="gz-fr" data-f="${f.id}"><span class="gz-ava" style="--c:#fff;width:42px;height:42px;flex:none">${av(f.id, f.name)}</span><b>${esc(f.name)}<small class="${on ? 'on' : ''}">${on ? '● متصل الآن' : 'غير متصل'}</small></b><span class="gz-pill">دعوة ✉</span></button>`; }).join('');
+    box.outerHTML = fr.map(f => { const on = now - (f.pres || 0) < 120000; return `<button type="button" class="gz-fr" data-f="${f.id}"><span class="gz-ava" style="--c:#fff;width:42px;height:42px;flex:none">${av(f.id, f.name)}</span><b>${esc(f.name)}<small class="${on ? 'on' : ''}">${on ? '● متصل الآن' : 'غير متصل'}</small></b><span class="gz-pill gz-inv-pill">${ENV}<span>دعوة</span></span></button>`; }).join('');
     sh.addEventListener('click', async e => { const b = e.target.closest('[data-f]'); if (!b) return; b.disabled = true; const r = await api('/api/gm/new', { game: g, to: b.dataset.f, n: 3 }); if (!r.ok || !r.j) { b.disabled = false; return say(r.j && r.j.error === 'not_friends' ? 'لستما صديقين' : 'تعذّر إرسال الدعوة'); } say('تم إرسال الدعوة ✉'); closeSheet(); openRoom(r.j.room, 1); });
   }
 
@@ -141,8 +153,17 @@ window.games = (function () {
   }
   const vsHtml = st => { const me = S.pi, ot = 1 - S.pi, id = i => S.room.p[i]; return `<div class="gz-vs"><div><span class="gz-ava" style="--c:${st ? '#22c55e' : '#ffd36a'}">${av(id(me), S.names[me], ['#ff6f9f', '#b8202e'])}</span><small>أنت ${st ? '✓' : ''}</small></div><b style="opacity:.8">VS</b><div><span class="gz-ava" style="--c:${st === 2 ? '#22c55e' : '#8a8aa8'}">${av(id(ot), S.names[ot], ['#5fd0ff', '#1558b8'])}</span><small>${esc(S.names[ot])} ${st === 2 ? '✓' : ''}</small></div></div>`; };
   function waitScreen() {
-    fs('green', S.game === 'ludo' ? 'لودو' : 'إكس – أو', `<div class="gz-wait">${vsHtml(1)}<div class="gz-pulse">✉</div><b>بانتظار قبول ${esc(S.names[1 - S.pi])}…</b><small style="opacity:.85">وصلته الدعوة (إشعار + نافذة قبول). تبدأ المباراة تلقائياً بعد قبوله</small><button type="button" class="gz-btn ghost" id="gzCx">إلغاء الدعوة</button></div>`);
-    $('gzCx').onclick = async () => { await api('/api/gm/act', { id: S.room.id, a: 'leave' }); render(); };
+    const gl = S.game === 'ludo', t0 = Date.now(), nm = esc(S.names[1 - S.pi]);
+    fs('green', gl ? 'لودو' : 'إكس – أو', `<div class="gz-wt">
+      <div class="gz-wg">${gl ? '🎲 لودو' : '❌⭕ إكس – أو'}</div>
+      <div class="gz-wv"><div class="gz-wp"><span class="gz-ava" style="--c:#7CFC8A">${av(S.room.p[S.pi], S.names[S.pi], ['#ff6f9f', '#b8202e'])}</span><small>أنت</small></div>
+        <div class="gz-wdots"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="gz-wp o"><i class="gz-rd"></i><i class="gz-rd d2"></i><span class="gz-ava" style="--c:#8a8aa8">${av(S.room.p[1 - S.pi], S.names[1 - S.pi], ['#5fd0ff', '#1558b8'])}</span><small>${nm}</small></div></div>
+      <div class="gz-wsteps"><div class="done"><u>✓</u><span>أُرسلت الدعوة</span></div><div class="now"><u></u><span>بانتظار ${nm}…</span><em id="gzWt">0:00</em></div><div><u></u><span>تبدأ المباراة تلقائياً</span></div></div>
+      <p class="gz-wn">وصله إشعار ونافذة قبول. يمكنك الانتظار هنا أو الرجوع — الدعوة تبقى صالحة.</p>
+      <button type="button" class="gz-btn ghost" id="gzCx">إلغاء الدعوة</button></div>`);
+    const tk = setInterval(() => { const e = $('gzWt'); if (!e) return clearInterval(tk); const s = Math.floor((Date.now() - t0) / 1000); e.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+    $('gzCx').onclick = async () => { clearInterval(tk); await api('/api/gm/act', { id: S.room.id, a: 'leave' }); render(); };
   }
   function endNote() { clearT(); voiceOff(); const q = S && S.room.quit, you = S && S.pi === q; const n = document.createElement('div'); n.className = 'gz-over'; n.innerHTML = `<div><span>${you ? '🏳️' : '👋'}</span><b>${you ? 'أنهيت المباراة' : esc(S.names[q] || 'اللاعب الآخر') + ' غادر المباراة'}</b><button class="gz-btn" id="gzBk">رجوع</button></div>`; root().appendChild(n); $('gzBk').onclick = () => render(); }
   function countdown(cb) {
@@ -300,7 +321,7 @@ window.games = (function () {
   /* ================= إكس أو ================= */
   function xoUI() {
     const st0 = S.mode === 'online' ? S.room.st : S.st; S.st = st0; const online = S.mode === 'online', T = frameT();
-    fs('', 'إكس – أو', `<div class="gz-xwrap"><div class="gz-xo" id="gzBd" style="background:${T.frame};--xc:${T.cell}"></div><svg class="gz-wl" id="gzWl" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div><div class="gz-sc" id="gzSc"></div><div class="gz-dm" id="gzMsg"></div><div style="text-align:center"><button type="button" class="gz-btn" id="gzNx" hidden>جولة جديدة</button> ${online ? '<button type="button" class="gz-btn ghost" id="gzRs" style="height:34px;font-size:12px">استسلام</button>' : ''}</div><div style="display:flex;justify-content:space-between;direction:ltr;padding:0 8px" id="gzXb"></div>`, { dock: 1 });
+    fs('', 'إكس – أو', `<div class="gz-xwrap"><div class="gz-xo" id="gzBd" style="background:${T.frame};--xc:${T.cell}"></div><svg class="gz-wdots" id="gzWl" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div><div class="gz-sc" id="gzSc"></div><div class="gz-dm" id="gzMsg"></div><div style="text-align:center"><button type="button" class="gz-btn" id="gzNx" hidden>جولة جديدة</button> ${online ? '<button type="button" class="gz-btn ghost" id="gzRs" style="height:34px;font-size:12px">استسلام</button>' : ''}</div><div style="display:flex;justify-content:space-between;direction:ltr;padding:0 8px" id="gzXb"></div>`, { dock: 1 });
     const nm = i => S.names[i], mark = i => i === 0 ? '❌' : '⭕', cl = ['#ff4d6d', '#2d9bff'];
     const pn = (i, st) => { const act = !st.over && st.turn === i, you = online ? i === S.pi : i === 0; return `<div class="gz-pn${i ? ' r' : ''}${act ? ' act' : ''}${V.talk[i] ? ' talk' : ''}" data-pi="${i}" style="--c:${cl[i]}"><div class="gz-avw"><span class="gz-ava"><span style="display:block;width:100%;height:100%;border-radius:50%;overflow:hidden">${av(online ? S.room.p[i] : (you ? meU().id : ''), nm(i), i ? ['#5fd0ff', '#1558b8'] : ['#ff6f9f', '#b8202e'])}</span>${mb(i)}<i class="gz-ring"></i></span><div class="gz-nm">${esc(nm(i))}</div></div><div class="gz-dw" style="justify-content:center;min-height:60px"><div style="font-size:30px">${mark(i)}</div><div class="gz-tn">${act ? (you ? 'دورك' : 'دوره') : ''}</div></div></div>`; };
     const paint = anim => {

@@ -184,3 +184,45 @@ body.gz-open{overflow:hidden}body.gz-open nav,body.gz-open .bnav,body.gz-open #n
 .gz-xo .X svg{stroke:#ff5a7a;stroke-width:7;filter:drop-shadow(0 0 8px #ff2d55) drop-shadow(0 0 16px rgba(255,45,85,.6))}
 .gz-xo .O svg{stroke:#4fe3ff;stroke-width:7;filter:drop-shadow(0 0 8px #19c6ff) drop-shadow(0 0 16px rgba(25,198,255,.6))}
 .gz-xo .win{background:linear-gradient(145deg,rgba(255,211,106,.5),rgba(255,160,40,.2));border-color:#ffd36a}
+
+/* ===== زر الدعوة المرسوم ===== */
+.gz-env{width:26px;height:22px;flex:none;filter:drop-shadow(0 2px 0 rgba(120,70,0,.35))}
+.gz-inv-go{display:inline-flex!important;align-items:center;gap:8px;color:#0b4a12!important}
+.gz-inv-pill{display:inline-flex!important;align-items:center;gap:6px;padding:0 14px 0 12px!important;background:linear-gradient(180deg,#fff2b8,#ffc83a 55%,#f59e0b)!important;border:1.5px solid #fff6;box-shadow:0 4px 0 #b36a00,0 8px 14px -6px rgba(0,0,0,.5)!important;font-size:13px!important}
+.gz-inv-pill .gz-env{width:22px;height:19px}
+/* ===== نافذة تأكيد الخروج ===== */
+.gz-ask{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:rgba(5,2,14,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:gzFade .2s ease both}
+@keyframes gzFade{from{opacity:0}}
+.gz-akb{width:min(84%,320px);padding:22px 18px 16px;border-radius:26px;text-align:center;color:#fff;background:linear-gradient(160deg,#2b1556,#150a2c);border:1px solid rgba(255,255,255,.2);box-shadow:0 24px 50px -10px #000;display:grid;gap:8px;animation:gzPop .28s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes gzPop{from{transform:scale(.85);opacity:0}}
+.gz-aki{width:54px;height:54px;margin:0 auto 4px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#ff7a7a,#c2253f);box-shadow:0 8px 16px -6px #c2253f}.gz-aki svg{width:26px;height:26px}
+.gz-akb b{font-size:18px}.gz-akb p{margin:0 0 6px;font-size:13.5px;opacity:.8;line-height:1.6}
+.gz-akr{display:grid;gap:8px}
+/* ===== صورة اللاعب داخل اللعبة ===== */
+.gz-ava{overflow:visible;padding:0;border-width:3px}
+.gz-ava>span:first-child{display:block!important;width:100%!important;height:100%!important;border-radius:50%!important;overflow:hidden!important}
+.gz-ava .pav,.gz-ava img,.gz-ava .gz-av,.gz-ava .gz-ini{width:100%!important;height:100%!important;min-width:0!important;border-radius:50%!important;object-fit:cover;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;outline:0!important;display:grid!important;place-items:center;font-size:24px}
+.gz-ava .pav *,.gz-ava>span:first-child>*:not(img){max-width:100%}
+.gz-ring{inset:-8px!important;border:0!important;background:conic-gradient(from 0deg,#7CFC8A 0 30%,transparent 30% 100%);-webkit-mask:radial-gradient(circle,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(circle,transparent calc(100% - 4px),#000 calc(100% - 3px))}
+/* ===== شاشة الانتظار ===== */
+.gz-wt{display:grid;gap:18px;justify-items:center;text-align:center;padding:6px 10px;width:100%}
+.gz-wg{padding:6px 16px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-weight:800;font-size:14px}
+.gz-wv{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.gz-wp{position:relative;display:grid;justify-items:center;gap:8px;width:96px}
+.gz-wp .gz-ava{width:84px;height:84px;--c:#fff;z-index:1}
+.gz-wp small{font-weight:800;font-size:13px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gz-rd{position:absolute;top:0;left:50%;width:84px;height:84px;margin-left:-42px;border-radius:50%;border:2px solid rgba(255,255,255,.6);animation:gzRad 2.2s ease-out infinite;pointer-events:none}
+.gz-rd.d2{animation-delay:1.1s}
+@keyframes gzRad{from{transform:scale(1);opacity:.8}to{transform:scale(2);opacity:0}}
+.gz-wdots{display:flex;gap:7px;flex:1;justify-content:center;margin-bottom:26px}
+.gz-wdots i{width:9px;height:9px;border-radius:50%;background:#ffe06b;opacity:.25;animation:gzDot 1.4s infinite}
+.gz-wdots i:nth-child(2){animation-delay:.18s}.gz-wdots i:nth-child(3){animation-delay:.36s}.gz-wdots i:nth-child(4){animation-delay:.54s}.gz-wdots i:nth-child(5){animation-delay:.72s}
+@keyframes gzDot{40%{opacity:1;transform:scale(1.35)}}
+.gz-wsteps{display:grid;gap:10px;width:min(100%,330px);padding:14px;border-radius:22px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.14);text-align:right}
+.gz-wsteps>div{display:flex;align-items:center;gap:10px;opacity:.5;font-size:14px;font-weight:700}
+.gz-wsteps u{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.5);display:grid;place-items:center;font-size:13px;text-decoration:none;flex:none}
+.gz-wsteps .done,.gz-wsteps .now{opacity:1}.gz-wsteps .done u{background:#22c55e;border-color:#22c55e;color:#fff}
+.gz-wsteps .now u{border-color:#ffe06b;border-top-color:transparent;animation:gzSpin 1s linear infinite}
+.gz-wsteps span{flex:1}.gz-wsteps em{font-style:normal;font-variant-numeric:tabular-nums;font-size:12.5px;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.14)}
+.gz-wn{margin:0;font-size:12.5px;opacity:.75;line-height:1.7;max-width:300px}
+.gz-ava .gz-ini,.gz-ava .pav.ini{display:flex!important;align-items:center;justify-content:center;line-height:1!important}
