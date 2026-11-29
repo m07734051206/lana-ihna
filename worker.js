@@ -779,7 +779,7 @@ export default {
         const posts = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\'").bind('po\\_' + id + '\\_%').first()).c || 0;
         const fr = (await frRows(env, id)).filter(r => r.st === 'ok').length;
         const st = (await env.DB.prepare("SELECT COUNT(*) c FROM kv WHERE k LIKE ? ESCAPE '\\' AND k > ?").bind('st\\_' + id + '\\_%', 'st_' + id + '_' + String(Date.now() - 864e5).padStart(13, '0')).first()).c || 0;
-        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, photo: pf.photo || '', role: pf.role, fx: pf.fx || null, sig: rel === 'self' ? '' : (pf.sig || ''), sg: rel === 'self' ? null : pf.sg, sigs: rel === 'self' ? null : (pf.sigs || null), sigl: pf.sigl || 'col' || null, pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', fok: rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends' && rel === 'ok'), fv: rel === 'self' ? pf.fv : undefined, stats: full ? { posts, friends: (rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends')) ? fr : -1, story: st > 0 } : null, now: Date.now() });
+        return json({ rel, p: { id, login: pf.login, name: pf.name, gender: pf.gender, bio: pf.bio, status: pf.status, cg: pf.cg, age: pf.age, city: full && pf.wloc ? pf.wloc.n : '', created: pf.created, hasPhoto: !!pf.photo, photo: pf.photo || '', role: pf.role, fx: pf.fx || null, sig: pf.sig || '', sg: rel === 'self' ? null : pf.sg, sigs: pf.sigs || null, sigl: pf.sigl || 'col' || null, pv: pf.u || 0, birthY: full && pf.birth ? String(pf.birth).slice(0, 4) : '', founder: !!(await founderOf(env)) && (await founderOf(env)).id === id }, cover: full && cv ? cv.img : '', fok: rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends' && rel === 'ok'), fv: rel === 'self' ? pf.fv : undefined, stats: full ? { posts, friends: (rel === 'self' || pf.fv === 'all' || ((pf.fv || 'friends') === 'friends')) ? fr : -1, story: st > 0 } : null, now: Date.now() });
       }
       if (p === '/api/user/friends' && request.method === 'GET') {
         if (!(await authed(request, env))) return deny(request);
@@ -997,7 +997,8 @@ export default {
         if (p === '/api/gm/join' && POST) {
           let b; try { b = await readBody(request, 1000); } catch { return json({ error: 'bad_request' }, 400); }
           const r = await kvGet(env, 'gm_' + String(b.id || '').replace(/[^a-z0-9]/gi, ''), null);
-          if (!r || r.p[1] !== me || r.status !== 'invite') return json({ error: 'not_found' }, 404);
+          if (!r || r.p[1] !== me) return json({ error: 'not_found' }, 404);
+          if (r.status !== 'invite') { if (b.accept && r.status === 'live') return json({ room: wrap(r) }); return json({ error: 'gone', room: wrap(r) }, 404); }
           r.status = b.accept ? 'live' : 'declined'; r.upd = tnow; r.v++; await kvPut(env, 'gm_' + r.id, r);
           if (b.accept) await notify(env, r.p[0], { k: 'game', from: me, title: r.names[1], body: 'قبل دعوتك — ابدأ اللعب 🎮', go: 'games' }, 'ping');
           return json({ room: wrap(r) });

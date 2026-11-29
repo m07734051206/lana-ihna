@@ -61,6 +61,7 @@ window.games = (function () {
       const a = e.target.closest('[data-inv]'); if (a) return invAct(a.dataset.inv, a.dataset.id);
       const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g; lobby(g);
     };
+    r.querySelectorAll('[data-g]').forEach(bt => { bt.onclick = ev => { ev.stopPropagation(); lobby(bt.dataset.g); }; });
     loadInv(); hubPoll = setInterval(() => { const r2 = $('gmRoot'); if (!r2 || S || !r2.querySelector('#gzInv')) { clearInterval(hubPoll); hubPoll = 0; return; } if (r2.offsetParent !== null) loadInv(); }, 5000);
   }
   async function loadInv() {
@@ -72,10 +73,11 @@ window.games = (function () {
       return `<div class="gz-inv live"><span>🟢</span><div><b>مباراة جارية مع ${esc(opp)}</b><small>${g}</small></div><button class="gz-pill" data-inv="open" data-id="${m.id}">متابعة</button></div>`;
     }).join('');
   }
+  let invBusy = 0;
   async function invAct(a, id) {
-    if (a === 'yes' || a === 'no') { const { ok, j } = await api('/api/gm/join', { id, accept: a === 'yes' }); if (!ok) return say('تعذّر — ربما انتهت الدعوة'); if (a === 'yes') return openRoom(j.room, 1); return loadInv(); }
+    if (a === 'yes' || a === 'no') { if (invBusy) return; invBusy = 1; try { var { ok, j } = await api('/api/gm/join', { id, accept: a === 'yes' }); if (!ok) { const g2 = await api('/api/gm/get?id=' + id + '&v=0'); if (a === 'yes' && g2.ok && g2.j && g2.j.room && g2.j.room.status === 'live') return openRoom(g2.j.room, 1); loadInv(); return say('انتهت هذه الدعوة'); } } finally { invBusy = 0; } if (a === 'yes') return openRoom(j.room, 1); return loadInv(); }
     if (a === 'x') { await api('/api/gm/act', { id, a: 'leave' }); return loadInv(); }
-    const { ok, j } = await api('/api/gm/get?id=' + id + '&v=0'); if (ok && j && j.room) openRoom(j.room, 0); else say('تعذّر الفتح');
+    const o2 = await api('/api/gm/get?id=' + id + '&v=0'); if (o2.ok && o2.j && o2.j.room) openRoom(o2.j.room, 0); else say('تعذّر الفتح');
   }
 
   /* ===== شاشة الدخول (لوبي) ===== */
@@ -324,5 +326,16 @@ window.games = (function () {
     paint(false); if (!S.lock) aiTurn();
   }
 
+  /* حماية: أي خطأ داخل اللعبة يظهر على الشاشة بدل أن يبدو أن الزر لا يعمل */
+  function oops(n, e) {
+    try { console.error(n, e); } catch (x) { }
+    let m = (e && e.message) || String(e); if (!window.GXA) m += ' — ملف gx-art.js غير محمّل أو قديم';
+    let b = $('gzOops'); if (!b) { b = document.createElement('div'); b.id = 'gzOops'; b.style.cssText = 'position:fixed;left:10px;right:10px;bottom:96px;z-index:2147483000;background:#7a1020;color:#fff;padding:12px 14px;border-radius:14px;font:13px/1.6 system-ui,sans-serif;direction:rtl;text-align:right;box-shadow:0 10px 30px #000a'; b.onclick = () => b.remove(); document.body.appendChild(b); }
+    b.textContent = '⚠ خطأ في اللعبة [' + n + ']: ' + m + ' (اضغط للإخفاء — صوّر هذه الرسالة وأرسلها لي)';
+  }
+  const guardFn = (n, f) => function () { try { const r = f.apply(this, arguments); if (r && typeof r.catch === 'function') r.catch(e => oops(n, e)); return r; } catch (e) { oops(n, e); } };
+  lobby = guardFn('lobby', lobby); custSheet = guardFn('custSheet', custSheet); aiSheet = guardFn('aiSheet', aiSheet); friendList = guardFn('friendList', friendList);
+  openRoom = guardFn('openRoom', openRoom); enterGame = guardFn('enterGame', enterGame); startXo = guardFn('startXo', startXo); startLudo = guardFn('startLudo', startLudo);
+  ludoUI = guardFn('ludoUI', ludoUI); xoUI = guardFn('xoUI', xoUI); waitScreen = guardFn('waitScreen', waitScreen); countdown = guardFn('countdown', countdown); render = guardFn('render', render);
   return { render };
 })();

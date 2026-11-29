@@ -54,3 +54,56 @@
 .q9-sgi button{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.08);color:inherit;font-size:14px;flex:none}
 .q9-sgi button:disabled{opacity:.25}
 .q9-sgbtn{width:100%}
+
+/* شريط الإشعار العلوي: لا يُقصّ تحت شريط الحالة */
+#nBanner{top:calc(max(var(--safe-t,0px),env(safe-area-inset-top,0px),24px) + 8px)!important;z-index:99990!important;transform:translate(-50%,-220%)!important;max-width:min(calc(100% - 20px),400px)!important;min-height:48px;border-radius:22px!important;align-items:center}
+#nBanner.on{transform:translate(-50%,0)!important}
+#nBanner div{flex:1;min-width:0;overflow:hidden}
+#nBanner b,#nBanner small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* ===== تصميم إضافات الملف: مرسوم وحديث ===== */
+.q9fx{background:radial-gradient(120% 60% at 50% -10%,rgba(150,80,255,.28),transparent 60%),linear-gradient(180deg,#22123f,#120824 70%)!important;border-top:1px solid rgba(255,255,255,.18)}
+.q9fx>h3{font-size:19px;margin:2px 0 0;background:linear-gradient(90deg,#ffe29a,#ff9ad1,#9ad7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.q9fx .q2-sub{font-size:12px;opacity:.72;margin:2px 0 8px}
+.q9fx .q4-pvs{background:transparent;box-shadow:none;margin:0 0 8px;padding:0}
+.q9fx .q4-pvw{border-radius:22px;padding:6px;background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 30px -14px #000,inset 0 1px 0 rgba(255,255,255,.2)}
+.q9fx .q4-dsc{background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.2);border-radius:14px}
+.q9fx .q4-dsc b{color:#fff}
+.q9fx .q4-gh{display:flex;align-items:center;gap:8px;margin:18px 2px 6px;font-size:13px;font-weight:800;opacity:1;color:#fff}
+.q9fx .q4-gh::after{content:"";flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.28),transparent)}
+.q9fx .q4-fxr{padding:0;margin:7px 0;border-radius:20px;background:linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 18px -12px #000;overflow:hidden}
+.q9fx .q4-ach{padding:10px 12px}
+.q9fx .q4-ach i{width:42px;height:42px;border-radius:14px;font-size:21px;color:#fff;background:linear-gradient(145deg,#8a5cff,#ff5fa8);box-shadow:0 6px 12px -4px rgba(255,95,168,.6),inset 0 1px 0 rgba(255,255,255,.45)}
+.q9fx [data-ak=theme] .q4-ach i,.q9fx [data-ak=cov] .q4-ach i{background:linear-gradient(145deg,#26c6da,#5b6cff)}
+.q9fx [data-ak=frame] .q4-ach i,.q9fx [data-ak=ring] .q4-ach i,.q9fx [data-ak=shape] .q4-ach i,.q9fx [data-ak=beam] .q4-ach i{background:linear-gradient(145deg,#ffb347,#ff5f6d)}
+.q9fx [data-ak=name] .q4-ach i,.q9fx [data-ak=font] .q4-ach i{background:linear-gradient(145deg,#43e97b,#17a2b8)}
+.q9fx [data-ak=badge] .q4-ach i,.q9fx [data-ak=bs] .q4-ach i,.q9fx [data-ak=ts] .q4-ach i{background:linear-gradient(145deg,#ffd35c,#ff8a1f)}
+.q9fx [data-ak=fly] .q4-ach i,.q9fx [data-ak=entry] .q4-ach i{background:linear-gradient(145deg,#f857a6,#7a5cff)}
+.q9fx .q4-ach b{font-size:14.5px}
+.q9fx .q4-ach em{background:rgba(255,255,255,.1);color:#ffe29a;border:1px solid rgba(255,226,154,.35);font-weight:700}
+.q9fx .q4-acc .q4-fxo{padding:4px 10px 12px}
+.q9fx .q4-acc .q4-fxl{display:grid;grid-template-columns:repeat(2,1fr)!important;gap:8px}
+.q9fx .q4-acc .q4-fxl button{position:relative;min-height:62px;padding:10px 11px;border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);color:#fff;transition:transform .15s,box-shadow .2s}
+.q9fx .q4-acc .q4-fxl button:active{transform:scale(.96)}
+.q9fx .q4-acc .q4-fxl button.on{background:linear-gradient(150deg,#8a5cff,#ff5fa8);border-color:#fff;box-shadow:0 8px 18px -6px rgba(255,95,168,.7)}
+.q9fx .q4-acc .q4-fxl button.on::after{content:"✓";position:absolute;top:6px;left:8px;width:18px;height:18px;border-radius:50%;background:#fff;color:#c2307b;font-size:12px;font-weight:900;display:grid;place-items:center}
+.q9fx .q4-bgl,.q9fx .q4-acp{display:flex;flex-wrap:wrap;gap:8px}
+.q9fx .q4-bgl button{width:46px;height:46px;border-radius:14px}
+.q9fx .q4-tin{margin:0 12px 12px;width:calc(100% - 24px);border-radius:14px}
+.q9fx .q4-fxh{display:flex;gap:10px;align-items:center;padding:10px 12px}
+.q9fx .q4-fxh i{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:21px;background:linear-gradient(145deg,#ffd35c,#ff8a1f)}
+.q9fx .q9-sgbtn{padding:10px 12px}
+.q9fx .q9-sgbtn i{background:linear-gradient(145deg,#43e97b,#17a2b8)}
+.q9fx .q4-fxbar .btn{border-radius:16px;font-weight:800}
+.q9fx .q4-acc .q4-fxl button.q5-hasth{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px 6px 9px;min-height:0;text-align:center}
+.q9fx .q5-hasth .q5-mini{width:100%;height:72px;grid-row:auto;border-radius:12px}
+.q9fx .q4-acc .q4-fxl button.q5-hasth b{font-size:13px;text-align:center;padding:0 4px}
+.q9fx .q4-acc .q4-fxl button.q5-hasth small{font-size:10.5px;text-align:center;padding:0 4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.q9fx .q4-acc .q4-fxl button.on::after{top:10px;left:10px}
+.q9fx .q4-acc .q4-fxl button.q5-hasth{display:grid!important;grid-template-columns:1fr!important;grid-auto-rows:auto;justify-items:stretch}
+.q9fx .q5-hasth .q5-mini{grid-column:1!important;grid-row:auto!important}
+.q9fx .q4-acc .q4-fxl button.q5-hasth>*{grid-column:1!important;grid-row:auto!important}
+.q9fx .q4-pv{height:122px}
+.q9fx .q4-dsc{padding:6px 12px}
+.q9fx .q2-sub{display:none}
+.q9fx .q5-hasth .q5-mini{width:78px;height:66px;margin:0 auto;justify-self:center}
