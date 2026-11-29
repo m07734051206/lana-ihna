@@ -971,6 +971,20 @@ export default {
         const nameOf = async id => ((await getProfile(env, id)) || {}).name || 'صديق';
         const wrap = r => Object.assign({}, r, { pi: r.p.indexOf(me) });
         const brief = r => ({ pi: r.p.indexOf(me), id: r.id, game: r.game, p: r.p, names: r.names, status: r.status, upd: r.upd, by: r.by });
+        const curPi = r => { if (r.status !== 'live') return -1; if (r.game === 'xo') return r.st.over ? -1 : r.st.turn; return r.st.win !== null ? -1 : r.st.seats.indexOf(GM.ludo.seat(r.st)); };
+        const touch = async (id, pi) => { const k = 'gms_' + id + '_' + pi, v = await kvGet(env, k, 0); if (tnow - v > 4000) await kvPut(env, k, tnow); };
+        // اللعب الآلي: الخامل 30 ث أو الغائب (التطبيق متوقف) يلعب عنه الخادم بخطوة كل ~1.2 ث
+        const auto = async r => {
+          const c = curPi(r); if (c < 0) return false; r.ap = r.ap || [false, false]; const other = 1 - c;
+          if (r.p[other] !== me) return false;                       // لا يقود اللعب الآلي إلا خصمه الحاضر
+          if (!r.ap[c]) { const seen = await kvGet(env, 'gms_' + r.id + '_' + c, r.upd); if (tnow - r.upd > 30000 || (tnow - seen > 15000 && tnow - r.upd > 4000)) r.ap[c] = true; else return false; }
+          if (tnow - r.upd < 1200 && r.ap[c] && r.apd) return false;
+          let err = 'bad';
+          if (r.game === 'xo') { const cell = GM.xo.ai(r.st, 'normal'); err = GM.xo.move(r.st, c, cell); }
+          else if (r.st.phase === 'roll' || (r.st.phase === 'move' && r.st.owe && !GM.ludo.anyMoves(r.st).length)) err = GM.ludo.roll(r.st, gmRnd(), gmRnd());
+          else if (r.st.phase === 'move') { const l = GM.ludo.moves(r.st); if (!l.length) GM.ludo.fix(r.st); err = GM.ludo.move(r.st, GM.ludo.ai(r.st)); }
+          r.apd = 1; r.upd = tnow; r.v++; await kvPut(env, 'gm_' + r.id, r); return !err || true;
+        };
         if (p === '/api/gm/new' && POST) {
           let b; try { b = await readBody(request, 2000); } catch { return json({ error: 'bad_request' }, 400); }
           const game = b.game === 'ludo' ? 'ludo' : b.game === 'xo' ? 'xo' : '', to = /^[a-z0-9]{2,16}$/.test(b.to || '') ? b.to : '';
@@ -990,9 +1004,10 @@ export default {
         if (p === '/api/gm/get' && !POST) {
           const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9]/gi, ''), r = await kvGet(env, 'gm_' + id, null);
           if (!r || !r.p.includes(me)) return json({ error: 'not_found' }, 404);
-          let rr = r;
+          await touch(id, r.p.indexOf(me));
+          let rr = r; try { await auto(rr); } catch (e) { }
           if (Number(url.searchParams.get('v')) === rr.v) {
-            if (url.searchParams.get('w') === '1') { for (let i = 0; i < 16 && rr && rr.v === r.v; i++) { await new Promise(k => setTimeout(k, 300)); rr = await kvGet(env, 'gm_' + id, null); } if (!rr) return json({ error: 'not_found' }, 404); if (rr.v === r.v) return json({ same: 1 }); }
+            if (url.searchParams.get('w') === '1') { for (let i = 0; i < 16 && rr && rr.v === r.v; i++) { await new Promise(k => setTimeout(k, 300)); rr = await kvGet(env, 'gm_' + id, null); if (rr && rr.v === r.v) { try { await auto(rr); } catch (e) { } } } if (!rr) return json({ error: 'not_found' }, 404); if (rr.v === r.v) return json({ same: 1 }); }
             else return json({ same: 1 });
           }
           return json({ room: wrap(rr) });
@@ -1010,6 +1025,9 @@ export default {
           let b; try { b = await readBody(request, 1000); } catch { return json({ error: 'bad_request' }, 400); }
           const r = await kvGet(env, 'gm_' + String(b.id || '').replace(/[^a-z0-9]/gi, ''), null), pi = r ? r.p.indexOf(me) : -1;
           if (!r || pi < 0) return json({ error: 'not_found' }, 404);
+          await touch(r.id, pi); r.ap = r.ap || [false, false];
+          if (b.a === 'noap') { if (r.ap[pi]) { r.ap[pi] = false; r.apd = 0; r.upd = tnow; r.v++; await kvPut(env, 'gm_' + r.id, r); } return json({ room: wrap(r) }); }
+          if (r.status === 'live' && r.ap[pi] && b.a !== 'leave' && b.a !== 'resign') return json({ error: 'ap', room: wrap(r) }, 409);
           if (b.a === 'leave' || b.a === 'resign') { if (r.status === 'live' || r.status === 'invite') { r.status = 'ended'; r.quit = pi; r.upd = tnow; r.v++; await kvPut(env, 'gm_' + r.id, r); } return json({ room: wrap(r) }); }
           if (r.status !== 'live') return json({ error: 'not_live', room: wrap(r) }, 409);
           let err = 'bad';

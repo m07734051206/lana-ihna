@@ -140,10 +140,19 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
         if (was === 'invite' && S.room.status === 'live') { S.fresh = 1; enterGame(); continue; }
         if (S.room.status === 'declined') { clearT(); say('رفض الدعوة'); return render(); }
         if (S.room.status === 'ended') return endNote();
-        if (S.sync) S.sync(S.room.st);
+        apBar(); if (S.sync) S.sync(S.room.st);
       }
     })();
     xpoll = setInterval(xTick, 450);
+  }
+  function apBar() {
+    const f = $('gzFs'); if (!f || !S || S.mode !== 'online' || !S.room) return; let b = $('gzAp');
+    const on = S.room.status === 'live' && S.room.ap && S.room.ap[S.pi];
+    if (!on) { if (b) b.remove(); return; }
+    if (b) return; b = document.createElement('div'); b.id = 'gzAp'; b.className = 'gz-apb';
+    b.innerHTML = '<i>🤖</i><span><b>اللعب الآلي يلعب بدلاً عنك</b><small>لأنك كنت غائباً أو خاملاً</small></span><button type="button" class="gz-btn" id="gzApx">إلغاء</button>';
+    f.appendChild(b);
+    $('gzApx').onclick = async () => { const bt = $('gzApx'); if (bt) bt.disabled = true; const r = await api('/api/gm/act', { id: S.room.id, a: 'noap' }); if (r.j && r.j.room && S) { S.room = r.j.room; } apBar(); if (S && S.ref) S.ref(); };
   }
   async function xTick() {
     if (!S || S.mode !== 'online' || !S.room || S.room.status !== 'live') return;
@@ -258,7 +267,7 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
     const bd = G().boardSvg(CS.b, rot, { id: 'gzLb' });
     const slot = d => { const s = seats.find(x => dCorner(x) === d); return `<div class="gz-slot${d === 1 || d === 2 ? ' r' : ''}">${s === undefined ? '' : '<span data-s="' + s + '"></span>'}</div>`; };
     fs('', 'لودو', `<div class="gz-zone" id="gzZt">${slot(0)}${slot(1)}</div><div class="gz-bwrap"><div class="gz-frame" style="background:${T.frame}">${bd.svg}${overlayHtml(T)}</div></div><div class="gz-zone" id="gzZb">${slot(3)}${slot(2)}</div><div class="gz-dm" id="gzMsg"></div>${online ? '<div style="text-align:center"><button type="button" class="gz-btn ghost" id="gzRs" style="height:34px;font-size:12px">استسلام</button></div>' : ''}`, { dock: 1 });
-    const myTurn = () => { const st = S.st; if (st.win !== null || S.lock) return false; const s = GM.ludo.seat(st); if (online) return s === seats[S.pi]; return s === 0; };
+    const myTurn = () => { const st = S.st; if (st.win !== null || S.lock) return false; if (online && S.room.ap && S.room.ap[S.pi]) return false; const s = GM.ludo.seat(st); if (online) return s === seats[S.pi]; return s === 0; };
     const panel = s => {
       const st = S.st, pi = pOf(s), act = st.win === null && GM.ludo.seat(st) === s, fin = st.tok[s].filter(p => p === 56).length, you = online ? pi === S.pi : pi === 0, right = dCorner(s) === 1 || dCorner(s) === 2;
       const can = act && myTurn() && (st.phase === 'roll' || (st.phase === 'move' && st.owe)) && !S.busy, shown = st.dseat === s && st.die ? st.die : 1, pick = act && myTurn() && st.phase === 'move' && !S.busy;
@@ -309,7 +318,7 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
       }
       msg(); panels();
     };
-    S.next = next;
+    S.next = next; apBar();
     $('gzFs').addEventListener('click', e => {
       const d = e.target.closest('[data-roll]'); if (d) { if (!S.busy && myTurn() && (S.st.phase === 'roll' || (S.st.phase === 'move' && S.st.owe))) { popClose(); rollNow(); } return; }
       if (!e.target.closest('.gz-pop')) popClose();
@@ -347,7 +356,7 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
     S.ref = () => { if (S && S.st) paint(false); };
     const doMove = async c => {
       const st = S.st; if (st.over || S.lock) return;
-      if (online) { if (st.turn !== S.pi) return; const bak = JSON.parse(JSON.stringify(st)); if (GM.xo.move(st, S.pi, c)) return; sfx(); paint(true); const r = await api('/api/gm/act', { id: S.room.id, a: 'move', c }); if (r.j && r.j.room && S) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v || JSON.stringify(r.j.room.st.b) !== JSON.stringify(S.st.b)) S.sync(S.room.st); } else if (!r.ok && S) { S.st = bak; paint(false); } return; }
+      if (online) { if (st.turn !== S.pi || (S.room.ap && S.room.ap[S.pi])) return; const bak = JSON.parse(JSON.stringify(st)); if (GM.xo.move(st, S.pi, c)) return; sfx(); paint(true); const r = await api('/api/gm/act', { id: S.room.id, a: 'move', c }); if (r.j && r.j.room && S) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v || JSON.stringify(r.j.room.st.b) !== JSON.stringify(S.st.b)) S.sync(S.room.st); } else if (!r.ok && S) { S.st = bak; paint(false); } return; }
       if (st.turn !== 0) return; if (GM.xo.move(st, 0, c)) return; sfx(); paint(true); aiTurn();
     };
     const aiTurn = () => { if (S.mode !== 'ai' || S.st.over || S.st.turn !== 1) return; later(() => { if (!S || S.mode !== 'ai') return; GM.xo.move(S.st, 1, GM.xo.ai(S.st, 'mid')); sfx(); paint(true); }, 600); };
@@ -355,7 +364,7 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
     $('gzBd').onclick = e => { const b = e.target.closest('[data-c]'); if (b) doMove(+b.dataset.c); };
     $('gzNx').onclick = async () => { if (online) { const r = await api('/api/gm/act', { id: S.room.id, a: 'next' }); if (r.j && r.j.room) { S.room = r.j.room; S.sync(S.room.st); } return; } GM.xo.next(S.st); paint(false); aiTurn(); };
     const rs = $('gzRs'); if (rs) rs.onclick = async () => { if (confirm('تستسلم وتنهي المباراة؟')) { await api('/api/gm/act', { id: S.room.id, a: 'resign' }); render(); } };
-    paint(false); if (!S.lock) aiTurn();
+    paint(false); apBar(); if (!S.lock) aiTurn();
   }
 
   /* حماية: أي خطأ داخل اللعبة يظهر على الشاشة بدل أن يبدو أن الزر لا يعمل */
