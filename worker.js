@@ -1043,7 +1043,7 @@ export default {
           if (POST) {
             const key = 'gmx_' + id + '_' + pi, d = await kvGet(env, key, { chat: [], sigs: [], cn: 0, sn: 0 });
             if (b.chat && typeof b.chat === 'object') { const k = b.chat.k === 's' ? 's' : 't', v = k === 's' ? (/^[ab]\d+_\d+$/.test(String(b.chat.v)) ? String(b.chat.v) : '') : cleanTxt(b.chat.v, 80); if (v) { d.cn++; d.chat.push({ n: d.cn, k, v, t: tnow }); d.chat = d.chat.slice(-30); } }
-            if (typeof b.sig === 'string' && b.sig.length < 9000) { d.sn++; d.sigs.push({ n: d.sn, m: b.sig, t: tnow }); d.sigs = d.sigs.slice(-40); }
+            if (typeof b.sig === 'string' && b.sig.length < 9000) { d.sn++; d.sigs.push({ n: d.sn, m: b.sig, t: tnow }); d.sigs = d.sigs.slice(-150); }
             await kvPut(env, key, d); return json({ ok: 1 });
           }
           const d = await kvGet(env, 'gmx_' + id + '_' + (1 - pi), null), c = Number(url.searchParams.get('c')) || 0, s = Number(url.searchParams.get('s')) || 0;
