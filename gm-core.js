@@ -58,29 +58,32 @@ window.GM = (function () {
   };
   const ludo = {
     PATH, HOME, abs, safe, cellOf,
-    init(seats, nd) { const tok = {}; seats.forEach(s => tok[s] = [-1, -1, -1, -1]); return { game: 'ludo', seats, tok, nd: nd === 2 ? 2 : 1, turn: 0, die: 0, dv: [], used: [], si: 0, bonus: 0, dseat: -1, sixes: 0, phase: 'roll', win: null, last: null, v: 0 }; },
+    init(seats, nd) { const tok = {}; seats.forEach(s => tok[s] = [-1, -1, -1, -1]); return { game: 'ludo', seats, tok, nd: nd === 2 ? 2 : 1, turn: 0, die: 0, dv: [], used: [], si: 0, bonus: 0, dseat: -1, sixes: 0, owe: 0, rc: 0, phase: 'roll', win: null, last: null, v: 0 }; },
     seat(st) { return st.seats[st.turn]; },
     moves(st) { if (st.phase !== 'move') return []; const s = ludo.seat(st), d = st.die, l = []; st.tok[s].forEach((p, i) => { if (p === -1) { if (d === 6) l.push(i); } else if (p + d <= 56) l.push(i); }); return l; },
-    pass(st) { st.sixes = 0; st.bonus = 0; st.dv = []; st.used = []; st.turn = (st.turn + 1) % st.seats.length; st.phase = 'roll'; },
+    can(st, ti, d) { const s = ludo.seat(st), p = st.tok[s][ti]; return p === -1 ? d === 6 : p + d <= 56; },
+    anyMoves(st) { if (st.phase !== 'move') return []; const s = ludo.seat(st), l = []; st.tok[s].forEach((p, i) => { if (st.dv.some((d, k) => !st.used[k] && ludo.can(st, i, d))) l.push(i); }); return l; },
+    diceFor(st, ti) { const r = []; st.dv.forEach((d, k) => { if (!st.used[k] && ludo.can(st, ti, d) && !r.some(x => st.dv[x] === d)) r.push(k); }); return r; },
+    pass(st) { st.sixes = 0; st.bonus = 0; st.owe = 0; st.dv = []; st.used = []; st.turn = (st.turn + 1) % st.seats.length; st.phase = 'roll'; },
     fix(st) { const n = st.dv.length; for (let k = 0; k < n; k++) { const i = (st.si + k) % n; if (st.used[i]) continue; st.si = i; st.die = st.dv[i]; if (ludo.moves(st).length) return true; } return false; },
-    endTurn(st) { if (st.bonus) { st.bonus = 0; st.phase = 'roll'; st.dv = []; st.used = []; st.sixes = 0; } else ludo.pass(st); },
+    endTurn(st) { if (st.owe) { st.phase = 'roll'; return; } if (st.bonus) { st.bonus = 0; st.phase = 'roll'; st.dv = []; st.used = []; st.sixes = 0; } else ludo.pass(st); },
     roll(st, rnd, rnd2) {
-      if (st.win !== null || st.phase !== 'roll') return 'phase';
-      const a = 1 + Math.floor(rnd * 6);
-      if (!st.dv.length || st.used.every(x => x)) { st.dv = []; st.used = []; st.sixes = 0; }
-      st.dseat = ludo.seat(st); st.last = null; st.bonus = 0; st.v++; st.die = a;
+      if (st.win !== null || !(st.phase === 'roll' || (st.phase === 'move' && st.owe))) return 'phase';
+      const a = 1 + Math.floor(rnd * 6); st.rc = (st.rc || 0) + 1; const wasOwe = st.phase === 'move';
+      if (!wasOwe && (!st.dv.length || st.used.every(x => x))) { st.dv = []; st.used = []; st.sixes = 0; }
+      st.dseat = ludo.seat(st); st.last = null; st.v++; st.die = a; st.owe = 0; if (!wasOwe) st.bonus = 0;
       if (a === 6) {
         st.sixes++;
         if (st.sixes >= 3) { st.last = { seat: st.dseat, pass: 1, why: 'six3', dv: st.dv.concat([6]) }; ludo.pass(st); return ''; }
-        st.dv.push(6); st.used.push(0); return '';
+        st.dv.push(6); st.used.push(0); st.owe = 1; st.phase = 'move'; st.si = st.dv.length - 1; if (!ludo.fix(st)) st.phase = 'roll'; return '';
       }
       st.dv.push(a); st.used.push(0); st.phase = 'move'; st.si = st.dv.length - 1;
       if (!ludo.fix(st)) { st.last = { seat: st.dseat, pass: 1 }; ludo.pass(st); }
       return '';
     },
     sel(st, i) { if (st.phase !== 'move' || !(i >= 0 && i < st.dv.length) || st.used[i]) return 'bad'; const o = st.si; st.si = i; st.die = st.dv[i]; if (!ludo.moves(st).length) { st.si = o; st.die = st.dv[o]; return 'bad'; } st.v++; return ''; },
-    move(st, ti) {
-      if (st.win !== null || st.phase !== 'move') return 'phase'; const l = ludo.moves(st); if (!l.includes(ti)) return 'bad';
+    move(st, ti, di) {
+      if (st.win !== null || st.phase !== 'move') return 'phase'; if (di != null && di !== st.si) { const e = ludo.sel(st, di); if (e) return e; } const l = ludo.moves(st); if (!l.includes(ti)) return 'bad';
       const s = ludo.seat(st), d = st.die, p = st.tok[s][ti], np = p === -1 ? 0 : p + d; st.tok[s][ti] = np; let cap = 0;
       if (np <= 50) { const a = abs(s, np); if (!safe(a)) for (const o of st.seats) { if (o === s) continue; st.tok[o].forEach((q, j) => { if (q >= 0 && q <= 50 && abs(o, q) === a) { st.tok[o][j] = -1; cap++; } }); } }
       const fin = np === 56; st.last = { seat: s, ti, from: p, to: np, cap, fin, die: d }; st.v++; st.used[st.si] = 1;

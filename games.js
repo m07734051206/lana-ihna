@@ -261,40 +261,41 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
     const myTurn = () => { const st = S.st; if (st.win !== null || S.lock) return false; const s = GM.ludo.seat(st); if (online) return s === seats[S.pi]; return s === 0; };
     const panel = s => {
       const st = S.st, pi = pOf(s), act = st.win === null && GM.ludo.seat(st) === s, fin = st.tok[s].filter(p => p === 56).length, you = online ? pi === S.pi : pi === 0, right = dCorner(s) === 1 || dCorner(s) === 2;
-      const can = act && myTurn() && st.phase === 'roll' && !S.busy, shown = st.dseat === s && st.die ? st.die : 1, pick = act && myTurn() && st.phase === 'move' && !S.busy;
+      const can = act && myTurn() && (st.phase === 'roll' || (st.phase === 'move' && st.owe)) && !S.busy, shown = st.dseat === s && st.die ? st.die : 1, pick = act && myTurn() && st.phase === 'move' && !S.busy;
       const dbox = `<button type="button" class="gz-dbox${can ? ' rdy' : ''}" ${can ? 'data-roll="1"' : ''} aria-label="النرد">${cubeHtml(shown, CS.d, S.tum === s ? 'tumble' : '')}<i class="gz-arr"></i><div class="gz-fx fx${CS.d}" data-fx="${s}"></div></button>`;
       const showBank = st.dseat === s && st.dv && st.dv.length && st.win === null;
       const bank = showBank ? st.dv.map((v, i) => `<span data-bi="${i}">${miniDie(v, (st.used[i] ? 'used ' : '') + (act && st.phase === 'move' && st.si === i && !st.used[i] ? 'sel ' : '') + (pick && !st.used[i] ? 'pick' : ''))}</span>`).join('') : '';
-      const tag = act ? (you ? (st.phase === 'roll' ? (st.dv && st.dv.length ? 'جاءت 6! ارمِ مجدداً' : 'ارمِ النرد') : 'اختر حجراً') : 'دوره') : '';
+      const tag = act ? (you ? (st.phase === 'roll' ? (st.dv && st.dv.length ? 'ارمِ مجدداً' : 'ارمِ النرد') : st.owe ? 'جاءت 6! العبها أو ارمِ' : 'اضغط حجراً') : 'دوره') : '';
       return `<div class="gz-pn${right ? ' r' : ''}${act ? ' act' : ''}${V.talk[pi] ? ' talk' : ''}" data-pi="${pi}" data-s="${s}" style="--c:${COL[s].a}"><div class="gz-avw"><span class="gz-ava"><span style="display:block;width:100%;height:100%;border-radius:50%;overflow:hidden">${av(online ? S.room.p[pi] : (you ? meU().id : ''), nm(s), [COL[s].a, COL[s].b])}</span>${mb(pi)}<i class="gz-ring"></i></span><div class="gz-nm">${esc(nm(s))}</div><div class="gz-fin">${[0, 1, 2, 3].map(k => `<u class="${k < fin ? 'on' : ''}"></u>`).join('')}</div></div><div class="gz-dw">${dbox}<div class="gz-tn">${tag}</div><div class="gz-bank">${bank}</div></div></div>`;
     };
     const panels = () => { document.querySelectorAll('#gzFs .gz-slot').forEach(sl => { const s = sl.firstElementChild ? +sl.firstElementChild.dataset.s : -1; if (s >= 0) sl.innerHTML = panel(s); }); };
     const tokens = () => {
       const st = S.st, g = $('gzTk'); if (!g) return; const cells = {}, items = [];
       seats.forEach(s => S.disp[s].forEach((p, ti) => { const [r, c] = GM.ludo.cellOf(s, ti, p), k = r + ',' + c; (cells[k] = cells[k] || []).push(items.length); items.push({ s, ti, p, r, c, k }); }));
-      const mv = myTurn() && st.phase === 'move' ? GM.ludo.moves(st) : [], ms = GM.ludo.seat(st), order = items.map((t, i) => i).sort((a, b) => items[a].r - items[b].r);
+      const mv = myTurn() && st.phase === 'move' ? GM.ludo.anyMoves(st) : [], ms = GM.ludo.seat(st), order = items.map((t, i) => i).sort((a, b) => items[a].r - items[b].r);
       g.innerHTML = order.map(i => { const t = items[i], grp = cells[t.k], idx = grp.indexOf(i), off = grp.length > 1 ? (idx - (grp.length - 1) / 2) * 3 : 0, x = t.c * 10 + 5 + off, y = t.r * 10 + 5 - Math.abs(off) * .3, can = mv.includes(t.ti) && t.s === ms, hop = S.mv && S.mv.s === t.s && S.mv.t === t.ti;
         return `<g class="gz-tk${can ? ' can' : ''}${hop ? ' hop' : ''}" data-t="${t.ti}" style="transform:translate(${x}px,${y}px)"><g transform="rotate(${-rot * 90}) scale(.7)"><circle class="rg" r="8"/>${G().pawnG(CS.p, t.s, bd.uid)}</g><circle class="hit" r="9"/></g>`; }).join('');
     };
-    const msg = () => { const st = S.st, m = $('gzMsg'); if (!m) return; if (st.win !== null) { m.textContent = '🏆 فاز ' + nm(st.win); return; } if (S.busy || S.lock) return; const s = GM.ludo.seat(st); m.innerHTML = `<b style="color:${COL[s].a}">●</b> ` + (myTurn() ? (st.phase === 'roll' ? 'دورك — اضغط النرد 🎲' : 'اختر حجراً (أو نرداً من القائمة)') : 'دور ' + esc(nm(s)) + '…'); };
+    const msg = () => { const st = S.st, m = $('gzMsg'); if (!m) return; if (st.win !== null) { m.textContent = '🏆 فاز ' + nm(st.win); return; } if (S.busy || S.lock) return; const s = GM.ludo.seat(st); m.innerHTML = `<b style="color:${COL[s].a}">●</b> ` + (myTurn() ? (st.phase === 'roll' ? 'دورك — اضغط النرد 🎲' : st.owe ? 'العب الـ6 بحجر، أو اضغط النرد مجدداً 🎲' : 'اضغط حجراً لتختار رقمه') : 'دور ' + esc(nm(s)) + '…'); };
     const all = () => { panels(); tokens(); msg(); };
     const fxBurst = s => { const el = document.querySelector('.gz-fx[data-fx="' + s + '"]'); if (!el) return; const d = CS.d; el.innerHTML = d === 0 ? '<i></i>' : d === 1 ? '<i></i><i></i>' : d === 3 ? '<i></i>' : Array.from({ length: d === 2 ? 6 : 7 }, () => { const a = Math.random() * 6.28, r = 28 + Math.random() * 18; return `<i style="--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px">${d === 2 ? '✦' : ''}</i>`; }).join(''); };
     const stepTo = (s, ti, to, done) => { let cur = S.disp[s][ti]; S.mv = { s, t: ti }; const go = () => { if (!S) return; if (cur === to) { S.mv = null; return done(); } cur = cur === -1 ? 0 : cur + 1; S.disp[s][ti] = cur; tokens(); snd().step(CS.p); later(go, 120); }; go(); };
     const settle = ns => {
-      const old = S.st, rolled = old.phase === 'roll' && ns.v > old.v, lm = ns.last, byMe = S.rolledByMe; S.rolledByMe = 0; S.st = ns; S.busy = 1;
+      const old = S.st, rolled = (ns.rc || 0) > (old.rc || 0), lm = ns.last, byMe = S.rolledByMe; S.rolledByMe = 0; S.st = ns; S.busy = 1;
       const fin = () => { seats.forEach(s => S.disp[s] = ns.tok[s].slice()); S.busy = 0; S.mv = null; S.tum = -1; all(); if (lm && lm.cap) { snd().cap(); buzz(80); } else if (lm && lm.fin) snd().fin(); if (lm && lm.pass) say(lm.why === 'six3' ? '🎲 ثلاث ستات متتالية — ضاع الدور' : 'لا توجد حركة متاحة'); if (ns.win !== null) win(); if (S) next(); };
       const play = () => { S.tum = -1; if (rolled) { panels(); fxBurst(ns.dseat); if (ns.die === 6) snd().six(); } if (lm && lm.to != null && lm.ti != null && lm.from != null) stepTo(lm.seat, lm.ti, lm.to, fin); else later(fin, rolled ? 450 : 0); };
       if (rolled && !byMe) { S.tum = ns.dseat; S.st = old; panels(); S.st = ns; snd().roll(CS.d); later(play, 450); } else play();
     };
     const win = () => { snd().win(); buzz([80, 40, 80]); const w = document.createElement('div'); w.className = 'gz-over'; const s = S.st.win, you = online ? s === seats[S.pi] : s === 0; w.innerHTML = `<div><span>${you ? '🏆' : '😅'}</span><b>${you ? 'مبروك! فزت' : 'فاز ' + esc(nm(s))}</b><button class="gz-btn" id="gzAg">${online ? 'رجوع' : 'العب مجدداً'}</button><button class="gz-btn ghost" id="gzBk2">الألعاب</button></div>`; root().appendChild(w); $('gzBk2').onclick = () => render(); $('gzAg').onclick = () => { if (online) return render(); startLudo(seats.length, S.lvl); }; };
+    const mv2 = (ns, c) => { const p = String(c).split(':'); return GM.ludo.move(ns, +p[0], p.length > 1 ? +p[1] : undefined); };
     const apply = async (a, c, rp) => {
       if (S.busy && !rp) return; const st = S.st;
       if (online && !rp && (a === 'move' || a === 'sel')) {
-        const ns = JSON.parse(JSON.stringify(st)); const err = a === 'sel' ? GM.ludo.sel(ns, c) : GM.ludo.move(ns, c);
+        const ns = JSON.parse(JSON.stringify(st)); const err = a === 'sel' ? GM.ludo.sel(ns, c) : mv2(ns, c);
         if (!err) { const q = api('/api/gm/act', { id: S.room.id, a, c }); if (a === 'sel') { S.st = ns; all(); } else settle(ns); q.then(r => { if (r.j && r.j.room && S) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v) S.sync(r.j.room.st); } }); return; }
       }
       if (online) { const r = await (rp || api('/api/gm/act', { id: S.room.id, a, c })); if (rp) S.busy = 0; if (r.j && r.j.room) { S.room = r.j.room; if (r.j.room.st.v !== S.st.v) { settle(JSON.parse(JSON.stringify(r.j.room.st))); return; } } all(); return; }
-      const ns = JSON.parse(JSON.stringify(st)); const err = a === 'roll' ? GM.ludo.roll(ns, Math.random()) : a === 'sel' ? GM.ludo.sel(ns, c) : GM.ludo.move(ns, c); if (err) return; if (a === 'sel') { S.st = ns; all(); return; } settle(ns);
+      const ns = JSON.parse(JSON.stringify(st)); const err = a === 'roll' ? GM.ludo.roll(ns, Math.random()) : a === 'sel' ? GM.ludo.sel(ns, c) : mv2(ns, c); if (err) return; if (a === 'sel') { S.st = ns; all(); return; } settle(ns);
     };
     const rollNow = () => { S.tum = GM.ludo.seat(S.st); S.rolledByMe = 1; S.busy = 1; panels(); snd().roll(CS.d); if (online) { const rp = api('/api/gm/act', { id: S.room.id, a: 'roll' }); later(() => apply('roll', null, rp), 450); } else later(() => { S.busy = 0; apply('roll'); }, 750); };
     S.sync = ns => { if (S.busy) { S.q.push(ns); return; } if (ns.v === S.st.v) return; settle(JSON.parse(JSON.stringify(ns))); };
@@ -310,10 +311,20 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
     };
     S.next = next;
     $('gzFs').addEventListener('click', e => {
-      const d = e.target.closest('[data-roll]'); if (d) { if (!S.busy && myTurn() && S.st.phase === 'roll') rollNow(); return; }
+      const d = e.target.closest('[data-roll]'); if (d) { if (!S.busy && myTurn() && (S.st.phase === 'roll' || (S.st.phase === 'move' && S.st.owe))) { popClose(); rollNow(); } return; }
+      if (!e.target.closest('.gz-pop')) popClose();
       const b = e.target.closest('[data-bi]'); if (b && !S.busy && myTurn() && S.st.phase === 'move') { const i = +b.dataset.bi; if (!S.st.used[i] && S.st.si !== i) apply('sel', i); }
     });
-    $('gzTk').onclick = e => { const g = e.target.closest('.gz-tk'); if (!g || !g.classList.contains('can') || S.busy) return; apply('move', +g.dataset.t); };
+    const popClose = () => { const p = document.querySelector('.gz-pop'); if (p) p.remove(); };
+    $('gzTk').onclick = e => {
+      const g = e.target.closest('.gz-tk'); if (!g || !g.classList.contains('can') || S.busy) return; e.stopPropagation(); popClose();
+      const ti = +g.dataset.t, opts = GM.ludo.diceFor(S.st, ti);
+      if (opts.length <= 1) return apply('move', opts.length ? ti + ':' + opts[0] : ti);
+      const f = $('gzFs'), fr = f.getBoundingClientRect(), r = g.getBoundingClientRect(), p = document.createElement('div'); p.className = 'gz-pop';
+      p.innerHTML = '<small>العب بـ</small>' + opts.map(k => `<button type="button" data-k="${k}">${miniDie(S.st.dv[k], 'pick')}</button>`).join('');
+      f.appendChild(p); const w = p.offsetWidth; p.style.left = Math.max(8, Math.min(fr.width - w - 8, r.left - fr.left + r.width / 2 - w / 2)) + 'px'; p.style.top = Math.max(60, r.top - fr.top - p.offsetHeight - 8) + 'px';
+      p.onclick = ev => { const b = ev.target.closest('[data-k]'); if (!b) return; ev.stopPropagation(); popClose(); apply('move', ti + ':' + b.dataset.k); };
+    };
     const rs = $('gzRs'); if (rs) rs.onclick = async () => { if (confirm('تستسلم وتنهي المباراة؟')) { await api('/api/gm/act', { id: S.room.id, a: 'resign' }); render(); } };
     all(); if (!S.lock) next();
   }
