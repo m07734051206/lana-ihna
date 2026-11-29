@@ -165,7 +165,7 @@
         break;
       case 'flame':
         b = `<defs><linearGradient id="${u}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff2d00"/><stop offset=".55" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffd54a"/></linearGradient><linearGradient id="${u}b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb300"/><stop offset="1" stop-color="#fff6c0"/></linearGradient></defs><circle cx="50" cy="50" r="51.5" fill="none" stroke="#ff6a00" stroke-opacity=".55" stroke-width="2.4"/>` +
-          Array.from({ length: 20 }, (_, i) => { const a = i * 18, h = 16 + (i % 3) * 5; return `<g transform="rotate(${a} 50 50)"><path class="q5-fm" style="--d:${(-i * .13).toFixed(2)}s;--t:${(.7 + (i % 4) * .12).toFixed(2)}s" d="M43.5 2C42 -5 47 -6 46.5 -${h * .6} 49 -${h * .9} 50 -${h} 51 -${h * .9} 53.5 -${h * .6} 53 -5 58 -5 56.5 2Z" fill="url(#${u}a)"/><path class="q5-fm in" style="--d:${(-i * .17).toFixed(2)}s;--t:${(.55 + (i % 3) * .1).toFixed(2)}s" d="M46.5 2C46 -2 49 -3 49 -${h * .5} 50 -${h * .62} 51 -${h * .5} 51 -3 54 -2 53.5 2Z" fill="url(#${u}b)"/></g>`; }).join('');
+          Array.from({ length: 20 }, (_, i) => { const a = i * 18, h = 16 + (i % 3) * 5; return `<g transform="rotate(${a} 50 50)"><path class="q5-fm" style="--d:${(-i * .13).toFixed(2)}s;--t:${(.7 + (i % 4) * .12).toFixed(2)}s" d="M43.5 2C42 -5 47 -6 46.5 -${h * .6} Q49 -${h * .9} 50 -${h} Q51 -${h * .9} 53.5 -${h * .6} C53 -5 58 -5 56.5 2Z" fill="url(#${u}a)"/><path class="q5-fm in" style="--d:${(-i * .17).toFixed(2)}s;--t:${(.55 + (i % 3) * .1).toFixed(2)}s" d="M46.5 2C46 -2 49 -3 49 -${h * .5} Q50 -${h * .62} 51 -${h * .5} C51 -3 54 -2 53.5 2Z" fill="url(#${u}b)"/></g>`; }).join('');
         break;
       default: return '';
     }

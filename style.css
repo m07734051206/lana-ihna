@@ -635,7 +635,7 @@ body.kb .toast{bottom:calc(var(--safe-b) + 24px)}
 .sg-i .sg-art{width:46px;height:46px;border-radius:14px;font-size:20px}
 .sg-i .sg-m b{font-size:17px}
 
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){*:not(.fp2):not(.fp2 *):not(.q2-sh *),*:not(.fp2 *):not(.q2-sh *)::before,*:not(.fp2 *):not(.q2-sh *)::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 
 /* ---------- v3: الموسيقى والتنقّل ---------- */
@@ -1236,7 +1236,7 @@ body:not(.in) #kCmdBtn,body.inbd #kCmdBtn,body.kb #kCmdBtn{display:none}
 .kbook .bk-d{font-size:13px;opacity:.65}.kbook .bk-t{font-size:19px;line-height:1.7;font-weight:600}.kbook .bk-n{font-size:12px;opacity:.5}
 .kbook .bk-nav{display:flex;gap:10px;margin-bottom:6px}.kbook .bk-nav button{flex:1;padding:12px;border-radius:16px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:700}.kbook .bk-nav button:disabled{opacity:.35}
 /* ===== الوضع الخفيف (أجهزة بطيئة) ===== */
-body.lite *,body.lite *::before,body.lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-iteration-count:1!important}
+body.lite *,body.lite *::before,body.lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 body.lite .glass,body.lite #nav,body.lite #mini{background:rgba(26,14,42,.94)!important}
 body.lite #petals{display:none}
 
