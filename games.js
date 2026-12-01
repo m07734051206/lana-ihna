@@ -242,7 +242,9 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
   const setTalkOnly = () => { };
 
   /* ===== المكالمة الصوتية ===== */
-  const xsig = o => { if (S && S.room) api('/api/gm/x', { id: S.room.id, sig: JSON.stringify(o) }); };
+  /* الإشارات تُرسل بالتتابع (واحدة بعد الأخرى): الإرسال المتوازي كان يجعل الخادم يقرأ/يكتب نفس السجل معاً فتضيع رسائل الـICE والـanswer */
+  let xq = Promise.resolve();
+  const xsig = o => { if (!S || !S.room) return; const id = S.room.id, body = JSON.stringify(o); xq = xq.then(async () => { for (let i = 0; i < 3; i++) { const r = await api('/api/gm/x', { id, sig: body }); if (r && r.ok) return; await new Promise(z => setTimeout(z, 600)); } }).catch(() => { }); };
   const mb = pi => { if (!S || S.mode !== 'online') return ''; const me = pi === S.pi, on = me ? V.on : V.peer; const st = !on ? 'off' : (me ? V.muted : V.pmute) ? 'mut' : 'on'; return `<i class="gz-mb ${st}">${st === 'mut' ? I.off : I.mic}</i>`; };
   function micUI() { const m = $('gzMic'), h = null, sp = $('gzSpk'); if (m) { m.classList.toggle('live', !!V.on && !V.muted); m.classList.toggle('pl-r', !!V.on && !!V.muted); m.classList.toggle('pl-g', !(V.on && V.muted)); m.innerHTML = (V.on && V.muted ? I.off : I.mic) + `<span>${!V.on ? 'المايك' : V.muted ? 'مكتوم' : 'مفتوح'}</span>`; } if (h) h.hidden = !V.on; if (sp) sp.innerHTML = (V.deaf ? I.sndoff : I.snd) + `<span>${V.deaf ? 'مكتومة' : 'السماعة'}</span>`; try { S && S.ref && S.ref(); } catch (e) { } }
   async function micTap() { if (!V.on) return voiceOn(); V.muted = V.muted ? 0 : 1; try { V.stream.getAudioTracks().forEach(t => t.enabled = !V.muted); } catch (e) { } xsig({ t: 'mute', v: V.muted }); micUI(); say(V.muted ? '🔇 المايك مغلق — لا يسمعك صديقك' : '🎙 المايك مفتوح'); if (V.muted) setTalk(myU(), 0); }
@@ -258,16 +260,16 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
   async function mkPc() {
     if (V.pc) { try { V.pc.close(); } catch (e) { } } V.q = [];
     const ice = ((await api('/api/call/ice')).j || {}).iceServers || [{ urls: 'stun:stun.l.google.com:19302' }];
-    const pc = new RTCPeerConnection({ iceServers: ice }); V.pc = pc; V.stream.getTracks().forEach(t => pc.addTrack(t, V.stream));
+    const pc = new RTCPeerConnection({ iceServers: ice }); V.pc = pc; V.pcAt = Date.now(); V.stream.getTracks().forEach(t => pc.addTrack(t, V.stream));
     pc.onicecandidate = e => { if (e.candidate) xsig({ t: 'ice', c: e.candidate }); };
     pc.ontrack = e => { let a = $('gzAud'); if (!a) { a = document.createElement('audio'); a.id = 'gzAud'; a.autoplay = true; a.playsInline = true; document.body.appendChild(a); } a.muted = !!V.deaf; a.volume = 1; a.srcObject = e.streams[0]; const unl = () => { try { V.ac && V.ac.resume && V.ac.resume(); } catch (x) { } a.play().then(() => { document.removeEventListener('pointerdown', unl, true); }).catch(() => { }); }; a.play().catch(() => { say('👆 المس الشاشة لتسمع صديقك'); document.addEventListener('pointerdown', unl, true); }); V.peer = 1; watch(1 - myU(), e.streams[0], 0); micUI(); say('🎧 تم الاتصال الصوتي'); };
-    pc.oniceconnectionstatechange = () => { const s = pc.iceConnectionState; if (s === 'failed') say('⚠️ تعذّر الاتصال الصوتي المباشر (الشبكة تمنعه)'); else if (s === 'checking') say('جارٍ ربط الصوت…'); };
+    pc.oniceconnectionstatechange = () => { const s = pc.iceConnectionState; if (s === 'failed') say('⚠️ تعذّر الاتصال الصوتي المباشر (الشبكة تمنعه)'); else if (s === 'checking') say('جارٍ ربط الصوت…'); else if (s === 'disconnected') say('⚠️ ضعُف الاتصال الصوتي — نعيد المحاولة…'); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') { V.peer = 0; micUI(); if (myU() === 0 && V.on) setTimeout(() => { if (V.on && !V.peer && V.sawJoin) sigNow({ t: 'join' }); }, 1500); } };
     return pc;
   }
   async function sigDo(m) {
     if (!V.on) return;
-    if (m.t === 'join') { if (myU() === 0) { const pc = await mkPc(); const o = await pc.createOffer(); await pc.setLocalDescription(o); xsig({ t: 'offer', d: pc.localDescription }); } return; }
+    if (m.t === 'join') { if (myU() === 0) { const cs = V.pc && V.pc.connectionState; if (V.pc && (cs === 'connected' || ((cs === 'new' || cs === 'connecting') && Date.now() - (V.pcAt || 0) < 25000))) return; const pc = await mkPc(); const o = await pc.createOffer(); await pc.setLocalDescription(o); xsig({ t: 'offer', d: pc.localDescription }); } return; }
     if (m.t === 'offer') { const pc = await mkPc(); await pc.setRemoteDescription(m.d); for (const c of V.q) await pc.addIceCandidate(c).catch(() => { }); V.q = []; const a = await pc.createAnswer(); await pc.setLocalDescription(a); xsig({ t: 'answer', d: pc.localDescription }); return; }
     if (m.t === 'answer') { if (V.pc && V.pc.signalingState === 'have-local-offer') { await V.pc.setRemoteDescription(m.d); for (const c of V.q) await V.pc.addIceCandidate(c).catch(() => { }); V.q = []; } return; }
     if (m.t === 'ice') { if (V.pc && V.pc.remoteDescription) await V.pc.addIceCandidate(m.c).catch(() => { }); else V.q.push(m.c); return; }
@@ -373,7 +375,7 @@ const ENV = '<svg class="gz-env" viewBox="0 0 48 40" aria-hidden="true"><defs><l
     const paint = anim => {
       const st = S.st; $('gzBd').innerHTML = st.b.map((v, i) => `<button type="button" data-c="${i}" class="${v ? v : ''}${st.last === i && anim ? ' pop' : ''}${st.win && st.win.includes(i) ? ' win' : ''}" ${v || st.over || S.lock ? 'disabled' : ''}>${v === 'X' ? '<svg viewBox="0 0 40 40"><path d="M9 9L31 31M31 9L9 31"/></svg>' : v === 'O' ? '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11"/></svg>' : ''}</button>`).join('');
       $('gzXb').innerHTML = pn(0, st) + pn(1, st); $('gzSc').innerHTML = `<span>${esc(nm(0))} <b>${st.w[0]}</b></span><span>تعادل <b>${st.d}</b></span><span>${esc(nm(1))} <b>${st.w[1]}</b></span>`;
-      const wl = $('gzWl'); wl.innerHTML = ''; if (st.win) { const a = st.win[0], z = st.win[st.win.length - 1], c = i => [(i % st.n + .5) * 100 / st.n, (Math.floor(i / st.n) + .5) * 100 / st.n]; const [x1, y1] = c(a), [x2, y2] = c(z); wl.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="1"/>`; }
+      const wl = $('gzWl'); wl.innerHTML = ''; if (st.win) { const wr = wl.getBoundingClientRect(), bt = $('gzBd').querySelectorAll('[data-c]'), mid = i => { const r = bt[i].getBoundingClientRect(); return [r.left + r.width / 2 - wr.left, r.top + r.height / 2 - wr.top]; }, [x1, y1] = mid(st.win[0]), [x2, y2] = mid(st.win[st.win.length - 1]); wl.setAttribute('viewBox', '0 0 ' + wr.width + ' ' + wr.height); wl.setAttribute('preserveAspectRatio', 'none'); wl.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="1" style="stroke-width:${Math.max(6, wr.width / 40)}"/>`; }
       let m; if (st.over) m = st.win ? (S.mode === 'ai' ? (st.turn === 0 ? '🎉 فزت!' : '😅 فاز الجهاز') : '🎉 فاز ' + nm(st.turn)) : '🤝 تعادل'; else m = online ? (st.turn === S.pi ? 'دورك — ' + mark(S.pi) : 'دور ' + nm(st.turn) + '…') : (st.turn === 0 ? 'دورك ❌' : 'الجهاز يفكّر…');
       $('gzMsg').textContent = m; $('gzNx').hidden = !st.over;
     };
